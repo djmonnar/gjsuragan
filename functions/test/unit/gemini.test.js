@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createGeminiHandler, createModelResolver, cleanRequest, rankModels, suggestedModel, BODY_KEYS, FALLBACK_MODELS } = require('../../gemini');
+const { createGeminiHandler, createModelResolver, cleanRequest, rankModels, suggestedModel, BODY_KEYS, FALLBACK_MODELS, BUSY_MODEL_MS } = require('../../gemini');
 
 function fakeRes() {
   return {
@@ -177,4 +177,35 @@ test('키는 geminiApi 에만 묶는다', () => {
   const bound = [...index.matchAll(/secrets: \[([^\]]*)\]/g)].map(m => m[1]).filter(list => /geminiApiKey/.test(list));
   assert.deepEqual(bound, ['geminiApiKey', 'geminiApiKey, notionToken']);
   assert.match(index, /authorize: req => verifyAdminRequest\(req\)/);
+});
+
+test('바쁜 모델(503 혼잡·429 한도)은 기다리지 않고 다음 모델로, 10분 동안 뒤로 미룬다', async () => {
+  // 2026-12-02 실제로 받은 응답: gemini-3.8-flash 「currently experiencing high demand」 503
+  const calls = [];
+  let busy = true;
+  const fetchImpl = async url => {
+    if (url === LIST_URL) return listed(['gemini-3.8-flash', 'gemini-3.8-flash-lite']);
+    const model = url.match(/models\/([^:]+):/)[1];
+    calls.push(model);
+    if (busy && model === 'gemini-3.8-flash') {
+      return new Response('{"error":{"code":503,"message":"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.","status":"UNAVAILABLE"}}', { status: 503 });
+    }
+    return okReply();
+  };
+  let clock = 0;
+  const resolver = createModelResolver({ apiKey: () => 'k', fetchImpl, now: () => clock });
+  assert.equal((await resolver.generate('{}')).model, 'gemini-3.8-flash-lite');
+  assert.deepEqual(calls, ['gemini-3.8-flash', 'gemini-3.8-flash-lite']);
+  assert.deepEqual(resolver.state().busy, ['gemini-3.8-flash']);
+  calls.length = 0;
+  await resolver.generate('{}');
+  assert.deepEqual(calls, ['gemini-3.8-flash-lite'], '10분 안에는 바쁜 모델을 먼저 부르지 않는다');
+  busy = false;
+  clock += BUSY_MODEL_MS + 1;
+  assert.deepEqual(resolver.state().busy, []);
+  // 모두 바쁘면 마지막 응답(503)을 그대로
+  const allBusy = createModelResolver({ apiKey: () => 'k', fetchImpl: async url => (url === LIST_URL ? listed(['gemini-3.8-flash']) : new Response('{"error":{"message":"busy"}}', { status: 503 })) });
+  const result = await allBusy.generate('{}');
+  assert.equal(result.status, 503);
+  assert.equal(BUSY_MODEL_MS, 10 * 60 * 1000);
 });

@@ -85,3 +85,10 @@ test('문서: 모델은 서버가 고른다는 설명이 실제 값과 같다', 
   assert.match(doc, /한 시간에 한 번/);
   assert.match(read('functions/gemini.js'), /const MODEL_LIST_TTL_MS = 60 \* 60 \* 1000;/);
 });
+
+test('문서: 바쁜 모델은 10분 미루고, 다시 보내기는 세 번까지', () => {
+  const g = require(path.join(root, 'functions/gemini.js'));
+  assert.equal(g.BUSY_MODEL_MS, 10 * 60 * 1000);
+  assert.match(read('docs/gemini.md'), /그 모델은 10분 동안 뒤로 미룬다/);
+  assert.match(read('docs/origin-notion.md'), /「다시 보내기」하면 다시 세 번까지/);
+});

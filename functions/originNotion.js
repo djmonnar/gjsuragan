@@ -23,6 +23,8 @@ const NOTION_VERSION = '2022-06-28';
 const ORIGIN_NOTION_PAGE_ID = '2fec4309-4c89-8081-8b2d-e393419e56a9';
 
 const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const timeKey = value => (value && typeof value.toMillis === 'function' ? String(value.toMillis()) : JSON.stringify(value ?? null));
+const sameTime = (a, b) => b !== undefined && b !== null && timeKey(a) === timeKey(b);
 const short = err => String(err?.message || err || '알 수 없는 오류').slice(0, 300);
 
 // ── Gemini: 예전 스크립트의 requestGeminiJson 그대로(잘리거나 JSON 이 깨지면 한 번 더) ──
@@ -247,6 +249,12 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
       while (now() - started < budgetMs) {
         const job = (await pendingJobs()).find(item => Number(item.notBefore || 0) <= now());
         if (!job) break;
+        // 편집기에서 「다시 보내기」를 눌렀으면 횟수를 처음부터 센다(그 뒤에도 15분 간격으로 세 번까지).
+        if (job.retryRequestedAt && !sameTime(job.retryRequestedAt, job.retryHandledAt)) {
+          job.attempts = 0;
+          job.retryHandledAt = job.retryRequestedAt;
+          await jobs().doc(job.id).set({ attempts: 0, retryHandledAt: job.retryRequestedAt, updatedAt: timestamp() }, { merge: true });
+        }
         if (job.id < todayKey) {
           await jobs().doc(job.id).set({ status: 'cancelled', error: '발송일이 지나 보내지 않았습니다', updatedAt: timestamp() }, { merge: true });
           continue;

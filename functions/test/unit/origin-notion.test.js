@@ -302,3 +302,21 @@ test('문서·매뉴얼이 실제 함수 이름·시크릿·주기와 같다', (
   assert.match(manual, /📒 원산지 노션/);
   assert.match(fs.readFileSync(path.resolve(__dirname, '../../../editor.html'), 'utf8'), /10분 안에 노션에 올라갑니다/);
 });
+
+test('「다시 보내기」하면 횟수를 처음부터 세어 그 뒤에도 저절로 다시 한다', async () => {
+  const { svc, db, clock } = service({ geminiJson: async () => { throw new Error('[Gemini 오류] HTTP 503 / high demand'); } });
+  await svc.enqueue(initial);
+  await db.collection('originJobs').doc('2026-12-03').set({ status: 'failed', attempts: 3, notBefore: 0 }, { merge: true });
+  await db.collection('originJobs').doc('2026-12-02').set({ status: 'done' }, { merge: true });
+  await db.collection('originJobs').doc('2026-12-04').set({ status: 'done' }, { merge: true });
+  await db.collection('originJobs').doc('2026-12-03').set({ status: 'pending', notBefore: 0, retryRequestedAt: 'T1' }, { merge: true });
+  await svc.runWorker();
+  let job = db.store.get('originJobs/2026-12-03');
+  assert.equal(job.status, 'pending', '다시 보내기 뒤 첫 실패는 멈추지 않고 15분 뒤 다시');
+  assert.equal(job.attempts, 1);
+  assert.equal(job.retryHandledAt, 'T1');
+  for (let i = 0; i < 2; i += 1) { clock.now += O.RETRY_DELAY_MS; await svc.runWorker(); }
+  job = db.store.get('originJobs/2026-12-03');
+  assert.equal(job.status, 'failed', '같은 다시 보내기로는 세 번까지');
+  assert.equal(job.attempts, 3);
+});
