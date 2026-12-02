@@ -146,15 +146,16 @@ test('이 기기에만 있는 달은 경고하고, Firebase 것 쓰기는 확인
   assert.match(keep, /leftoverOnlyMonths\(cloudLeftover\.state, state\)/);
 });
 
-test('홈페이지 식단표를 편집기로 가져와 되살릴 수 있다', () => {
-  const imp = extractFunction('async function importHomepageMenu(){');
-  assert.match(imp, /if\(publishedPayloadJson === null\)\{/, '홈페이지 상태를 모를 때는 가져오지 않는다');
-  assert.match(imp, /if\(publishedPayloadJson\)\{\s*payload = JSON\.parse\(publishedPayloadJson\);/);
-  assert.match(imp, /fetch\(PUBLIC_MENU_INITIAL_URL/, '홈페이지 문서가 없으면 첫 식단표');
-  assert.match(imp, /state\.months\.length \+ added\.length > MAX_MONTHS/);
-  const ask = imp.indexOf('if(!confirm(');
-  assert.ok(ask > 0 && ask < imp.indexOf('target.menuData ='), '확인을 받은 뒤 바꾼다');
-  assert.match(imp, /나머지 달은 그대로 둡니다/);
-  assert.match(imp, /persist\(\);/, '가져오면 Firebase 에 저장');
-  assert.match(html, /onclick="importHomepageMenu\(\)"/);
+test('홈페이지 식단표 감시가 끊겨도 다시 붙고, 반영에 성공하면 지난 읽기 오류를 지운다', () => {
+  // 규칙 배포 전에 열어 둔 화면이 「읽지 못했습니다」에 머물러 있던 일이 있었다 (2026-12-02).
+  const listen = extractFunction('function startPublishedListener(){');
+  assert.match(listen, /publishUnsub = null;/, '오류가 나면 감시가 끝난 것으로 본다');
+  assert.match(listen, /publishRetryMs = Math\.min\(60000, publishRetryMs \? publishRetryMs \* 2 : 5000\);/);
+  assert.match(listen, /setTimeout\(\(\)=>\{\s*publishRetryTimer = null;\s*if\(cloudReady\) startPublishedListener\(\);/);
+  assert.match(extractFunction('function stopPublishedListener(){'), /clearTimeout\(publishRetryTimer\);/);
+  const publish = extractFunction('async function publishToHomepage(){');
+  assert.match(publish, /publishedPayloadJson = payloadJson;\s*publishReadError = '';/);
+  assert.match(publish, /if\(!publishUnsub\) startPublishedListener\(\);/);
+  // 되살리기용 가져오기 버튼은 쓰지 않아 뺐다
+  assert.doesNotMatch(html, /importHomepageMenu/);
 });

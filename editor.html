@@ -736,12 +736,6 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
     </div>
 
     <div class="set-sec">
-      <h3>홈페이지 식단표 가져오기</h3>
-      <div class="tip-box">홈페이지에 지금 보이는 식단표를 편집기로 가져옵니다. 편집기 식단표를 잃었을 때 되살리는 데 씁니다. 같은 달은 홈페이지 것으로 바뀌고, 나머지 달은 그대로 둡니다.</div>
-      <button class="btn-sec" onclick="importHomepageMenu()" style="width:100%;">🏠 홈페이지 식단표를 편집기로 가져오기</button>
-    </div>
-
-    <div class="set-sec">
       <h3>Firebase 클라우드 저장</h3>
       <div class="tip-box">식단표와 AI 월식 결과는 Firebase 에 저장됩니다. 고치면 1~2초 뒤 저절로 저장되고, 다른 휴대폰·PC 에서 고친 내용도 이 화면에 바로 반영됩니다. 화면은 늘 Firebase 에 저장된 식단표를 보여 줍니다. 인터넷이 끊겨 저장하지 못한 변경만 이 기기에 잠시 남겨 두었다가 다시 올립니다. 홈페이지(아임웹) 식단표는 저절로 바뀌지 않고, 목록 맨 아래 「🌐 홈페이지에 반영」을 눌러야 바뀝니다.</div>
       <div id="firebase-status" class="firebase-status-box warn">로그인 전입니다.</div>
@@ -1070,6 +1064,8 @@ let publishError = '';
 let publishReadError = '';
 let publishUnsub = null;
 let publishSeeding = false;
+let publishRetryTimer = null;
+let publishRetryMs = 0;
 let cloudLoadPromise = null;
 let cloudDirty = false;
 let cloudSaving = false;
@@ -2834,56 +2830,6 @@ function renderPublishStatus(){
   });
 }
 
-// 홈페이지에 지금 보이는 식단표를 편집기로 가져온다. 같은 달은 홈페이지 것으로 바꾸고, 없는 달은 더한다.
-// 편집기 식단표를 잃었을 때 되살리는 길이다. 홈페이지 문서가 아직 없으면 첫 식단표(바꾸기 전 아임웹 식단표)를 가져온다.
-async function importHomepageMenu(){
-  if(!cloudReady){ toast('Firebase 에서 식단표를 먼저 불러와야 합니다'); return; }
-  if(publishedPayloadJson === null){ toast('홈페이지 식단표를 확인하는 중입니다. 잠시 뒤 다시 눌러 주세요'); return; }
-  let payload;
-  let source;
-  try{
-    if(publishedPayloadJson){
-      payload = JSON.parse(publishedPayloadJson);
-      source = '홈페이지에 반영된 식단표' + (publishedAtText ? ' (' + publishedAtText + ' 반영)' : '');
-    } else {
-      const res = await fetch(PUBLIC_MENU_INITIAL_URL, {cache:'no-cache'});
-      if(!res.ok) throw new Error('HTTP ' + res.status);
-      payload = await res.json();
-      source = '고정 코드로 바꾸기 전 홈페이지 식단표';
-    }
-  }catch(err){
-    console.error(err);
-    toast('홈페이지 식단표를 읽지 못했습니다');
-    return;
-  }
-  const months = (Array.isArray(payload?.months) ? payload.months : [])
-    .filter(m=>m && Number(m.year) && Number(m.month) && Array.isArray(m.menuData) && m.menuData.length)
-    .map(m=>({year:Number(m.year), month:Number(m.month), title:m.title || '', menuData:m.menuData}));
-  if(!months.length){ toast('홈페이지에 가져올 식단이 없습니다'); return; }
-  const label = m=>m.year + '년 ' + m.month + '월';
-  const replaced = months.filter(m=>findMonth(m.year, m.month));
-  const added = months.filter(m=>!findMonth(m.year, m.month));
-  if(state.months.length + added.length > MAX_MONTHS){
-    alert('편집기에는 ' + MAX_MONTHS + '개월까지 둘 수 있습니다.\n지난 달을 지운 뒤 다시 눌러 주세요.');
-    return;
-  }
-  const lines = [source + '를 편집기로 가져옵니다.', '', months.map(m=>label(m) + ' ' + m.menuData.length + '일치').join(' · ')];
-  if(replaced.length) lines.push('', '편집기의 ' + replaced.map(label).join(', ') + '은 홈페이지 것으로 바뀝니다.');
-  lines.push('나머지 달은 그대로 둡니다.', '', '가져올까요?');
-  if(!confirm(lines.join('\n'))) return;
-  months.forEach(m=>{
-    const target = ensureMonth(m.year, m.month, m.title);
-    if(m.title) target.title = m.title;
-    target.menuData = m.menuData.map(entry=>normalizeEntry(entry, m.year, m.month));
-    sortMonthData(target);
-  });
-  sortMonths();
-  state.activeMonthId = findMonth(months[0].year, months[0].month).id;
-  persist();
-  renderAll();
-  toast(months.map(label).join(', ') + ' 식단표를 가져왔습니다 ✓');
-}
-
 // Firebase 에 홈페이지 식단표가 아직 없을 때(처음 한 번), 고정 코드로 바꾸기 전 아임웹에 있던 식단표를 첫 식단표로 넣는다.
 // 그래서 아임웹 코드를 바꾼 뒤에도 홈페이지에는 예전과 같은 식단표가 보인다. 이미 있으면 절대 덮지 않는다.
 const PUBLIC_MENU_INITIAL_URL = './assets/data/homepage-menu-initial.json';
@@ -2918,7 +2864,10 @@ async function seedPublicMenuIfMissing(){
 // 다른 휴대폰·PC 에서 반영해도 이 화면의 「홈페이지와 같습니다」 표시가 맞게 바로 받는다.
 function startPublishedListener(){
   if(publishUnsub || !fbDb) return;
+  clearTimeout(publishRetryTimer);
+  publishRetryTimer = null;
   publishUnsub = fbDb.collection('publicMenus').doc(PUBLIC_MENU_DOC_ID).onSnapshot(snap=>{
+    publishRetryMs = 0;
     if(snap.metadata?.hasPendingWrites) return;
     const data = snap.exists ? (snap.data() || {}) : {};
     publishedPayloadJson = typeof data.payloadJson === 'string' ? data.payloadJson : '';
@@ -2927,13 +2876,25 @@ function startPublishedListener(){
     renderPublishStatus();
     if(!snap.exists && !snap.metadata?.fromCache) seedPublicMenuIfMissing();
   }, err=>{
+    // 오류가 나면 이 감시는 끝난다. 규칙 배포 전에 열어 둔 화면처럼 잠깐 막혔던 것이면 다시 붙어야 하므로
+    // 5초 → 10초 → … → 60초 간격으로 다시 시도한다.
     console.error(err);
-    publishReadError = (err.message || err.code || '알 수 없는 오류') + ' · Firestore 규칙 배포(Deploy Firestore Rules)가 되었는지 확인해 주세요.';
+    publishUnsub = null;
+    publishReadError = (err.message || err.code || '알 수 없는 오류') + ' · 잠시 뒤 다시 확인합니다. 계속 뜨면 Firestore 규칙 배포(Deploy Firestore Rules)가 되었는지 확인해 주세요.';
     renderPublishStatus();
+    publishRetryMs = Math.min(60000, publishRetryMs ? publishRetryMs * 2 : 5000);
+    clearTimeout(publishRetryTimer);
+    publishRetryTimer = setTimeout(()=>{
+      publishRetryTimer = null;
+      if(cloudReady) startPublishedListener();
+    }, publishRetryMs);
   });
 }
 
 function stopPublishedListener(){
+  clearTimeout(publishRetryTimer);
+  publishRetryTimer = null;
+  publishRetryMs = 0;
   if(publishUnsub){
     publishUnsub();
     publishUnsub = null;
@@ -2986,6 +2947,8 @@ async function publishToHomepage(){
       new Promise((_, reject)=>setTimeout(()=>reject(new Error('응답이 늦습니다. 인터넷 연결을 확인해 주세요')), CLOUD_SAVE_TIMEOUT_MS))
     ]);
     publishedPayloadJson = payloadJson;
+    publishReadError = '';            // 방금 쓰기가 됐으니 읽기 오류는 지난 것이다
+    if(!publishUnsub) startPublishedListener();
     const now = new Date();
     publishedAtText = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + cloudClockText(now);
     toast('홈페이지에 반영했습니다 ✓ 홈페이지를 새로고침하면 바로 보입니다');
