@@ -10,7 +10,7 @@
 // 한 번에 한 작업자만 돌게 originNotionLocks/worker 로 잠근다(노션에 날짜 순서대로 넣으려고).
 
 const M = require('./originNotionModel');
-const { API_BASE } = require('./gemini');
+const { createModelResolver } = require('./gemini');
 
 const JOBS = 'originJobs';
 const LOCKS = 'originNotionLocks';
@@ -18,7 +18,6 @@ const LOCK_DOC = 'worker';
 const LOCK_MS = 10 * 60 * 1000;          // 함수 제한 시간(540초)보다 길게
 const RETRY_DELAY_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
-const GEMINI_MODEL = 'gemini-2.5-flash';
 const NOTION_VERSION = '2022-06-28';
 // 노션 「원산지 상세정보」 페이지(links.html 에 공개된 주소와 같다). 토큰은 Secret Manager NOTION_TOKEN.
 const ORIGIN_NOTION_PAGE_ID = '2fec4309-4c89-8081-8b2d-e393419e56a9';
@@ -27,21 +26,16 @@ const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const short = err => String(err?.message || err || '알 수 없는 오류').slice(0, 300);
 
 // ── Gemini: 예전 스크립트의 requestGeminiJson 그대로(잘리거나 JSON 이 깨지면 한 번 더) ──
-function createGeminiJson({ apiKey, fetchImpl = fetch, sleep = defaultSleep, model = GEMINI_MODEL }) {
+// 모델은 정해 두지 않고 사장님 키로 쓸 수 있는 것을 고른다(gemini.js createModelResolver).
+function createGeminiJson({ apiKey, fetchImpl = fetch, sleep = defaultSleep, resolver = createModelResolver({ apiKey, fetchImpl }) }) {
   async function once(prompt, temperature) {
-    const key = String(apiKey() || '').trim();
-    if (!key) throw new Error('[Gemini 오류] GEMINI_API_KEY 가 비었습니다.');
-    const res = await fetchImpl(`${API_BASE}${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: typeof temperature === 'number' ? temperature : 0.15, maxOutputTokens: 8192, responseMimeType: 'application/json' }
-      }),
-      signal: AbortSignal.timeout(120000)
-    });
-    const bodyText = await res.text();
-    if (res.status >= 300) throw new Error(`[Gemini 오류] HTTP ${res.status} / ${bodyText.slice(0, 200)}`);
+    const res = await resolver.generate(JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      // 새 모델은 생각하는 데도 출력 몫을 쓰므로 예전(8192)보다 넉넉히.
+      generationConfig: { temperature: typeof temperature === 'number' ? temperature : 0.15, maxOutputTokens: 16384, responseMimeType: 'application/json' }
+    }), { timeoutMs: 120000 });
+    const bodyText = res.text || '';
+    if (res.status >= 300) throw new Error(`[Gemini 오류] HTTP ${res.status}${res.model ? ` (${res.model})` : ''} / ${bodyText.slice(0, 200)}`);
     let body;
     try { body = JSON.parse(bodyText); } catch (_) { throw new Error(`[Gemini 오류] API 응답 형식 오류 / HTTP ${res.status}`); }
     const candidate = body?.candidates?.[0];
@@ -272,5 +266,5 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
   return { enqueue, runWorker, hasWork, processJob };
 }
 
-module.exports = { JOBS, LOCKS, LOCK_MS, RETRY_DELAY_MS, MAX_ATTEMPTS, ORIGIN_NOTION_PAGE_ID, GEMINI_MODEL,
+module.exports = { JOBS, LOCKS, LOCK_MS, RETRY_DELAY_MS, MAX_ATTEMPTS, ORIGIN_NOTION_PAGE_ID,
   createGeminiJson, buildProductInfo, createNotionClient, createOriginNotionService };

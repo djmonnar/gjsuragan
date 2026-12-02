@@ -43,7 +43,103 @@ function errorBody(message) {
   return { error: { message } };
 }
 
-function createGeminiHandler({ apiKey, authorize, fetchImpl = fetch, logError = () => {}, timeoutMs = UPSTREAM_TIMEOUT_MS }) {
+// ── 모델 고르기 ──
+// 모델 이름을 코드에 박아 두지 않는다. 구글은 예전 모델을 새 키에 막는다
+// (2026-12-02: 「gemini-2.5-flash is no longer available to new users」). 그래서
+//  1) 사장님 키로 쓸 수 있는 모델 목록(models.list)을 물어 가장 새 flash 부터 쓴다(1시간 기억).
+//  2) 404(이 키로 못 쓰는 모델)면 그 모델을 빼고 다음 것으로. 오류 글에 「models/X 를 쓰라」가 있으면 X 를 먼저.
+//  3) 잘 된 모델을 기억해 다음 요청은 그것부터.
+// 화면이 보내는 모델 이름(예전 gemini-2.5-flash 등)은 형식만 확인하고 고르는 데는 쓰지 않는다.
+const MODEL_LIST_TTL_MS = 60 * 60 * 1000;
+const MAX_MODEL_TRIES = 6;
+// 목록을 못 받았을 때만 쓴다. 앞쪽 별칭(-latest)은 구글이 늘 최신 모델로 이어 준다.
+const FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+
+// 목록에서 쓸 모델만 골라 좋은 순서로: 버전이 높을수록, 같은 버전이면 flash 가 flash-lite 보다 먼저.
+// preview·exp·image·tts 같은 꼬리가 붙은 것은 쓰지 않는다. -latest 별칭은 맨 뒤 예비.
+function rankModels(entries) {
+  const ranked = [];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const id = String(entry?.name || '').replace(/^models\//, '');
+    const methods = Array.isArray(entry?.supportedGenerationMethods) ? entry.supportedGenerationMethods : [];
+    if (!methods.includes('generateContent')) continue;
+    const m = id.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?$/);
+    if (m) ranked.push({ id, score: Number(m[1]) * 10 + (m[2] ? 0 : 1) });
+    else if (id === 'gemini-flash-latest') ranked.push({ id, score: 0.2 });
+    else if (id === 'gemini-flash-lite-latest') ranked.push({ id, score: 0.1 });
+  }
+  return ranked.sort((a, b) => b.score - a.score).map(item => item.id);
+}
+
+// 404 오류 글에서 구글이 쓰라고 한 모델 이름을 꺼낸다.
+function suggestedModel(text) {
+  const m = String(text || '').match(/use\s+(?:models\/)?(gemini-[0-9a-z][0-9a-z.-]*[0-9a-z])/i);
+  return m && MODEL.test(m[1].toLowerCase()) ? m[1].toLowerCase() : '';
+}
+
+function createModelResolver({ apiKey, fetchImpl = fetch, now = () => Date.now(), log = () => {} }) {
+  let listed = { at: 0, models: [] };
+  let preferred = '';
+  const unavailable = new Set();
+
+  async function listModels(key) {
+    if (listed.models.length && now() - listed.at < MODEL_LIST_TTL_MS) return listed.models;
+    try {
+      const res = await fetchImpl(`${API_BASE.replace(/\/$/, '')}?pageSize=1000`, {
+        headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(15000)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const models = rankModels((await res.json())?.models);
+      if (models.length) {
+        listed = { at: now(), models };
+        return models;
+      }
+    } catch (err) {
+      log('Gemini model list failed', String(err?.message || err).slice(0, 200));
+    }
+    return FALLBACK_MODELS;
+  }
+
+  // 본문(JSON 글자)을 Gemini 에 보낸다. 돌려주는 것: { status, text, model }
+  async function generate(bodyText, { timeoutMs = UPSTREAM_TIMEOUT_MS } = {}) {
+    const key = String(apiKey() || '').trim();
+    if (!key) throw fail(503, 'Gemini API 키가 아직 등록되지 않았습니다. Secret Manager 의 GEMINI_API_KEY 를 확인해 주세요.');
+    // 목록 다음에 예비 목록도 붙인다(목록에 있는 것이 모두 막혔을 때).
+    const queue = [...(preferred ? [preferred] : []), ...(await listModels(key)), ...FALLBACK_MODELS];
+    const tried = new Set();
+    let last = null;
+    while (queue.length && tried.size < MAX_MODEL_TRIES) {
+      const model = queue.shift();
+      if (tried.has(model) || unavailable.has(model)) continue;
+      tried.add(model);
+      const res = await fetchImpl(`${API_BASE}${model}:generateContent`, {
+        method: 'POST',
+        // 키는 주소가 아니라 머리글로 보낸다(주소는 로그에 남기 쉽다).
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: bodyText,
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+      const text = await res.text();
+      if (res.status === 404) {
+        unavailable.add(model);
+        if (preferred === model) preferred = '';
+        const hint = suggestedModel(text);
+        if (hint && !tried.has(hint) && !unavailable.has(hint)) queue.unshift(hint);
+        log('Gemini model unavailable', `${model}${hint ? ` → ${hint}` : ''}`);
+        last = { status: 404, text, model };
+        continue;
+      }
+      if (res.ok) preferred = model;
+      return { status: res.status, text, model };
+    }
+    return last || { status: 404, text: JSON.stringify(errorBody('사장님 키로 쓸 수 있는 Gemini 모델을 찾지 못했습니다.')), model: '' };
+  }
+
+  return { generate, listModels, state: () => ({ preferred, unavailable: [...unavailable], listed: listed.models }) };
+}
+
+function createGeminiHandler({ apiKey, authorize, fetchImpl = fetch, logError = () => {}, timeoutMs = UPSTREAM_TIMEOUT_MS,
+  resolver = createModelResolver({ apiKey, fetchImpl, log: logError }) }) {
   return async (req, res) => {
     res.set('Access-Control-Allow-Origin', '*');
     res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -60,20 +156,12 @@ function createGeminiHandler({ apiKey, authorize, fetchImpl = fetch, logError = 
       }
       const request = cleanRequest(req.body && typeof req.body === 'object' ? req.body : {});
       model = request.model;
-      const key = String(apiKey() || '').trim();
-      if (!key) throw fail(503, 'Gemini API 키가 아직 등록되지 않았습니다. Secret Manager 의 GEMINI_API_KEY 를 확인해 주세요.');
-      const upstream = await fetchImpl(`${API_BASE}${model}:generateContent`, {
-        method: 'POST',
-        // 키는 주소가 아니라 머리글로 보낸다(주소는 로그에 남기 쉽다).
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: request.text,
-        signal: AbortSignal.timeout(timeoutMs)
-      });
-      const payload = await upstream.text();
-      if (!upstream.ok && upstream.status !== 404) logError('Gemini request failed', { model, status: upstream.status });
+      const upstream = await resolver.generate(request.text, { timeoutMs });
+      if (upstream.status >= 300) logError('Gemini request failed', { model: upstream.model, status: upstream.status });
       res.status(upstream.status);
       res.set('Content-Type', 'application/json; charset=utf-8');
-      return res.send(payload || JSON.stringify(errorBody(`Gemini 오류 ${upstream.status}`)));
+      if (upstream.model) res.set('X-Gemini-Model', upstream.model);
+      return res.send(upstream.text || JSON.stringify(errorBody(`Gemini 오류 ${upstream.status}`)));
     } catch (err) {
       if (err?.status) return res.status(err.status).json(errorBody(err.message));
       const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
@@ -86,4 +174,5 @@ function createGeminiHandler({ apiKey, authorize, fetchImpl = fetch, logError = 
   };
 }
 
-module.exports = { API_BASE, MODEL, MAX_BODY_CHARS, BODY_KEYS, cleanRequest, createGeminiHandler };
+module.exports = { API_BASE, MODEL, MAX_BODY_CHARS, BODY_KEYS, FALLBACK_MODELS, cleanRequest, rankModels, suggestedModel,
+  createModelResolver, createGeminiHandler };
