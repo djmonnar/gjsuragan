@@ -18,13 +18,7 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
   #day-list{overflow:visible;max-height:none;}
   .ksura-grid{grid-template-columns:1fr!important;}
   .ksura-dummy{display:none!important;}
-  #mob-toggle{display:flex;}
 }
-@media(min-width:769px){#mob-toggle{display:none!important;}}
-#mob-toggle{display:none;position:fixed;bottom:16px;right:16px;z-index:500;gap:8px;}
-#mob-toggle button{padding:10px 16px;border:none;border-radius:99px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2);}
-#mob-edit-btn{background:#fff;color:#374151;}
-#mob-prev-btn{background:#EA580C;color:#fff;}
 
 #sidebar{width:420px;background:#fff;border-right:1px solid #E5E7EB;display:flex;flex-direction:column;height:100vh;z-index:10;box-shadow:2px 0 8px rgba(0,0,0,.06);}
 #sidebar-header{background:#2D2A26;color:#fff;padding:16px 20px;flex-shrink:0;}
@@ -327,6 +321,85 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .ksura-ai-tags{display:flex;flex-wrap:wrap;gap:4px;}
 .ksura-ai-tags span{display:inline-flex;padding:2px 6px;border-radius:999px;background:#FFF7ED;color:#9A3412;border:1px solid #FED7AA;font-size:10px;font-weight:800;}
 ::-webkit-scrollbar{width:6px;}::-webkit-scrollbar-track{background:#f1f1f1;}::-webkit-scrollbar-thumb{background:#D1D5DB;border-radius:3px;}
+
+/* 휴대폰 아래 탭 막대 */
+#mob-nav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:900;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid #E5E7EB;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 16px rgba(0,0,0,.06);}
+#mob-nav button{border:0;background:none;font-family:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:#6B7280;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+#mob-nav button i{font-style:normal;font-size:19px;line-height:1;filter:grayscale(1);opacity:.75;}
+#mob-nav button span{font-size:11px;font-weight:700;}
+#mob-nav button.on{color:#EA580C;}
+#mob-nav button.on i{filter:none;opacity:1;}
+/* Firebase 저장 상태 칩 */
+.hdr-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.cloud-chip{flex-shrink:0;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#E5E7EB;border-radius:999px;padding:5px 10px;font-family:inherit;font-size:11px;font-weight:800;white-space:nowrap;cursor:default;}
+.cloud-chip.is-synced{background:rgba(22,163,74,.22);border-color:rgba(134,239,172,.45);color:#BBF7D0;}
+.cloud-chip.is-saving,.cloud-chip.is-loading{background:rgba(234,88,12,.2);border-color:rgba(254,215,170,.4);color:#FED7AA;}
+.cloud-chip.is-error{background:#DC2626;border-color:#DC2626;color:#fff;cursor:pointer;}
+button.di-info{border:0;background:none;text-align:left;font-family:inherit;cursor:pointer;padding:0;color:inherit;}
+.leftover-modal .mb p{font-size:13px;color:#4B5563;line-height:1.65;margin-bottom:12px;}
+.leftover-compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.leftover-compare div{border:1px solid #E5E7EB;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:3px;font-size:12px;color:#4B5563;}
+.leftover-compare b{font-size:13px;color:#9A3412;}
+#cloud-blocker{z-index:2400;}
+@media(max-width:768px){
+  html,body{overflow-x:hidden;}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom));}
+  #mob-nav{display:grid;}
+  #sidebar{width:100%;max-width:100vw;height:auto;box-shadow:none;border-right:0;}
+  /* 미리보기는 아래 막대의 「미리보기」에서만 본다 */
+  #preview-panel{display:none;max-width:100vw;}
+  #preview-panel.mob-on{display:flex;}
+  .origin-row{grid-template-columns:84px minmax(0,1fr) 44px!important;}
+  .origin-row input{min-width:0;min-height:44px;}
+  .origin-row button{width:44px!important;height:44px!important;border-radius:10px!important;}
+  #sidebar-header{position:sticky;top:0;z-index:40;padding:10px 14px calc(10px);}
+  #sidebar-header h1{font-size:16px;}
+  #sidebar-header p,.hdr-full{display:none;}
+  .firebase-user-badge.on{display:none;}
+  .tab-bar{display:none;}
+  #month-toolbar{padding:10px 14px;}
+  .mt-top{flex-wrap:wrap;margin-bottom:8px;}
+  .mt-top span{display:none;}
+  .mt-actions{width:100%;}
+  .mt-actions .mt-btn{flex:1;min-height:42px;font-size:13px;}
+  #month-chip-list{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:2px 14px 4px;scrollbar-width:none;}
+  #month-chip-list::-webkit-scrollbar{display:none;}
+  .month-chip{flex-shrink:0;min-height:40px;font-size:13px;}
+  .list-header{padding:10px 14px;}
+  .day-item{padding:6px 10px 6px 14px;gap:8px;min-height:64px;}
+  .di-date{font-size:15px;}
+  .di-main{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+  .ibtn{width:44px;height:44px;font-size:17px;border-radius:10px;}
+  .di-actions{gap:6px;}
+  .action-row{padding:12px 14px 0;}
+  .add-btn,.ghost-btn,.danger-btn{min-height:48px;font-size:14px;}
+  .clean-btn{min-height:44px;font-size:13px;margin:10px 14px 12px;width:calc(100% - 28px);}
+  .modal-bg{align-items:stretch;justify-content:stretch;backdrop-filter:none;}
+  .modal{width:100vw!important;max-width:100vw!important;height:100dvh;max-height:100dvh!important;border-radius:0!important;display:flex;flex-direction:column;}
+  .modal>.mb,.modal>.modal-body{flex:1;}
+  .mh{padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));}
+  .mh h3{font-size:16px;}
+  .mx{width:44px;height:44px;font-size:18px;border-radius:10px;}
+  .mb{padding:14px;}
+  .mfoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom));flex-wrap:wrap;}
+  .mfoot>button,.mfoot>div>button{min-height:48px;font-size:15px;flex:1;}
+  .mfoot>div{display:flex;gap:8px;flex:1;}
+  input,select,textarea{font-size:16px!important;}
+  .mf-row{gap:10px;}
+  .side-row input{min-height:44px;}
+  .btn-pri,.btn-sec,.btn-del{min-height:46px;}
+  #prev-bar{flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px;}
+  #prev-bar h2{font-size:15px;}
+  .preview-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .preview-actions .copy-btn{justify-content:center;min-height:44px;}
+  #toast{bottom:calc(76px + env(safe-area-inset-bottom));max-width:calc(100vw - 32px);text-align:center;transform:translateX(-50%) translateY(calc(100% + 120px));}
+  #toast.on{transform:translateX(-50%) translateY(0);}
+  .firebase-auth-screen{padding:16px;align-items:center;}
+  .firebase-auth-card{padding:20px;}
+  .firebase-auth-actions{grid-template-columns:1fr;}
+  .firebase-auth-actions .btn-pri,.firebase-auth-actions .btn-sec{min-height:48px;font-size:15px;}
+  .leftover-compare{grid-template-columns:1fr;}
+}
 </style>
 </head>
 <body>
@@ -334,13 +407,12 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
   <div class="firebase-auth-card">
     <div class="firebase-auth-topline">Firebase Login</div>
     <h2>궁중수라간 편집기 로그인</h2>
-    <p>식단표와 AI 월식 결과를 클라우드에 안전하게 저장하려면 관리자 계정으로 로그인해주세요. 이미 로그인된 기기라면 자동으로 편집기 화면으로 넘어갑니다.</p>
+    <p>식단표와 AI 월식 결과는 Firebase 에 저장됩니다. 관리자 계정으로 로그인하면 휴대폰·PC 어디서든 같은 식단표가 열립니다. 이미 로그인한 기기는 저절로 넘어갑니다.</p>
     <div class="fg"><label>관리자 이메일</label><input type="email" id="fb-login-email" placeholder="sun1562@naver.com"></div>
     <div class="fg"><label>비밀번호</label><input type="password" id="fb-login-password" placeholder="Firebase 로그인 비밀번호" onkeydown="if(event.key==='Enter')firebaseLogin()"></div>
     <label class="firebase-remember"><input type="checkbox" id="fb-remember" checked> 이 기기에서 자동 로그인 유지</label>
     <div class="firebase-auth-actions">
       <button class="btn-pri" onclick="firebaseLogin()">로그인</button>
-      <button class="btn-sec" onclick="hideFirebaseAuthScreen()">오프라인으로 계속</button>
     </div>
     <div id="firebase-login-status" class="firebase-status-box warn">로그인 상태를 확인하는 중입니다...</div>
   </div>
@@ -413,8 +485,8 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 
 <div id="sidebar">
   <div id="sidebar-header">
-    <h1>🍲 궁중수라간 멀티월 식단표 편집기</h1>
-    <p>월 추가·삭제 / 선택한 월 편집 / 스크린샷 인식 / 오타 검수 / 아임웹용 멀티월 탭 코드 복사</p>
+    <div class="hdr-row"><h1>🍲 <span class="hdr-full">궁중수라간 멀티월 </span>식단표 편집기</h1><button type="button" id="cloud-chip" class="cloud-chip is-off" onclick="saveToCloudNowManual()" disabled>☁ 로그인 전</button></div>
+    <p>월 추가·삭제 / 선택한 월 편집 / 스크린샷 인식 / 오타 검수 / 아임웹용 멀티월 탭 코드 복사 · 고치면 Firebase 에 저절로 저장됩니다</p>
     <div id="firebase-user-badge" class="firebase-user-badge">Firebase 로그인 확인 중</div>
   </div>
 
@@ -653,20 +725,14 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 
     <div class="set-sec">
       <h3>Firebase 클라우드 저장</h3>
-      <div class="tip-box">관리자 계정으로 로그인하면 현재 식단표와 AI 월식 결과를 Firestore에 저장하고 다른 기기에서 불러올 수 있습니다.</div>
-      <div class="fg"><label>관리자 이메일</label><input type="email" id="fb-email" placeholder="sun1562@naver.com"></div>
-      <div class="fg"><label>비밀번호</label><input type="password" id="fb-password" placeholder="Firebase 로그인 비밀번호" onkeydown="if(event.key==='Enter')firebaseLogin()"></div>
-      <label class="firebase-remember"><input type="checkbox" id="fb-realtime-sync" onchange="toggleFirebaseRealtimeSync(this.checked)"> 실시간 화면 동기화</label>
-      <div class="ai-result-actions">
-        <button class="btn-pri" onclick="firebaseLogin()">Firebase 로그인</button>
-        <button class="btn-sec" onclick="firebaseLogout()">로그아웃</button>
-        <button class="btn-sec" onclick="refreshFirebaseBackupSummary(true)">저장본 확인</button>
-        <button class="btn-sec" onclick="saveEditorToFirebase()">현재 작업 클라우드 저장</button>
-        <button class="btn-sec" onclick="loadEditorFromFirebase()">확인한 저장본 불러오기</button>
-      </div>
+      <div class="tip-box">식단표와 AI 월식 결과는 Firebase 에 저장됩니다. 고치면 1~2초 뒤 저절로 저장되고, 다른 휴대폰·PC 에서 고친 내용도 이 화면에 바로 반영됩니다. 화면은 늘 Firebase 에 저장된 식단표를 보여 줍니다. 인터넷이 끊겨 저장하지 못한 변경만 이 기기에 잠시 남겨 두었다가 다시 올립니다.</div>
       <div id="firebase-status" class="firebase-status-box warn">로그인 전입니다.</div>
-      <div id="firebase-realtime-status" class="firebase-status-box warn">실시간 동기화 꺼짐</div>
-      <div id="firebase-summary" class="firebase-summary-box"><span class="muted">아직 저장본 정보를 조회하지 않았습니다.</span></div>
+      <div id="firebase-realtime-status" class="firebase-status-box warn">Firebase 에 로그인하면 식단표를 불러옵니다.</div>
+      <div class="ai-result-actions">
+        <button class="btn-pri" onclick="saveToCloudNowManual()">지금 저장</button>
+        <button class="btn-sec" onclick="reloadFromCloud()">Firebase 에서 다시 불러오기</button>
+        <button class="btn-sec" onclick="firebaseLogout()">로그아웃</button>
+      </div>
     </div>
   </div>
 </div>
@@ -886,9 +952,35 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
   </div>
 </div>
 
-<div id="mob-toggle">
-  <button id="mob-edit-btn" onclick="mobShow('edit')">✏️ 편집</button>
-  <button id="mob-prev-btn" onclick="mobShow('preview')">👁 미리보기</button>
+<nav id="mob-nav" aria-label="화면 이동">
+  <button type="button" data-mob="list" class="on" onclick="mobNav('list')"><i aria-hidden="true">📋</i><span>목록</span></button>
+  <button type="button" data-mob="import" onclick="mobNav('import')"><i aria-hidden="true">📥</i><span>가져오기</span></button>
+  <button type="button" data-mob="ai" onclick="mobNav('ai')"><i aria-hidden="true">🤖</i><span>AI 생성</span></button>
+  <button type="button" data-mob="settings" onclick="mobNav('settings')"><i aria-hidden="true">⚙️</i><span>설정</span></button>
+  <button type="button" data-mob="preview" onclick="mobNav('preview')"><i aria-hidden="true">👁</i><span>미리보기</span></button>
+</nav>
+
+<div class="modal-bg" id="leftover-modal">
+  <div class="modal leftover-modal">
+    <div class="mh"><h3>이 기기에만 있는 식단표가 있어요</h3></div>
+    <div class="mb" id="leftover-body"></div>
+    <div class="mfoot">
+      <button class="btn-sec" onclick="keepCloudOverLeftover()">Firebase 것 쓰기</button>
+      <button class="btn-pri" onclick="useLeftoverOverCloud()">이 기기 것으로</button>
+    </div>
+  </div>
+</div>
+
+<div id="cloud-blocker" class="firebase-auth-screen">
+  <div class="firebase-auth-card">
+    <div class="firebase-auth-topline">Firebase</div>
+    <h2>Firebase 에서 식단표를 불러오지 못했습니다</h2>
+    <p>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
+    <div class="firebase-auth-actions">
+      <button class="btn-pri" onclick="loadFromCloud(true)">다시 시도</button>
+      <button class="btn-sec" onclick="firebaseLogout()">로그아웃</button>
+    </div>
+  </div>
 </div>
 
 <div id="loading">
@@ -919,7 +1011,8 @@ const LUNCHBOX_STORAGE_KEY = 'ksura_lunchbox_menu_v1';
 const AI_PROMPT_PRESET_KEY = 'ksura_ai_prompt_preset_v1';
 const FIREBASE_ADMIN_EMAIL = 'sun1562@naver.com';
 const FIREBASE_EDITOR_DOC_ID = 'current';
-const FIREBASE_REALTIME_KEY = 'ksura_firebase_realtime_sync_v1';
+// Firebase 에 아직 못 올린 변경만 이 기기에 잠시 둔다. 올리면 지운다. 화면은 늘 Firebase 것을 본다.
+const UNSAVED_KEY = 'ksura_editor_unsaved_v1';
 const PROGRAM_LINKS_SEEN_KEY = 'ksura_program_links_seen_session_v1';
 const PROGRAM_LINKS_HIDE_TODAY_KEY = 'ksura_program_links_hide_today_v1';
 const FIREBASE_CLIENT_ID = (() => {
@@ -947,11 +1040,22 @@ let fbDb = null;
 let fbUser = null;
 let fbAuthResolved = false;
 let fbAuthScreenDismissed = false;
-let firebaseBackupSummaryCache = null;
-let firebaseRealtimeEnabled = localStorage.getItem(FIREBASE_REALTIME_KEY) === '1';
 let firebaseRealtimeUnsub = null;
-let firebaseRealtimeTimer = null;
 let firebaseApplyingRealtime = false;
+// Firebase 저장 상태. 처음 Firebase 에서 받아 오기(cloudReady) 전에는 아무것도 올리지 않는다.
+// 그래야 빈 화면이나 예시 식단표가 Firebase 의 진짜 식단표를 덮지 않는다.
+let cloudReady = false;
+let cloudLoadPromise = null;
+let cloudDirty = false;
+let cloudSaving = false;
+let cloudSaveTimer = null;
+let cloudRetryMs = 0;
+let cloudStatusKind = 'off';
+let cloudStatusError = '';
+let cloudLastSyncText = '';
+let cloudLeftover = null;
+const CLOUD_SAVE_DELAY_MS = 1200;
+const CLOUD_SAVE_TIMEOUT_MS = 15000;
 let currentTabName = 'list';
 let aiCreateTarget = 'both';
 
@@ -1044,27 +1148,36 @@ function normalizeLoadedState(parsed){
   }
 }
 
-let state = loadState();
+// Firebase 에서 받아 오기 전까지 쓰는 빈 자리. 로그인·불러오기 화면에 가려 보이지 않고, Firebase 로 올라가지도 않는다.
+let state = buildDefaultState();
 let activeEntryId = null;
 let activeEntryMonthId = null;
 let proofIssuesCache = [];
 let aiProofResultCache = null;
-let aiMonthlyResultCache = loadLunchboxResult();
+let aiMonthlyResultCache = null;
 
-function loadState(){
+// 예전에는 식단표를 이 기기(localStorage)에 두었다. 지금은 Firebase 가 원본이고, 예전 것은 처음 열 때 한 번만 확인한다.
+function readLegacyLocalState(){
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
-    if(!raw) return buildDefaultState();
-    return normalizeLoadedState(JSON.parse(raw)) || buildDefaultState();
+    return raw ? normalizeLoadedState(JSON.parse(raw)) : null;
   }catch(err){
-    console.error(err);
-    return buildDefaultState();
+    console.warn(err);
+    return null;
   }
 }
 
+// 식단표를 고칠 때마다 부른다. 잠시 뒤 Firebase 에 저장한다.
 function persist(){
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  queueFirebaseRealtimeSync('식단표 변경');
+  if(firebaseApplyingRealtime) return;   // Firebase 에서 받은 것을 그리는 중이면 다시 올리지 않는다
+  if(!cloudReady) return;                // Firebase 에서 처음 받아 오기 전에는 올리지 않는다
+  cloudDirty = true;
+  try{
+    localStorage.setItem(UNSAVED_KEY, JSON.stringify({savedAt:Date.now(), state, lunchbox:aiMonthlyResultCache}));
+  }catch(err){ console.warn(err); }
+  renderCloudStatus('saving');
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(()=>saveToCloudNow('자동 저장'), CLOUD_SAVE_DELAY_MS);
 }
 
 function monthDocId(monthObj){
@@ -1127,16 +1240,37 @@ function setFirebaseRealtimeStatus(message, type){
   el.className = 'firebase-status-box ' + (type || 'warn');
 }
 
-function syncFirebaseRealtimeUI(){
-  const toggle = document.getElementById('fb-realtime-sync');
-  if(toggle) toggle.checked = firebaseRealtimeEnabled;
-  if(!firebaseRealtimeEnabled){
-    setFirebaseRealtimeStatus('실시간 동기화 꺼짐', 'warn');
-  } else if(firebaseRealtimeUnsub){
-    setFirebaseRealtimeStatus('실시간 동기화 켜짐 · 다른 직원 화면과 자동으로 맞춥니다', 'good');
-  } else {
-    setFirebaseRealtimeStatus('실시간 동기화 대기 중 · 관리자 로그인 후 시작됩니다', 'warn');
+// 저장 상태 표시: 머리말 칩과 설정 탭 상자.
+function renderCloudStatus(kind, err){
+  if(kind) cloudStatusKind = kind;
+  if(err !== undefined) cloudStatusError = err ? (err.message || err.code || String(err)) : '';
+  const labels = {
+    off:'☁ 로그인 전',
+    loading:'☁ 불러오는 중…',
+    saving:'☁ 저장 중…',
+    synced:'☁ 저장됨' + (cloudLastSyncText ? ' ' + cloudLastSyncText : ''),
+    error:'⚠ 저장 안 됨 · 다시 저장'
+  };
+  const chip = document.getElementById('cloud-chip');
+  if(chip){
+    chip.textContent = labels[cloudStatusKind] || labels.off;
+    chip.className = 'cloud-chip is-' + cloudStatusKind;
+    chip.disabled = cloudStatusKind !== 'error';
+    chip.title = cloudStatusKind === 'error' ? '눌러서 다시 저장' : 'Firebase 저장 상태';
   }
+  const detail = {
+    off:['Firebase 에 로그인하면 식단표를 불러옵니다.', 'warn'],
+    loading:['Firebase 에서 식단표를 불러오는 중입니다.', 'warn'],
+    saving:['고친 내용을 Firebase 에 저장하는 중입니다.', 'warn'],
+    synced:['Firebase 에 저장된 최신 식단표입니다' + (cloudLastSyncText ? ' (' + cloudLastSyncText + ')' : '') + '. 다른 기기에서 고치면 이 화면에도 바로 반영됩니다.', 'good'],
+    error:['저장하지 못했습니다: ' + (cloudStatusError || '알 수 없는 오류') + ' · 잠시 뒤 다시 저장합니다. 지금 저장을 눌러도 됩니다. 고친 내용은 이 기기에 잠시 남겨 두었습니다.', 'error']
+  }[cloudStatusKind] || ['', 'warn'];
+  setFirebaseRealtimeStatus(detail[0], detail[1]);
+}
+
+function cloudClockText(date){
+  const d = date || new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
 }
 
 function formatFirebaseTime(value){
@@ -1164,49 +1298,6 @@ function getLocalBackupSummary(){
     aiMonthId:aiMonthlyResultCache ? aiMonthlyResultCache.year + '-' + String(aiMonthlyResultCache.month).padStart(2,'0') : null,
     lunchboxCount:aiMonthlyResultCache?.lunchboxEntries?.length || 0,
     banchanCount:(state.months || []).reduce((sum, month)=>sum + ((month.menuData || []).length), 0)
-  };
-}
-
-function renderFirebaseSummary(summary, mode){
-  const el = document.getElementById('firebase-summary');
-  if(!el) return;
-  if(!summary){
-    el.innerHTML = '<span class="muted">저장본 정보가 없습니다. 먼저 저장본 확인을 눌러주세요.</span>';
-    return;
-  }
-  const label = mode === 'local' ? '저장할 현재 작업' : '불러올 클라우드 저장본';
-  el.innerHTML = '<div><b>' + escapeHtml(label) + '</b></div>' +
-    '<div class="firebase-summary-grid">' +
-    '<span class="muted">시간</span><span>' + escapeHtml(summary.updatedAtText || '기록 없음') + '</span>' +
-    '<span class="muted">저장자</span><span>' + escapeHtml(summary.updatedBy || '기록 없음') + '</span>' +
-    '<span class="muted">포함 월</span><span>' + escapeHtml((summary.monthLabels || []).join(', ') || '없음') + '</span>' +
-    '<span class="muted">선택 월</span><span>' + escapeHtml(summary.activeMonthLabel || '없음') + '</span>' +
-    '<span class="muted">AI 월식</span><span>' + escapeHtml(summary.aiMonthLabel || '없음') + (summary.lunchboxCount ? ' · ' + summary.lunchboxCount + '개' : '') + '</span>' +
-    '<span class="muted">반찬배송</span><span>' + escapeHtml(String(summary.banchanCount || 0)) + '개 항목</span>' +
-    '</div>';
-}
-
-function buildFirebaseSummaryFromData(editorData, lunchData, draftData){
-  const loadedState = normalizeLoadedState(editorData?.state);
-  const monthLabels = getStateMonthLabels(loadedState);
-  const active = loadedState ? (loadedState.months.find(m=>m.id === loadedState.activeMonthId) || loadedState.months[0]) : null;
-  const aiYear = lunchData?.year || draftData?.year;
-  const aiMonth = lunchData?.month || draftData?.month;
-  const aiMonthId = editorData?.aiMonthId || (aiYear && aiMonth ? aiYear + '-' + String(aiMonth).padStart(2,'0') : null);
-  const aiMonthLabel = aiYear && aiMonth ? aiYear + '년 ' + aiMonth + '월' : (editorData?.aiMonthLabel || '없음');
-  return {
-    updatedAtText: formatFirebaseTime(editorData?.updatedAt),
-    updatedBy: editorData?.updatedBy || '기록 없음',
-    monthLabels,
-    activeMonthLabel: active ? active.year + '년 ' + active.month + '월' : '없음',
-    aiMonthLabel,
-    aiMonthId,
-    lunchboxCount: Array.isArray(lunchData?.lunchboxEntries) ? lunchData.lunchboxEntries.length : (editorData?.lunchboxCount || 0),
-    banchanCount: loadedState ? loadedState.months.reduce((sum, month)=>sum + ((month.menuData || []).length), 0) : 0,
-    state: loadedState,
-    editorData,
-    lunchData:lunchData || null,
-    draftData:draftData || null
   };
 }
 
@@ -1283,151 +1374,286 @@ async function writeEditorSnapshotToFirebase(options){
   return localSummary;
 }
 
-function stopFirebaseRealtimeSync(){
-  if(firebaseRealtimeUnsub){
-    firebaseRealtimeUnsub();
-    firebaseRealtimeUnsub = null;
-  }
-  if(firebaseRealtimeTimer){
-    clearTimeout(firebaseRealtimeTimer);
-    firebaseRealtimeTimer = null;
-  }
-  syncFirebaseRealtimeUI();
-}
+// ── Firebase 가 원본 ─────────────────────────────────────────────────────
+// 로그인하면 Firebase 에서 식단표를 받아 와 그린다. 고치면 잠시 뒤 저장하고, 다른 기기의 저장도 바로 받는다.
 
-function startFirebaseRealtimeSync(){
-  if(!firebaseRealtimeEnabled){
-    stopFirebaseRealtimeSync();
-    return;
-  }
-  if(!fbDb || !fbUser || fbUser.email !== FIREBASE_ADMIN_EMAIL){
-    syncFirebaseRealtimeUI();
-    return;
-  }
-  if(firebaseRealtimeUnsub) return;
-  firebaseRealtimeUnsub = fbDb.collection('editorStates').doc(FIREBASE_EDITOR_DOC_ID).onSnapshot(async snap=>{
-    if(!snap.exists) return;
-    const data = snap.data() || {};
-    if(data.clientId === FIREBASE_CLIENT_ID || snap.metadata?.hasPendingWrites) return;
-    await applyRealtimeFirebaseSnapshot(data);
-  }, err=>{
-    console.error(err);
-    setFirebaseRealtimeStatus('실시간 동기화 오류: ' + (err.message || err.code || '알 수 없는 오류'), 'error');
-  });
-  syncFirebaseRealtimeUI();
-}
-
-function toggleFirebaseRealtimeSync(checked){
-  firebaseRealtimeEnabled = !!checked;
-  localStorage.setItem(FIREBASE_REALTIME_KEY, firebaseRealtimeEnabled ? '1' : '0');
-  if(firebaseRealtimeEnabled){
-    startFirebaseRealtimeSync();
-    queueFirebaseRealtimeSync('실시간 동기화 시작');
-  } else {
-    stopFirebaseRealtimeSync();
-  }
-}
-
-function queueFirebaseRealtimeSync(reason){
-  if(firebaseApplyingRealtime || !firebaseRealtimeEnabled) return;
-  if(!fbDb || !fbUser || fbUser.email !== FIREBASE_ADMIN_EMAIL) return;
-  if(firebaseRealtimeTimer) clearTimeout(firebaseRealtimeTimer);
-  firebaseRealtimeTimer = setTimeout(()=>syncFirebaseRealtimeNow(reason || '자동 동기화'), 1200);
-}
-
-async function syncFirebaseRealtimeNow(reason){
-  if(firebaseApplyingRealtime || !firebaseRealtimeEnabled) return;
+async function saveToCloudNow(reason){
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = null;
+  if(!cloudReady || !cloudDirty) return true;
+  if(cloudSaving) return false;          // 저장이 끝나면 아래 finally 가 남은 변경을 다시 올린다
+  cloudSaving = true;
+  cloudDirty = false;
+  renderCloudStatus('saving');
+  let saved = false;
   try{
-    await writeEditorSnapshotToFirebase({reason:reason || '자동 동기화'});
-    setFirebaseRealtimeStatus('실시간 동기화 완료: 방금 전 · ' + (fbUser?.email || ''), 'good');
+    await Promise.race([
+      writeEditorSnapshotToFirebase({reason:reason || '자동 저장'}),
+      new Promise((_, reject)=>setTimeout(()=>reject(new Error('응답이 늦습니다. 인터넷 연결을 확인해 주세요')), CLOUD_SAVE_TIMEOUT_MS))
+    ]);
+    saved = true;
+    cloudRetryMs = 0;
+    cloudLastSyncText = cloudClockText();
+    if(!cloudDirty) localStorage.removeItem(UNSAVED_KEY);
+    renderCloudStatus(cloudDirty ? 'saving' : 'synced', null);
   }catch(err){
     console.error(err);
-    setFirebaseRealtimeStatus('실시간 동기화 실패: ' + (err.message || err.code || '알 수 없는 오류'), 'error');
+    cloudDirty = true;
+    cloudRetryMs = Math.min(60000, cloudRetryMs ? cloudRetryMs * 2 : 5000);
+    renderCloudStatus('error', err);
+  }finally{
+    cloudSaving = false;
+    if(cloudDirty && !cloudSaveTimer){
+      cloudSaveTimer = setTimeout(()=>saveToCloudNow(saved ? '자동 저장' : '다시 저장'), saved ? 300 : cloudRetryMs);
+    }
   }
+  return saved;
 }
 
-async function applyRealtimeFirebaseSnapshot(editorData){
+async function saveToCloudNowManual(){
+  if(!cloudReady){ toast('Firebase 에서 식단표를 먼저 불러와야 합니다'); return; }
+  if(!cloudDirty){ cloudDirty = true; }
+  const ok = await saveToCloudNow('수동 저장');
+  toast(ok ? 'Firebase 에 저장했습니다 ✓' : '저장하지 못했습니다. 잠시 뒤 다시 저장합니다');
+}
+
+function lunchboxFromCloud(lunchData, draftData, fallbackMonth){
+  const lunch = lunchData || {};
+  const draft = draftData || {};
+  return normalizeLunchboxResult({
+    year: lunch.year || draft.year || fallbackMonth.year,
+    month: lunch.month || draft.month || fallbackMonth.month,
+    periodMode: lunch.periodMode || draft.periodMode || 'month',
+    startDate: lunch.startDate || draft.startDate || '',
+    endDate: lunch.endDate || draft.endDate || '',
+    periodLabel: lunch.periodLabel || draft.periodLabel || '',
+    lunchboxEntries: lunch.lunchboxEntries || [],
+    saladLunchboxEntries: lunch.saladLunchboxEntries || [],
+    sharedIngredientPlan: lunch.sharedIngredientPlan || [],
+    warnings: draft.warnings || lunch.warnings || [],
+    rawResult: draft.rawResult || {},
+    validationErrors: draft.validationErrors || []
+  });
+}
+
+// Firebase 의 editorStates/current(와 그 달 AI 월식)를 화면 상태로 쓴다.
+// keepActive: 다른 기기가 저장해도 이 기기에서 보던 달은 그대로 둔다.
+async function applyCloudEditorData(editorData, options){
+  const opts = options || {};
   const loadedState = normalizeLoadedState(editorData?.state);
-  if(!loadedState) return;
+  if(!loadedState) throw new Error('Firebase 식단표 구조를 인식하지 못했습니다');
+  const keepActive = opts.keepActive ? state.activeMonthId : null;
+  if(keepActive && loadedState.months.some(m=>m.id === keepActive)) loadedState.activeMonthId = keepActive;
+  const active = loadedState.months.find(m=>m.id === loadedState.activeMonthId) || loadedState.months[0];
+  const aiId = editorData.aiMonthId || monthDocId(active);
+  const [lunchSnap, draftSnap] = await Promise.all([
+    fbDb.collection('lunchboxMenus').doc(aiId).get(),
+    fbDb.collection('aiMenuDrafts').doc(aiId).get()
+  ]);
   firebaseApplyingRealtime = true;
   try{
     state = loadedState;
-    persist();
-    const active = getSelectedMonth();
-    const selectedId = editorData.aiMonthId || monthDocId(active);
-    const lunchSnap = await fbDb.collection('lunchboxMenus').doc(selectedId).get();
-    const draftSnap = await fbDb.collection('aiMenuDrafts').doc(selectedId).get();
     if(lunchSnap.exists || draftSnap.exists){
-      const lunchData = lunchSnap.exists ? lunchSnap.data() : {};
-      const draftData = draftSnap.exists ? draftSnap.data() : {};
-      aiMonthlyResultCache = normalizeLunchboxResult({
-        year: lunchData.year || draftData.year || active.year,
-        month: lunchData.month || draftData.month || active.month,
-        periodMode: lunchData.periodMode || draftData.periodMode || 'month',
-        startDate: lunchData.startDate || draftData.startDate || '',
-        endDate: lunchData.endDate || draftData.endDate || '',
-        periodLabel: lunchData.periodLabel || draftData.periodLabel || '',
-        lunchboxEntries: lunchData.lunchboxEntries || [],
-        saladLunchboxEntries: lunchData.saladLunchboxEntries || [],
-        sharedIngredientPlan: lunchData.sharedIngredientPlan || [],
-        warnings: draftData.warnings || lunchData.warnings || [],
-        rawResult: draftData.rawResult || {},
-        validationErrors: draftData.validationErrors || []
-      });
-      persistLunchboxResult();
+      aiMonthlyResultCache = lunchboxFromCloud(lunchSnap.exists ? lunchSnap.data() : null, draftSnap.exists ? draftSnap.data() : null, active);
+    } else if(!opts.keepActive){
+      aiMonthlyResultCache = null;
     }
     renderAll();
-    applySyncedTab(editorData.viewState?.activeTab || getCurrentTabName());
-    firebaseBackupSummaryCache = buildFirebaseSummaryFromData(editorData, lunchSnap.exists ? lunchSnap.data() : null, draftSnap.exists ? draftSnap.data() : null);
-    renderFirebaseSummary(firebaseBackupSummaryCache, 'remote');
-    setFirebaseRealtimeStatus('다른 직원의 변경사항 반영: ' + (editorData.updatedBy || '알 수 없음'), 'good');
-  }catch(err){
-    console.error(err);
-    setFirebaseRealtimeStatus('실시간 반영 실패: ' + (err.message || err.code || '알 수 없는 오류'), 'error');
   }finally{
     firebaseApplyingRealtime = false;
   }
 }
 
-async function fetchFirebaseBackupSummary(){
-  requireFirebaseAdmin();
-  const editorSnap = await fbDb.collection('editorStates').doc(FIREBASE_EDITOR_DOC_ID).get();
-  if(!editorSnap.exists) throw new Error('저장된 editorStates/current 문서가 없습니다');
-  const editorData = editorSnap.data() || {};
-  const loadedState = normalizeLoadedState(editorData.state);
-  if(!loadedState) throw new Error('Firebase 식단표 구조를 인식하지 못했습니다');
-  const active = loadedState.months.find(m=>m.id === loadedState.activeMonthId) || loadedState.months[0];
-  const selectedId = editorData.aiMonthId || monthDocId(active);
-  const lunchSnap = await fbDb.collection('lunchboxMenus').doc(selectedId).get();
-  const draftSnap = await fbDb.collection('aiMenuDrafts').doc(selectedId).get();
-  const summary = buildFirebaseSummaryFromData(editorData, lunchSnap.exists ? lunchSnap.data() : null, draftSnap.exists ? draftSnap.data() : null);
-  firebaseBackupSummaryCache = summary;
-  return summary;
+// 로그인 뒤 한 번: Firebase 에서 받아 온다. Firebase 에 아직 없으면 이 기기에 있던 식단표(없으면 예시)를 처음 올린다.
+function loadFromCloud(force){
+  if(cloudLoadPromise && !force) return cloudLoadPromise;
+  cloudLoadPromise = (async ()=>{
+    cloudReady = false;
+    stopCloudListener();
+    hideCloudBlocker();
+    renderCloudStatus('loading', null);
+    showLoad('Firebase 에서 식단표를 불러오는 중입니다...', '모든 기기가 같은 식단표를 봅니다.');
+    try{
+      requireFirebaseAdmin();
+      const editorSnap = await fbDb.collection('editorStates').doc(FIREBASE_EDITOR_DOC_ID).get();
+      const leftover = readLocalLeftover();
+      if(editorSnap.exists){
+        // 있는데 읽지 못하면 덮어쓰지 않고 멈춘다(applyCloudEditorData 가 오류를 낸다 → 다시 시도 화면).
+        await applyCloudEditorData(editorSnap.data() || {});
+        cloudReady = true;
+        cloudDirty = false;
+        cloudLastSyncText = cloudClockText();
+        renderCloudStatus('synced', null);
+        offerLocalLeftover(leftover);
+      } else {
+        // Firebase 에 식단표가 아직 없을 때만(처음 한 번) 이 기기 것을 올린다.
+        if(leftover){
+          state = leftover.state;
+          aiMonthlyResultCache = leftover.lunchbox;
+        }
+        renderAll();
+        cloudReady = true;
+        cloudDirty = true;
+        // 올리기에 실패하면 이 기기 것을 지우지 않는다(잠시 뒤 다시 올린다).
+        if(await saveToCloudNow('처음 올리기')){
+          clearLocalLeftover();
+          toast(leftover ? '이 기기에 있던 식단표를 Firebase 에 처음 올렸습니다 ✓' : 'Firebase 에 새 식단표를 만들었습니다');
+        }
+      }
+      startCloudListener();
+    }catch(err){
+      console.error(err);
+      cloudReady = false;
+      renderCloudStatus('off', null);
+      showCloudBlocker('Firebase 에서 식단표를 불러오지 못했습니다', (err.message || err.code || '알 수 없는 오류') + ' · 인터넷 연결을 확인하고 다시 시도해 주세요.');
+      cloudLoadPromise = null;
+    }finally{
+      hideLoad();
+    }
+  })();
+  return cloudLoadPromise;
 }
 
-async function refreshFirebaseBackupSummary(showToast){
-  try{
-    requireFirebaseAdmin();
-  }catch(err){
-    toast(err.message);
-    return;
-  }
-  showLoad('Firebase 저장본 정보를 확인 중입니다...', '불러오기 전에 저장 시각과 포함 월을 조회합니다.');
-  try{
-    const summary = await fetchFirebaseBackupSummary();
-    renderFirebaseSummary(summary, 'remote');
-    setFirebaseStatus('저장본 확인 완료: ' + (summary.updatedAtText || '기록 없음'), 'good');
-    if(showToast) toast('Firebase 저장본 정보를 확인했습니다 ✓');
-  }catch(err){
+function reloadFromCloud(){
+  if((cloudDirty || cloudSaving) && !confirm('아직 Firebase 에 저장하지 못한 변경이 있습니다.\n버리고 Firebase 에 저장된 식단표를 다시 불러올까요?')) return;
+  cloudDirty = false;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = null;
+  localStorage.removeItem(UNSAVED_KEY);
+  loadFromCloud(true);
+}
+
+function startCloudListener(){
+  if(firebaseRealtimeUnsub || !cloudReady || !fbDb || !fbUser || fbUser.email !== FIREBASE_ADMIN_EMAIL) return;
+  firebaseRealtimeUnsub = fbDb.collection('editorStates').doc(FIREBASE_EDITOR_DOC_ID).onSnapshot(async snap=>{
+    if(!snap.exists) return;
+    const data = snap.data() || {};
+    if(data.clientId === FIREBASE_CLIENT_ID || snap.metadata?.hasPendingWrites) return;
+    // 이 기기에서 고친 것을 아직 올리는 중이면 그것을 먼저 올린다(나중 저장이 이긴다).
+    if(cloudDirty || cloudSaving) return;
+    try{
+      await applyCloudEditorData(data, {keepActive:true});
+      cloudLastSyncText = cloudClockText();
+      renderCloudStatus('synced', null);
+      if(data.updatedBy) toast('다른 기기에서 고친 식단표를 반영했습니다');
+    }catch(err){
+      console.error(err);
+    }
+  }, err=>{
     console.error(err);
-    firebaseBackupSummaryCache = null;
-    renderFirebaseSummary(null);
-    setFirebaseStatus('저장본 확인 실패: ' + (err.message || err.code || '알 수 없는 오류'), 'error');
-    toast('저장본 확인 실패: ' + (err.message || err.code || '알 수 없는 오류'));
-  }finally{
-    hideLoad();
+    renderCloudStatus('error', err);
+  });
+}
+
+function stopCloudListener(){
+  if(firebaseRealtimeUnsub){
+    firebaseRealtimeUnsub();
+    firebaseRealtimeUnsub = null;
   }
 }
+
+// 이 기기에 남은 식단표: Firebase 에 못 올린 변경, 또는 예전 방식(이 기기 저장)으로 둔 식단표.
+function readLocalLeftover(){
+  try{
+    const raw = localStorage.getItem(UNSAVED_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      const leftState = normalizeLoadedState(parsed?.state);
+      if(leftState) return {kind:'unsaved', savedAt:parsed.savedAt || null, state:leftState, lunchbox:parsed.lunchbox ? normalizeLunchboxResult(parsed.lunchbox) : null};
+    }
+  }catch(err){ console.warn(err); }
+  const legacy = readLegacyLocalState();
+  if(!legacy) return null;
+  let lunchbox = null;
+  try{
+    const raw = localStorage.getItem(LUNCHBOX_STORAGE_KEY);
+    lunchbox = raw ? normalizeLunchboxResult(JSON.parse(raw)) : null;
+  }catch(err){ console.warn(err); }
+  return {kind:'legacy', savedAt:null, state:legacy, lunchbox};
+}
+
+function clearLocalLeftover(){
+  [UNSAVED_KEY, STORAGE_KEY, LUNCHBOX_STORAGE_KEY].forEach(key=>localStorage.removeItem(key));
+}
+
+function sameEditorContent(a, b){
+  const pick = s => JSON.stringify({months:(s?.months || []).map(m=>({id:m.id, title:m.title, menuData:m.menuData})), sharedSettings:s?.sharedSettings || null});
+  return pick(a) === pick(b);
+}
+
+function offerLocalLeftover(leftover){
+  cloudLeftover = null;
+  if(!leftover) return;
+  if(sameEditorContent(leftover.state, state)){
+    clearLocalLeftover();
+    return;
+  }
+  cloudLeftover = leftover;
+  const count = s => (s.months || []).reduce((sum, month)=>sum + ((month.menuData || []).length), 0);
+  const months = s => getStateMonthLabels(s).join(', ') || '없음';
+  const when = leftover.savedAt ? formatFirebaseTime(leftover.savedAt) : '예전 방식으로 이 기기에 저장';
+  const body = document.getElementById('leftover-body');
+  if(body){
+    body.innerHTML =
+      '<p>' + (leftover.kind === 'unsaved'
+        ? '지난번에 Firebase 에 저장하지 못한 변경이 이 기기에 남아 있습니다.'
+        : '예전 방식으로 이 기기에만 저장된 식단표가 남아 있습니다. 지금은 Firebase 에 저장된 식단표를 보여 드리고 있습니다.') + '</p>' +
+      '<div class="leftover-compare">' +
+        '<div><b>이 기기</b><span>' + escapeHtml(when) + '</span><span>' + escapeHtml(months(leftover.state)) + '</span><span>' + count(leftover.state) + '개 항목</span></div>' +
+        '<div><b>Firebase (지금 화면)</b><span>' + escapeHtml(cloudLastSyncText ? '오늘 ' + cloudLastSyncText + ' 불러옴' : '최신') + '</span><span>' + escapeHtml(months(state)) + '</span><span>' + count(state) + '개 항목</span></div>' +
+      '</div>';
+  }
+  document.getElementById('leftover-modal')?.classList.add('on');
+}
+
+function keepCloudOverLeftover(){
+  clearLocalLeftover();
+  cloudLeftover = null;
+  document.getElementById('leftover-modal')?.classList.remove('on');
+  toast('Firebase 식단표를 그대로 씁니다');
+}
+
+function useLeftoverOverCloud(){
+  const leftover = cloudLeftover;
+  document.getElementById('leftover-modal')?.classList.remove('on');
+  if(!leftover) return;
+  if(!confirm('이 기기의 식단표로 Firebase 를 덮어쓸까요?\n다른 기기에서도 이 내용으로 바뀝니다.')) {
+    document.getElementById('leftover-modal')?.classList.add('on');
+    return;
+  }
+  const keepActive = state.activeMonthId;
+  state = leftover.state;
+  if(state.months.some(m=>m.id === keepActive)) state.activeMonthId = keepActive;
+  if(leftover.lunchbox) aiMonthlyResultCache = leftover.lunchbox;
+  [STORAGE_KEY, LUNCHBOX_STORAGE_KEY].forEach(key=>localStorage.removeItem(key));
+  cloudLeftover = null;
+  renderAll();
+  persist();
+  saveToCloudNow('이 기기 식단표 올리기');
+}
+
+function showCloudBlocker(title, message){
+  const el = document.getElementById('cloud-blocker');
+  if(!el) return;
+  el.querySelector('h2').textContent = title;
+  el.querySelector('p').textContent = message;
+  el.classList.add('on');
+}
+
+function hideCloudBlocker(){
+  document.getElementById('cloud-blocker')?.classList.remove('on');
+}
+
+// 저장하지 못한 변경이 있으면 창을 닫기 전에 알리고, 화면을 내릴 때는 바로 저장한다.
+window.addEventListener('beforeunload', event=>{
+  if(cloudDirty || cloudSaving){
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState === 'hidden' && cloudDirty) saveToCloudNow('화면 닫기 전 저장');
+});
 
 function syncFirebaseLoginInputs(value){
   const email = normalizeSpaces(value || FIREBASE_ADMIN_EMAIL);
@@ -1485,8 +1711,11 @@ function updateFirebaseAuthUI(){
       badge.classList.remove('on');
       badge.textContent = 'Firebase 로그인 전';
     }
-    stopFirebaseRealtimeSync();
-    if(!fbAuthScreenDismissed) showFirebaseAuthScreen();
+    stopCloudListener();
+    cloudReady = false;
+    cloudLoadPromise = null;
+    renderCloudStatus('off', null);
+    showFirebaseAuthScreen();
     return;
   }
   const adminText = fbUser.email === FIREBASE_ADMIN_EMAIL ? '관리자 로그인 완료' : '관리자 계정이 아닙니다';
@@ -1498,9 +1727,10 @@ function updateFirebaseAuthUI(){
   }
   if(fbUser.email === FIREBASE_ADMIN_EMAIL){
     hideFirebaseAuthScreen();
-    startFirebaseRealtimeSync();
+    loadFromCloud();
   } else {
-    stopFirebaseRealtimeSync();
+    stopCloudListener();
+    cloudReady = false;
     showFirebaseAuthScreen();
   }
 }
@@ -1556,98 +1786,18 @@ async function firebaseLogout(){
     toast('Firebase가 준비되지 않았습니다');
     return;
   }
-  stopFirebaseRealtimeSync();
+  if((cloudDirty || cloudSaving) && !confirm('아직 Firebase 에 저장하지 못한 변경이 있습니다.\n그래도 로그아웃할까요? (변경은 이 기기에 남아 다음에 올릴 수 있습니다)')) return;
+  stopCloudListener();
+  cloudReady = false;
+  cloudLoadPromise = null;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = null;
   await fbAuth.signOut();
   fbAuthScreenDismissed = false;
-  firebaseBackupSummaryCache = null;
-  renderFirebaseSummary(null);
+  hideCloudBlocker();
   showFirebaseAuthScreen();
   setFirebaseStatus('로그아웃했습니다. 다시 로그인해주세요.', 'warn');
   toast('Firebase 로그아웃 완료');
-}
-
-async function saveEditorToFirebase(){
-  try{
-    requireFirebaseAdmin();
-  }catch(err){
-    toast(err.message);
-    return;
-  }
-  const localSummary = getLocalBackupSummary();
-  renderFirebaseSummary(localSummary, 'local');
-  if(!confirm('현재 작업을 클라우드에 저장할까요?\n\n포함 월: ' + (localSummary.monthLabels.join(', ') || '없음') + '\nAI 월식: ' + localSummary.aiMonthLabel + '\n반찬배송 항목: ' + localSummary.banchanCount + '개')){
-    return;
-  }
-  showLoad('Firebase에 식단표를 저장 중입니다...', '로컬 식단표와 AI 월식 결과를 클라우드에 백업합니다.');
-  try{
-    await writeEditorSnapshotToFirebase({reason:'수동 저장'});
-    setFirebaseStatus('마지막 저장: 방금 전 · ' + fbUser.email, 'good');
-    firebaseBackupSummaryCache = Object.assign({}, localSummary, {updatedAtText:'방금 전', updatedBy:fbUser.email});
-    renderFirebaseSummary(firebaseBackupSummaryCache, 'remote');
-    toast('Firebase 저장 완료 ✓');
-  }catch(err){
-    console.error(err);
-    toast('Firebase 저장 실패: ' + (err.message || err.code || '알 수 없는 오류'));
-  }finally{
-    hideLoad();
-  }
-}
-
-async function loadEditorFromFirebase(){
-  try{
-    requireFirebaseAdmin();
-  }catch(err){
-    toast(err.message);
-    return;
-  }
-  showLoad('Firebase에서 식단표를 불러오는 중입니다...', '클라우드에 저장된 최신 편집 상태를 적용합니다.');
-  try{
-    const summary = firebaseBackupSummaryCache || await fetchFirebaseBackupSummary();
-    renderFirebaseSummary(summary, 'remote');
-    hideLoad();
-    if(!confirm('이 클라우드 저장본을 불러올까요?\n\n저장 시간: ' + (summary.updatedAtText || '기록 없음') + '\n저장자: ' + (summary.updatedBy || '기록 없음') + '\n포함 월: ' + ((summary.monthLabels || []).join(', ') || '없음') + '\nAI 월식: ' + (summary.aiMonthLabel || '없음') + '\n\n현재 화면의 로컬 작업은 이 저장본으로 교체됩니다.')){
-      return;
-    }
-    showLoad('Firebase 저장본을 적용 중입니다...', '확인한 클라우드 저장본을 현재 화면에 반영합니다.');
-    const loadedState = summary.state || normalizeLoadedState(summary.editorData?.state);
-    if(!loadedState) throw new Error('Firebase 식단표 구조를 인식하지 못했습니다');
-    state = loadedState;
-    persist();
-
-    const selected = getSelectedMonth();
-    if(summary.lunchData || summary.draftData){
-      const lunchData = summary.lunchData || {};
-      const draftData = summary.draftData || {};
-      aiMonthlyResultCache = normalizeLunchboxResult({
-        year: lunchData.year || draftData.year || selected.year,
-        month: lunchData.month || draftData.month || selected.month,
-        periodMode: lunchData.periodMode || draftData.periodMode || 'month',
-        startDate: lunchData.startDate || draftData.startDate || '',
-        endDate: lunchData.endDate || draftData.endDate || '',
-        periodLabel: lunchData.periodLabel || draftData.periodLabel || '',
-        lunchboxEntries: lunchData.lunchboxEntries || [],
-        saladLunchboxEntries: lunchData.saladLunchboxEntries || [],
-        sharedIngredientPlan: lunchData.sharedIngredientPlan || [],
-        warnings: draftData.warnings || lunchData.warnings || [],
-        rawResult: draftData.rawResult || {},
-        validationErrors: draftData.validationErrors || []
-      });
-      persistLunchboxResult();
-    } else {
-      aiMonthlyResultCache = null;
-      localStorage.removeItem(LUNCHBOX_STORAGE_KEY);
-    }
-
-    renderAll();
-    setFirebaseStatus('마지막 불러오기: 방금 전 · ' + fbUser.email, 'good');
-    renderFirebaseSummary(summary, 'remote');
-    toast('Firebase 불러오기 완료 ✓');
-  }catch(err){
-    console.error(err);
-    toast('Firebase 불러오기 실패: ' + (err.message || err.code || '알 수 없는 오류'));
-  }finally{
-    hideLoad();
-  }
 }
 
 function sortMonths(){
@@ -1863,7 +2013,7 @@ function setActiveTab(name, btn){
 
 function switchTab(name, btn){
   setActiveTab(name, btn);
-  queueFirebaseRealtimeSync('탭 이동');
+  syncMobileNav(name);
   renderPreview();
 }
 
@@ -1907,10 +2057,10 @@ function renderList(){
     const div = document.createElement('div');
     div.className = 'day-item' + (past ? ' past' : '');
     div.innerHTML = `
-      <div class="di-info">
+      <button type="button" class="di-info" onclick="openEntryModal('${entry.id}')" aria-label="${escapeHtml(entry.date)} 수정">
         <div class="di-date">${escapeHtml(entry.date)}${past?'<span class="past-badge">지남</span>':''}</div>
         <div class="di-main">${escapeHtml(entry.main || '(메인 비어있음)')} · ${escapeHtml(entry.soup || '(국 비어있음)')}</div>
-      </div>
+      </button>
       <div class="di-actions">
         <button class="ibtn" title="수정" onclick="openEntryModal('${entry.id}')">✏️</button>
         <button class="ibtn del" title="삭제" onclick="deleteEntry('${entry.id}')">🗑</button>
@@ -1958,9 +2108,7 @@ function loadSettingsUI(){
   document.getElementById('s-notice').value = state.sharedSettings.noticeText || '';
   const fbEmailEl = document.getElementById('fb-email');
   if(fbEmailEl && !fbEmailEl.value) fbEmailEl.value = FIREBASE_ADMIN_EMAIL;
-  updateFirebaseAuthUI();
-  syncFirebaseRealtimeUI();
-  renderFirebaseSummary(firebaseBackupSummaryCache);
+  renderCloudStatus();
   renderOriginRows();
 }
 
@@ -1969,7 +2117,8 @@ function renderOriginRows(){
   c.innerHTML = '';
   (state.sharedSettings.originItems || []).forEach((item,i)=>{
     const row = document.createElement('div');
-    row.style.cssText='display:grid;grid-template-columns:80px 1fr 24px;gap:6px;margin-bottom:7px;align-items:center;';
+    row.className = 'origin-row';
+    row.style.cssText='display:grid;grid-template-columns:80px minmax(0,1fr) 24px;gap:6px;margin-bottom:7px;align-items:center;';
     row.innerHTML = `
       <input type="text" value="${escapeAttr(item.label)}" placeholder="항목명" onchange="state.sharedSettings.originItems[${i}].label=this.value" style="padding:6px 8px;border:1px solid #E5E7EB;border-radius:6px;font-family:inherit;font-size:12px;outline:none;">
       <input type="text" value="${escapeAttr(item.value)}" placeholder="원산지" onchange="state.sharedSettings.originItems[${i}].value=this.value" style="padding:6px 8px;border:1px solid #E5E7EB;border-radius:6px;font-family:inherit;font-size:12px;outline:none;">
@@ -2145,13 +2294,7 @@ function addMonthFromModal(){
   persist();
   closeMonthModal();
   renderAll();
-  if(!fbUser || fbUser.email !== FIREBASE_ADMIN_EMAIL){
-    toast(year + '년 ' + month + '월이 이 기기에 저장되었습니다. 다른 주소/기기에서는 Firebase 저장이 필요합니다');
-  } else if(!firebaseRealtimeEnabled){
-    toast(year + '년 ' + month + '월이 추가되었습니다. 다른 기기와 공유하려면 Firebase 저장을 눌러주세요');
-  } else {
-    toast(year + '년 ' + month + '월이 추가되었습니다 ✓');
-  }
+  toast(year + '년 ' + month + '월이 추가되었습니다 ✓');
 }
 
 function deleteSelectedMonth(){
@@ -3543,21 +3686,9 @@ function normalizeLunchboxResult(parsed){
   return next;
 }
 
-function loadLunchboxResult(){
-  try{
-    const raw = localStorage.getItem(LUNCHBOX_STORAGE_KEY);
-    if(!raw) return null;
-    return normalizeLunchboxResult(JSON.parse(raw));
-  }catch(err){
-    console.warn(err);
-    return null;
-  }
-}
+// AI 월식 결과도 식단표와 같이 Firebase(lunchboxMenus·aiMenuDrafts)에 저장한다.
 function persistLunchboxResult(){
-  if(aiMonthlyResultCache){
-    localStorage.setItem(LUNCHBOX_STORAGE_KEY, JSON.stringify(aiMonthlyResultCache));
-    queueFirebaseRealtimeSync('AI 월식 결과 변경');
-  }
+  if(aiMonthlyResultCache) persist();
 }
 function syncAiFormDefaults(){
   const month = getSelectedMonth();
@@ -4848,22 +4979,35 @@ function toast(msg){
   _tt = setTimeout(()=>el.classList.remove('on'), 2800);
 }
 
+// 휴대폰: 아래 탭 막대로 목록·가져오기·AI·설정·미리보기를 오간다.
 function mobShow(mode){
   const sidebar = document.getElementById('sidebar');
   const preview = document.getElementById('preview-panel');
-  const editBtn = document.getElementById('mob-edit-btn');
-  const prevBtn = document.getElementById('mob-prev-btn');
   if(mode === 'preview'){
     sidebar.style.display = 'none';
     preview.classList.add('mob-on');
-    editBtn.style.opacity = '1';
-    prevBtn.style.opacity = '.5';
   } else {
-    sidebar.style.display = 'flex';
+    sidebar.style.display = '';
     preview.classList.remove('mob-on');
-    editBtn.style.opacity = '.5';
-    prevBtn.style.opacity = '1';
   }
+}
+function syncMobileNav(name){
+  document.querySelectorAll('#mob-nav button').forEach(btn=>{
+    const on = btn.dataset.mob === name;
+    btn.classList.toggle('on', on);
+    if(on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+  });
+}
+function mobNav(name){
+  if(name === 'preview'){
+    mobShow('preview');
+    renderPreview();
+    syncMobileNav('preview');
+  } else {
+    mobShow('edit');
+    switchTab(name, null);
+  }
+  window.scrollTo(0, 0);
 }
 
 function renderAll(){
