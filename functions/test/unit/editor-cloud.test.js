@@ -123,7 +123,7 @@ test('홈페이지 반영: 빈 식단표는 막고, 확인을 받은 뒤에만 �
 
 test('버튼 아래에 홈페이지와 같은지 보여 주고, 다른 기기에서 반영한 것도 받는다', () => {
   const status = extractFunction('function renderPublishStatus(){');
-  assert.match(status, /JSON\.stringify\(publicMenuPayload\(\)\) === publishedPayloadJson/);
+  assert.match(status, /JSON\.stringify\(publicMenuPayload\(\)\) === canonicalPublicJson\(publishedPayloadJson\)/);
   for (const text of ['홈페이지와 같습니다', '홈페이지에 아직 반영하지 않은 변경이 있습니다', '아직 홈페이지에 반영한 적이 없습니다']) {
     assert.ok(status.includes(text), text);
   }
@@ -158,4 +158,20 @@ test('홈페이지 식단표 감시가 끊겨도 다시 붙고, 반영에 성공
   assert.match(publish, /if\(!publishUnsub\) startPublishedListener\(\);/);
   // 되살리기용 가져오기 버튼은 쓰지 않아 뺐다
   assert.doesNotMatch(html, /importHomepageMenu/);
+});
+
+// 자체 휴무일은 Firebase 에서 읽을 때마다 순서가 달라 「반영하지 않은 변경」이 계속 떴다 (2026-12-03).
+test('휴무일 순서만 다르면 홈페이지와 같다고 본다', () => {
+  const vm = require('node:vm');
+  const ctx = {};
+  vm.runInNewContext(extractFunction('function sortedByKey(obj){') + '\n' + extractFunction('function canonicalPublicJson(jsonText){') + '\nthis.sortedByKey = sortedByKey; this.canonicalPublicJson = canonicalPublicJson;', ctx);
+  const base = { version: 1, months: [], sharedSettings: {}, closedFixed: { '12-25': '성탄절', '01-01': '신정' } };
+  const published = JSON.stringify({ ...base, closedDated: { '2026-07-31': '여름휴가', '2026-07-30': '여름휴가', '2026-08-03': '여름휴가', '2026-07-29': '여름휴가' } });
+  const now = JSON.stringify({ ...base, closedFixed: ctx.sortedByKey(base.closedFixed),
+    closedDated: ctx.sortedByKey({ '2026-08-03': '여름휴가', '2026-07-29': '여름휴가', '2026-07-31': '여름휴가', '2026-07-30': '여름휴가' }) });
+  assert.equal(now, ctx.canonicalPublicJson(published));
+  assert.notEqual(now, ctx.canonicalPublicJson(published.replace('2026-07-29', '2026-07-28')), '날짜가 다르면 다르다');
+  assert.equal(ctx.canonicalPublicJson(''), '');
+  // 반영할 때도 같은 기준(이미 같으면 다시 올리지 않는다)
+  assert.match(extractFunction('async function publishToHomepage(){'), /if\(payloadJson === canonicalPublicJson\(publishedPayloadJson\)\)\{/);
 });

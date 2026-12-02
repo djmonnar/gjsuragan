@@ -101,7 +101,7 @@ test('편집기·규칙·위젯이 같은 문서를 쓰고 읽는다', () => {
 test('편집기가 올리는 식단표에는 위젯이 읽는 것만 있다', () => {
   const start = editor.indexOf('function publicMenuPayload(){');
   const body = editor.slice(start, editor.indexOf('\nfunction ', start + 10));
-  for (const key of ['version: 1', 'months:', 'sharedSettings:', 'closedFixed: BUSINESS_CLOSED_FIXED', 'closedDated: Object.assign({}, BUSINESS_CLOSED_DATED, customBusinessHolidays)']) {
+  for (const key of ['version: 1', 'months:', 'sharedSettings:', 'closedFixed: sortedByKey(BUSINESS_CLOSED_FIXED)', 'closedDated: sortedByKey(Object.assign({}, BUSINESS_CLOSED_DATED, customBusinessHolidays))']) {
     assert.ok(body.includes(key), key);
   }
   assert.match(body, /const \{id, \.\.\.shown\} = normalizeEntry/, '날짜 id 는 빼서 같은 식단이면 같은 글자가 되게');

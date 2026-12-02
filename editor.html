@@ -2770,9 +2770,29 @@ function publicMenuPayload(){
       originItems: (state.sharedSettings.originItems || []).map(o=>({label:o.label || '', value:o.value || ''}))
     },
     // 휴무 카드: 법정 공휴일 + 관리자 페이지(설정 → 자체 휴무일)
-    closedFixed: BUSINESS_CLOSED_FIXED,
-    closedDated: Object.assign({}, BUSINESS_CLOSED_DATED, customBusinessHolidays)
+    closedFixed: sortedByKey(BUSINESS_CLOSED_FIXED),
+    closedDated: sortedByKey(Object.assign({}, BUSINESS_CLOSED_DATED, customBusinessHolidays))
   };
+}
+
+// 휴무일 표는 날짜순으로. Firebase 에서 읽은 자체 휴무일(config/holidays)은 읽을 때마다 순서가 달라,
+// 내용이 같아도 「반영하지 않은 변경이 있습니다」가 떴다(2026-12-03).
+function sortedByKey(obj){
+  return Object.fromEntries(Object.entries(obj || {}).sort(([a],[b])=>a < b ? -1 : a > b ? 1 : 0));
+}
+// 홈페이지에 있는 것과 비교할 때 쓰는 글자: 휴무일 표의 순서를 맞춘다(예전에 순서 없이 올린 것도 같게 본다).
+function canonicalPublicJson(jsonText){
+  if(!jsonText) return jsonText;
+  try{
+    const payload = JSON.parse(jsonText);
+    if(payload && typeof payload === 'object'){
+      if(payload.closedFixed) payload.closedFixed = sortedByKey(payload.closedFixed);
+      if(payload.closedDated) payload.closedDated = sortedByKey(payload.closedDated);
+    }
+    return JSON.stringify(payload);
+  }catch(err){
+    return jsonText;
+  }
 }
 
 function publicMenuMonthLabels(payload){
@@ -2812,7 +2832,7 @@ function renderPublishStatus(){
     text = '지금 홈페이지에 보이는 식단표를 첫 식단표로 넣는 중입니다…';
   } else if(publishedPayloadJson === ''){
     kind = 'diff'; text = '아직 홈페이지에 반영한 적이 없습니다. 「홈페이지에 반영」을 눌러 주세요.';
-  } else if(JSON.stringify(publicMenuPayload()) === publishedPayloadJson){
+  } else if(JSON.stringify(publicMenuPayload()) === canonicalPublicJson(publishedPayloadJson)){
     kind = 'same'; text = '✓ 홈페이지와 같습니다' + (publishedAtText ? ' · ' + publishedAtText + ' 반영' : '');
   } else {
     kind = 'diff'; text = '⚠ 홈페이지에 아직 반영하지 않은 변경이 있습니다' + (publishedAtText ? ' · 마지막 반영 ' + publishedAtText : '');
@@ -2984,7 +3004,7 @@ async function publishToHomepage(){
     alert('식단표가 너무 커서 반영할 수 없습니다.\n지난 달을 지운 뒤 다시 눌러 주세요.');
     return;
   }
-  if(payloadJson === publishedPayloadJson){
+  if(payloadJson === canonicalPublicJson(publishedPayloadJson)){
     publishError = '';
     renderPublishStatus();
     toast('홈페이지와 이미 같습니다 ✓');
