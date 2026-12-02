@@ -96,3 +96,42 @@ test('휴대폰: 아래 탭 막대, 저장 상태 칩, 전체 화면 편집 창'
     assert.ok(block.includes(rule), rule);
   }
 });
+
+// 홈페이지(아임웹)는 고정 코드만 두고 「홈페이지에 반영」을 누를 때만 바뀐다. 코드 복사는 없앴다 (2026-12-02).
+test('아임웹 코드 복사는 없고, 홈페이지에 반영 버튼만 있다', () => {
+  for (const name of ['generateHTML', 'copyCode', 'exportPayload']) {
+    assert.doesNotMatch(html, new RegExp(`${name}\\(`), name);
+  }
+  assert.doesNotMatch(html, /아임웹 (HTML )?코드 복사|HTML 블록에 붙여넣기/);
+  assert.equal((html.match(/onclick="publishToHomepage\(\)"/g) || []).length, 2, '목록 맨 아래와 미리보기 위');
+  assert.match(html, /id="publish-status"/);
+});
+
+test('홈페이지 반영: 빈 식단표는 막고, 확인을 받은 뒤에만 올린다', () => {
+  const publish = extractFunction('async function publishToHomepage(){');
+  const guard = publish.indexOf('if(!entryCount){');
+  const ask = publish.indexOf('if(!confirm(');
+  const write = publish.indexOf(".set({");
+  assert.ok(guard > 0 && ask > guard && write > ask, '빈 식단 확인 → 확인 창 → 올리기 순서');
+  assert.match(publish, /payloadJson\.length > PUBLIC_MENU_MAX_CHARS/);
+  assert.match(publish, /requireFirebaseAdmin\(\)/);
+  assert.match(publish, /CLOUD_SAVE_TIMEOUT_MS/, '응답이 없으면 실패로 알린다');
+  // 고치기만 해서는 홈페이지가 바뀌지 않는다
+  assert.doesNotMatch(extractFunction('function persist(){'), /publishToHomepage|publicMenus/);
+  assert.doesNotMatch(extractFunction('async function saveToCloudNow(reason){'), /publicMenus/);
+});
+
+test('버튼 아래에 홈페이지와 같은지 보여 주고, 다른 기기에서 반영한 것도 받는다', () => {
+  const status = extractFunction('function renderPublishStatus(){');
+  assert.match(status, /JSON\.stringify\(publicMenuPayload\(\)\) === publishedPayloadJson/);
+  for (const text of ['홈페이지와 같습니다', '홈페이지에 아직 반영하지 않은 변경이 있습니다', '아직 홈페이지에 반영한 적이 없습니다']) {
+    assert.ok(status.includes(text), text);
+  }
+  assert.match(extractFunction('function startPublishedListener(){'), /collection\('publicMenus'\)\.doc\(PUBLIC_MENU_DOC_ID\)\.onSnapshot/);
+  assert.match(extractFunction('function startCloudListener(){'), /startPublishedListener\(\);/);
+  assert.match(extractFunction('function stopCloudListener(){'), /stopPublishedListener\(\);/);
+  assert.match(extractFunction('function renderCloudStatus(kind, err){'), /renderPublishStatus\(\);/);
+  // 휴대폰에서 누르기 쉬운 크기
+  const mobile = html.slice(html.indexOf('#mob-nav{display:grid;}'));
+  assert.match(mobile, /\.publish-btn\{min-height:52px;/);
+});
