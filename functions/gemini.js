@@ -52,6 +52,8 @@ function errorBody(message) {
 // 화면이 보내는 모델 이름(예전 gemini-2.5-flash 등)은 형식만 확인하고 고르는 데는 쓰지 않는다.
 const MODEL_LIST_TTL_MS = 60 * 60 * 1000;
 const MAX_MODEL_TRIES = 6;
+// 바쁜 모델(503 혼잡·429 한도)은 이 동안 뒤로 미룬다. 2026-12-02 gemini-3.8-flash 가 「high demand」 503 을 냈다.
+const BUSY_MODEL_MS = 10 * 60 * 1000;
 // 목록을 못 받았을 때만 쓴다. 앞쪽 별칭(-latest)은 구글이 늘 최신 모델로 이어 준다.
 const FALLBACK_MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
@@ -81,6 +83,8 @@ function createModelResolver({ apiKey, fetchImpl = fetch, now = () => Date.now()
   let listed = { at: 0, models: [] };
   let preferred = '';
   const unavailable = new Set();
+  const busyUntil = new Map();
+  const isBusy = model => Number(busyUntil.get(model) || 0) > now();
 
   async function listModels(key) {
     if (listed.models.length && now() - listed.at < MODEL_LIST_TTL_MS) return listed.models;
@@ -104,8 +108,9 @@ function createModelResolver({ apiKey, fetchImpl = fetch, now = () => Date.now()
   async function generate(bodyText, { timeoutMs = UPSTREAM_TIMEOUT_MS } = {}) {
     const key = String(apiKey() || '').trim();
     if (!key) throw fail(503, 'Gemini API 키가 아직 등록되지 않았습니다. Secret Manager 의 GEMINI_API_KEY 를 확인해 주세요.');
-    // 목록 다음에 예비 목록도 붙인다(목록에 있는 것이 모두 막혔을 때).
-    const queue = [...(preferred ? [preferred] : []), ...(await listModels(key)), ...FALLBACK_MODELS];
+    // 목록 다음에 예비 목록도 붙인다(목록에 있는 것이 모두 막혔을 때). 바쁜 모델은 맨 뒤로.
+    const ordered = [...(preferred ? [preferred] : []), ...(await listModels(key)), ...FALLBACK_MODELS];
+    const queue = [...ordered.filter(model => !isBusy(model)), ...ordered.filter(isBusy)];
     const tried = new Set();
     let last = null;
     while (queue.length && tried.size < MAX_MODEL_TRIES) {
@@ -129,13 +134,24 @@ function createModelResolver({ apiKey, fetchImpl = fetch, now = () => Date.now()
         last = { status: 404, text, model };
         continue;
       }
-      if (res.ok) preferred = model;
+      // 바쁘면(503·429) 기다리지 않고 다음 모델로. 모두 바쁘면 마지막 응답을 돌려준다.
+      if (res.status === 503 || res.status === 429) {
+        busyUntil.set(model, now() + BUSY_MODEL_MS);
+        if (preferred === model) preferred = '';
+        log('Gemini model busy', `${model} ${res.status}`);
+        last = { status: res.status, text, model };
+        continue;
+      }
+      if (res.ok) {
+        preferred = model;
+        busyUntil.delete(model);
+      }
       return { status: res.status, text, model };
     }
     return last || { status: 404, text: JSON.stringify(errorBody('사장님 키로 쓸 수 있는 Gemini 모델을 찾지 못했습니다.')), model: '' };
   }
 
-  return { generate, listModels, state: () => ({ preferred, unavailable: [...unavailable], listed: listed.models }) };
+  return { generate, listModels, state: () => ({ preferred, unavailable: [...unavailable], busy: [...busyUntil.keys()].filter(isBusy), listed: listed.models }) };
 }
 
 function createGeminiHandler({ apiKey, authorize, fetchImpl = fetch, logError = () => {}, timeoutMs = UPSTREAM_TIMEOUT_MS,
@@ -174,5 +190,5 @@ function createGeminiHandler({ apiKey, authorize, fetchImpl = fetch, logError = 
   };
 }
 
-module.exports = { API_BASE, MODEL, MAX_BODY_CHARS, BODY_KEYS, FALLBACK_MODELS, cleanRequest, rankModels, suggestedModel,
+module.exports = { API_BASE, MODEL, MAX_BODY_CHARS, BODY_KEYS, FALLBACK_MODELS, BUSY_MODEL_MS, MAX_MODEL_TRIES, cleanRequest, rankModels, suggestedModel,
   createModelResolver, createGeminiHandler };
