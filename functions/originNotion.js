@@ -86,59 +86,122 @@ async function buildProductInfo(geminiJson, day) {
 // ── 노션 ──
 function createNotionClient({ token, pageId = ORIGIN_NOTION_PAGE_ID, fetchImpl = fetch, sleep = defaultSleep }) {
   async function request(method, endpoint, payload) {
-    const res = await fetchImpl(`https://api.notion.com/v1/${endpoint}`, {
-      method,
-      headers: { Authorization: `Bearer ${String(token() || '').trim()}`, 'Notion-Version': NOTION_VERSION, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
-      body: payload ? JSON.stringify(payload) : undefined,
-      signal: AbortSignal.timeout(60000)
-    });
+    let res;
+    // 노션은 초당 3번 남짓만 받는다. 너무 잦다(429)고 하면 잠시 쉬었다 다시(세 번까지).
+    for (let attempt = 0; ; attempt += 1) {
+      res = await fetchImpl(`https://api.notion.com/v1/${endpoint}`, {
+        method,
+        headers: { Authorization: `Bearer ${String(token() || '').trim()}`, 'Notion-Version': NOTION_VERSION, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
+        body: payload ? JSON.stringify(payload) : undefined,
+        signal: AbortSignal.timeout(60000)
+      });
+      if (res.status !== 429 || attempt >= 3) break;
+      const wait = Math.min(10, Number(res.headers?.get?.('retry-after')) || 1);
+      await sleep(wait * 1000);
+    }
     const text = await res.text();
     let result = {};
     try { result = text ? JSON.parse(text) : {}; } catch (_) { result = {}; }
     if (res.status >= 300 || result.object === 'error') throw new Error(`[Notion 오류] HTTP ${res.status} / ${result.message || text.slice(0, 200)}`);
     return result;
   }
-  async function listToggles() {
-    const toggles = [];
+  // 한 블록(없으면 원산지 페이지)의 바로 아래 블록들(여러 쪽이면 다 읽는다).
+  async function listChildren(parentId = pageId) {
+    const blocks = [];
     let cursor = null;
     do {
-      const result = await request('GET', `blocks/${pageId}/children?page_size=100${cursor ? `&start_cursor=${encodeURIComponent(cursor)}` : ''}`);
-      for (const block of result.results || []) {
-        if (block.type !== 'toggle') continue;
-        const title = (block.toggle?.rich_text || []).map(t => t.plain_text || t.text?.content || '').join('');
-        toggles.push({ id: block.id, title, dateKey: M.toggleDateKey(title) });
-      }
+      const result = await request('GET', `blocks/${parentId}/children?page_size=100${cursor ? `&start_cursor=${encodeURIComponent(cursor)}` : ''}`);
+      blocks.push(...(result.results || []));
       cursor = result.has_more ? result.next_cursor : null;
+      await sleep(150);
     } while (cursor);
-    return toggles;
+    return blocks;
   }
   async function deleteBlock(id) {
     await request('DELETE', `blocks/${id}`);
     await sleep(400);
   }
-  // 토글을 만들고 메뉴별 표를 붙인다. 표를 못 붙이면 빈 토글을 지운다(다음에 「이미 있음」으로 잘못 건너뛰지 않게).
-  async function createToggle({ title, items, after }) {
-    const created = await request('PATCH', `blocks/${pageId}/children`, { children: [M.toggleBlock(title)], ...(after ? { after } : {}) });
+  // 토글 하나를 parentId 아래 after 뒤에(없으면 맨 끝) 만든다. 만든 토글 id 를 돌려준다.
+  async function appendToggle({ parentId = pageId, richText, after }) {
+    const created = await request('PATCH', `blocks/${parentId}/children`, { children: [{ object: 'block', type: 'toggle', toggle: { rich_text: richText } }], ...(after ? { after } : {}) });
+    const text = richText.map(t => t.text?.content || '').join('');
     const toggle = (created.results || []).find(block => block.type === 'toggle'
-      && (block.toggle?.rich_text || []).map(t => t.plain_text || t.text?.content || '').join('') === title);
+      && (block.toggle?.rich_text || []).map(t => t.plain_text || t.text?.content || '').join('') === text);
     if (!toggle) throw new Error('[Notion 오류] 만든 토글을 찾지 못했습니다.');
-    await sleep(400);
-    try {
-      await request('PATCH', `blocks/${toggle.id}/children`, { children: items.map(M.itemTable) });
-    } catch (err) {
-      await request('DELETE', `blocks/${toggle.id}`).catch(() => {});
-      throw err;
-    }
     await sleep(400);
     return toggle.id;
   }
-  return { listToggles, deleteBlock, createToggle };
+  async function appendChildren(parentId, blocks) {
+    for (let i = 0; i < blocks.length; i += 100) {
+      await request('PATCH', `blocks/${parentId}/children`, { children: blocks.slice(i, i + 100) });
+      await sleep(400);
+    }
+  }
+  // 날짜 토글을 만들고 메뉴별 표를 붙인다. 표를 못 붙이면 빈 토글을 지운다(다음에 「이미 있음」으로 잘못 건너뛰지 않게).
+  async function createToggle({ parentId = pageId, title, items, after }) {
+    const id = await appendToggle({ parentId, richText: M.richText(title), after });
+    try {
+      await appendChildren(id, items.map(M.itemTable));
+    } catch (err) {
+      await request('DELETE', `blocks/${id}`).catch(() => {});
+      throw err;
+    }
+    return id;
+  }
+  return { pageId, listChildren, deleteBlock, appendToggle, appendChildren, createToggle };
 }
+
+// ── 노션 페이지 모양 ──
+// 맨 위: 「YYYY년 M월 원산지 목록」 달 토글들(날짜순) + 아직 달 안에 없는 날짜 토글(예전 방식으로 올린 것).
+// 달 토글 안: 그달 날짜 토글들. 달 안의 목록은 필요할 때만 읽는다.
+const toggleTitle = block => (block?.toggle?.rich_text || []).map(t => t.plain_text || t.text?.content || '').join('');
+const ORGANIZE_DOC = 'organize';
+const ORGANIZE_EVERY_MS = 60 * 60 * 1000;   // 정리할 것이 없으면 한 시간에 한 번만 살핀다
+const SKIP_LIMIT = 50;
 
 // ── 줄 세우기와 작업자 ──
 function createOriginNotionService({ db, timestamp, geminiJson, notion, now = () => Date.now(), log = () => {} }) {
   const jobs = () => db.collection(JOBS);
   const lockRef = () => db.collection(LOCKS).doc(LOCK_DOC);
+  const organizeRef = () => db.collection(LOCKS).doc(ORGANIZE_DOC);
+
+  async function loadLayout() {
+    const layout = { months: new Map(), loose: [] };
+    for (const block of await notion.listChildren()) {
+      if (block.type !== 'toggle') continue;
+      const title = toggleTitle(block);
+      const monthKey = M.toggleMonthKey(title);
+      if (monthKey) {
+        if (!layout.months.has(monthKey)) layout.months.set(monthKey, { id: block.id, monthKey, days: null });
+        continue;
+      }
+      const dateKey = M.toggleDateKey(title);
+      if (dateKey) layout.loose.push({ id: block.id, title, dateKey, block });
+    }
+    return layout;
+  }
+  async function daysIn(layout, monthKey) {
+    const month = layout.months.get(monthKey);
+    if (!month) return [];
+    if (!month.days) {
+      month.days = (await notion.listChildren(month.id)).filter(block => block.type === 'toggle')
+        .map(block => ({ id: block.id, title: toggleTitle(block), dateKey: M.toggleDateKey(toggleTitle(block)) })).filter(day => day.dateKey);
+    }
+    return month.days;
+  }
+  // 달 토글이 없으면 앞 달 토글 바로 뒤에 만든다(앞 달이 없으면 맨 끝).
+  async function ensureMonth(layout, monthKey) {
+    if (layout.months.has(monthKey)) return layout.months.get(monthKey);
+    let anchor = null;
+    for (const month of layout.months.values()) {
+      if (month.monthKey < monthKey && (!anchor || month.monthKey > anchor.monthKey)) anchor = month;
+    }
+    const id = await notion.appendToggle({ richText: M.richText(M.monthTitle(monthKey)), after: anchor ? anchor.id : undefined });
+    const month = { id, monthKey, days: [] };
+    layout.months.set(monthKey, month);
+    log('origin notion month created', monthKey);
+    return month;
+  }
 
   // 홈페이지에 반영된 식단에서 오늘 이후 발송분을 줄에 세운다. 같은 메뉴로 이미 끝난 날은 그대로 둔다.
   async function enqueue(payload) {
@@ -201,35 +264,100 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
   }
   async function hasWork() {
     const due = (await pendingJobs()).filter(job => Number(job.notBefore || 0) <= now());
-    return due.length > 0;
+    return due.length > 0 || await organizeDue();
   }
 
-  async function processJob(job, toggles) {
+  async function processJob(job, layout) {
     const ref = jobs().doc(job.id);
     await ref.set({ status: 'working', startedAt: timestamp(), updatedAt: timestamp() }, { merge: true });
     try {
       const day = { dateKey: job.id, label: job.label || '', main: job.main || '', soup: job.soup || '', sides: Array.isArray(job.sides) ? job.sides : [], salad: job.salad || '' };
-      const same = toggles.filter(toggle => toggle.dateKey === job.id);
+      const monthKey = M.monthKeyOf(job.id);
+      const same = [...(await daysIn(layout, monthKey)).filter(d => d.dateKey === job.id), ...layout.loose.filter(d => d.dateKey === job.id)];
       if (same.length && !job.replace) {
         await ref.set({ status: 'done', source: 'existing', notionBlockId: same[0].id, error: '', doneAt: timestamp(), updatedAt: timestamp() }, { merge: true });
         log('origin notion skipped existing', job.id);
-        return toggles;
+        return layout;
       }
       const items = await buildProductInfo(geminiJson, day);
-      const others = toggles.filter(toggle => toggle.dateKey !== job.id);
+      const month = await ensureMonth(layout, monthKey);
+      const others = (await daysIn(layout, monthKey)).filter(d => d.dateKey !== job.id);
       const anchor = M.anchorFor(others, job.id);
       const title = M.shipmentTitle(job.id);
-      // 새 것을 먼저 제자리에 넣고 옛 것을 지운다(그사이 비는 때가 없게).
-      const id = await notion.createToggle({ title, items, after: anchor ? anchor.id : undefined });
+      // 그달 토글 안, 앞 날짜 바로 뒤에 새 것을 먼저 넣고 옛 것을 지운다(그사이 비는 때가 없게).
+      const id = await notion.createToggle({ parentId: month.id, title, items, after: anchor ? anchor.id : undefined });
       for (const old of same) await notion.deleteBlock(old.id);
+      month.days = [...others, { id, title, dateKey: job.id }];
+      layout.loose = layout.loose.filter(d => d.dateKey !== job.id);
       await ref.set({ status: 'done', source: same.length ? 'replaced' : 'created', notionBlockId: id, itemCount: items.length,
         replace: false, error: '', doneAt: timestamp(), updatedAt: timestamp() }, { merge: true });
       log('origin notion done', job.id);
-      return [...others, { id, title, dateKey: job.id }];
+      return layout;
     } catch (err) {
       await failJob(job, err);
       return null;   // 노션 상태를 모르니 다음 작업 전에 다시 읽는다
     }
+  }
+
+  // 달 밖에 있는 날짜 토글 하나를 그달 토글 안으로 옮긴다(같은 모양으로 만들고 옛것을 지운다).
+  // 옮길 수 없는 내용이 있거나 그달에 같은 날이 이미 있으면 건드리지 않는다.
+  async function moveLooseDay(layout, day) {
+    const monthKey = M.monthKeyOf(day.dateKey);
+    if (layout.months.has(monthKey) && (await daysIn(layout, monthKey)).some(d => d.dateKey === day.dateKey)) {
+      return { skipped: '그달 목록에 같은 날이 이미 있습니다' };
+    }
+    const copies = [];
+    for (const child of await notion.listChildren(day.id)) {
+      const rows = child.type === 'table' ? await notion.listChildren(child.id) : null;
+      const copy = M.copyBlock(child, rows);
+      if (!copy) return { skipped: `옮길 수 없는 내용(${child.type})이 있습니다` };
+      copies.push(copy);
+    }
+    const month = await ensureMonth(layout, monthKey);
+    const days = await daysIn(layout, monthKey);
+    const anchor = M.anchorFor(days, day.dateKey);
+    const id = await notion.appendToggle({ parentId: month.id, richText: M.copyRichText(day.block?.toggle?.rich_text), after: anchor ? anchor.id : undefined });
+    try {
+      if (copies.length) await notion.appendChildren(id, copies);
+    } catch (err) {
+      await notion.deleteBlock(id).catch(() => {});
+      throw err;
+    }
+    await notion.deleteBlock(day.id);
+    month.days = [...days, { id, title: day.title, dateKey: day.dateKey }];
+    layout.loose = layout.loose.filter(d => d.id !== day.id);
+    return { moved: id };
+  }
+
+  async function organizeState() {
+    const snap = await organizeRef().get();
+    const data = snap.exists ? (snap.data() || {}) : {};
+    return { checkedAt: Number(data.checkedAt || 0), remaining: Number(data.remaining || 0), skipped: Array.isArray(data.skipped) ? data.skipped : [] };
+  }
+  async function organizeDue() {
+    const state = await organizeState();
+    return state.remaining > 0 || now() - state.checkedAt >= ORGANIZE_EVERY_MS;
+  }
+  // 달 밖에 남은 날짜 토글을 오래된 날부터 그달 토글 안으로 옮긴다. 시간이 다 되면 다음 정리(10분 뒤)가 잇는다.
+  async function organize(layout, deadline) {
+    const state = await organizeState();
+    const skipped = new Map(state.skipped.map(item => [item.id, item]));
+    const queue = layout.loose.filter(day => !skipped.has(day.id)).sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+    let moved = 0;
+    for (const day of queue) {
+      if (now() >= deadline) break;
+      const result = await moveLooseDay(layout, day);
+      if (result.skipped) {
+        skipped.set(day.id, { id: day.id, dateKey: day.dateKey, reason: result.skipped });
+        log('origin notion organize skipped', `${day.dateKey} ${result.skipped}`);
+      } else {
+        moved += 1;
+      }
+    }
+    const remaining = layout.loose.filter(day => !skipped.has(day.id)).length;
+    await organizeRef().set({ checkedAt: now(), remaining, moved, skipped: [...skipped.values()].slice(-SKIP_LIMIT), updatedAt: timestamp() });
+    if (moved || remaining) log('origin notion organized', `${moved} moved, ${remaining} left`);
+    return { moved, remaining };
   }
 
   // 실패: 15분 뒤 다시(세 번까지). 그 뒤에는 편집기의 「다시 보내기」를 기다린다.
@@ -248,6 +376,7 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
     if (!holder) return { busy: true, processed: 0 };
     const started = now();
     let processed = 0;
+    let organized = null;
     try {
       const todayKey = M.kstTodayKey(now());
       // 잠금이 풀려 있었는데 'working' 인 것은 지난 작업자가 도중에 멈춘 것이다(함수 시간 초과 등).
@@ -259,7 +388,19 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
         await doc.ref.set({ status: retry ? 'pending' : 'failed', replace: true, attempts, notBefore: retry ? now() + RETRY_DELAY_MS : 0,
           error: '만드는 도중 시간이 다 됐습니다(Gemini 응답이 너무 늦음)', updatedAt: timestamp() }, { merge: true });
       }
-      let toggles = null;
+      let layout = null;
+      // 먼저 달 밖에 남은 날짜 토글을 달 토글 안으로 옮긴다. 새 날을 먼저 넣으면 옛 날이 그 뒤로 들어간다
+      // (노션은 「이 블록 뒤에」만 넣을 수 있고 「앞에」는 못 넣는다).
+      if (await organizeDue()) {
+        try {
+          layout = await loadLayout();
+          organized = await organize(layout, started + budgetMs);
+        } catch (err) {
+          layout = null;
+          log('origin notion organize failed', short(err));
+          await organizeRef().set({ checkedAt: now(), remaining: 1, error: short(err), updatedAt: timestamp() }, { merge: true }).catch(() => {});
+        }
+      }
       while (now() - started < budgetMs) {
         const job = (await pendingJobs()).find(item => Number(item.notBefore || 0) <= now());
         if (!job) break;
@@ -273,20 +414,21 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
           await jobs().doc(job.id).set({ status: 'cancelled', error: '발송일이 지나 보내지 않았습니다', updatedAt: timestamp() }, { merge: true });
           continue;
         }
-        if (!toggles) {
-          try { toggles = await notion.listToggles(); } catch (err) { await failJob(job, err); continue; }
+        if (!layout) {
+          try { layout = await loadLayout(); } catch (err) { await failJob(job, err); continue; }
         }
-        toggles = await processJob(job, toggles);
+        layout = await processJob(job, layout);
         processed += 1;
       }
+
     } finally {
       await release(holder);
     }
-    return { busy: false, processed };
+    return { busy: false, processed, organized };
   }
 
-  return { enqueue, runWorker, hasWork, processJob };
+  return { enqueue, runWorker, hasWork, processJob, organize, organizeDue, loadLayout };
 }
 
-module.exports = { JOBS, LOCKS, LOCK_MS, RETRY_DELAY_MS, MAX_ATTEMPTS, ORIGIN_NOTION_PAGE_ID, GEMINI_TIMEOUT_MS,
+module.exports = { JOBS, LOCKS, LOCK_MS, RETRY_DELAY_MS, MAX_ATTEMPTS, ORIGIN_NOTION_PAGE_ID, GEMINI_TIMEOUT_MS, ORGANIZE_EVERY_MS,
   createGeminiJson, buildProductInfo, createNotionClient, createOriginNotionService };

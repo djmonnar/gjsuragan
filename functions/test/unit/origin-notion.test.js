@@ -42,23 +42,71 @@ function fakeDb() {
   return db;
 }
 
-function fakeNotion(initialToggles = []) {
-  const toggles = initialToggles.map(t => ({ ...t, dateKey: M.toggleDateKey(t.title) }));
+// 노션 흉내: 페이지('page') 아래 블록 나무. spec: { id, title } 토글(children 로 아래 블록), { id, type: 'table', rows }, { id, type: 'image' } 등.
+function fakeNotion(page = []) {
+  const nodes = new Map();
   const calls = [];
   let seq = 0;
-  return {
-    toggles, calls,
-    async listToggles() { calls.push(['list']); return toggles.map(t => ({ ...t })); },
-    async deleteBlock(id) { calls.push(['delete', id]); const i = toggles.findIndex(t => t.id === id); if (i >= 0) toggles.splice(i, 1); },
-    async createToggle({ title, items, after }) {
-      const id = `new-${++seq}`;
-      calls.push(['create', title, after || null, items.length]);
-      const at = after ? toggles.findIndex(t => t.id === after) + 1 : toggles.length;
-      toggles.splice(at, 0, { id, title, dateKey: M.toggleDateKey(title) });
+  const textOf = list => (list || []).map(t => t.text?.content ?? t.plain_text ?? '').join('');
+  nodes.set('page', { id: 'page', type: 'page', children: [] });
+  function add(parentId, spec, at) {
+    const id = spec.id || `n${++seq}`;
+    const node = { id, parent: parentId, type: spec.type || 'toggle', title: spec.title || '', rows: spec.rows || null, children: [], extra: spec.extra || null };
+    nodes.set(id, node);
+    const siblings = nodes.get(parentId).children;
+    siblings.splice(at === undefined ? siblings.length : at, 0, id);
+    for (const child of spec.children || []) add(id, child);
+    if (node.type === 'table') for (const [i, row] of (spec.rows || []).entries()) add(id, { id: `${id}-r${i}`, type: 'table_row', rows: row });
+    return id;
+  }
+  for (const spec of page) add('page', spec);
+  const rt = text => [{ plain_text: text, text: { content: text } }];
+  function asBlock(node) {
+    if (node.type === 'toggle') return { id: node.id, type: 'toggle', has_children: node.children.length > 0, toggle: { rich_text: rt(node.title) } };
+    if (node.type === 'table') return { id: node.id, type: 'table', has_children: true, table: { table_width: 2, has_column_header: true, has_row_header: false } };
+    if (node.type === 'table_row') return { id: node.id, type: 'table_row', table_row: { cells: node.rows.map(rt) } };
+    return { id: node.id, type: node.type, has_children: node.children.length > 0, [node.type]: { rich_text: rt(node.title) } };
+  }
+  function remove(id) {
+    const node = nodes.get(id);
+    if (!node) return;
+    const siblings = nodes.get(node.parent).children;
+    siblings.splice(siblings.indexOf(id), 1);
+    nodes.delete(id);
+  }
+  const api = {
+    calls, nodes,
+    async listChildren(parentId = 'page') { calls.push(['list', parentId]); return nodes.get(parentId).children.map(id => asBlock(nodes.get(id))); },
+    async deleteBlock(id) { calls.push(['delete', id]); remove(id); },
+    async appendToggle({ parentId = 'page', richText, after }) {
+      const title = textOf(richText);
+      calls.push(['toggle', parentId, title, after || null]);
+      const siblings = nodes.get(parentId).children;
+      return add(parentId, { title }, after ? siblings.indexOf(after) + 1 : undefined);
+    },
+    async appendChildren(parentId, blocks) {
+      calls.push(['append', parentId, blocks.length]);
+      for (const block of blocks) {
+        if (block.type === 'table') add(parentId, { type: 'table', rows: block.table.children.map(r => r.table_row.cells.map(textOf)) });
+        else add(parentId, { type: block.type, title: textOf(block[block.type]?.rich_text) });
+      }
+    },
+    async createToggle({ parentId = 'page', title, items, after }) {
+      calls.push(['create', parentId, title, after || null]);
+      const id = await api.appendToggle({ parentId, richText: M.richText(title), after });
+      await api.appendChildren(id, items.map(M.itemTable));
       return id;
+    },
+    // 보기 쉽게: 페이지 아래 제목 나무
+    outline(parentId = 'page') {
+      return nodes.get(parentId).children.map(id => nodes.get(id)).filter(n => n.type === 'toggle')
+        .map(n => (M.toggleMonthKey(n.title) ? { [n.title]: api.outline(n.id) } : n.title.slice(0, 15)));
     }
   };
+  return api;
 }
+const day = (dateKey, extra = {}) => ({ title: M.shipmentTitle(dateKey), children: [{ type: 'table', rows: [['구분', '내용'], ['제품명', `메뉴 ${dateKey}`]] }], ...extra });
+const month = (monthKey, days = [], extra = {}) => ({ title: M.monthTitle(monthKey), children: days, ...extra });
 
 const goodItems = names => ({ shipment_title: 'x', items: names.map(name => ({ product_name: name, food_type: '즉석섭취식품', quantity: '160g', expiration_date: '2일',
   main_ingredients_origin: '돼지고기(국내산)', how_to_eat: '그대로', allergy_info: '대두' })) });
@@ -148,44 +196,83 @@ test('줄 세우기: 새 날은 대기, 같은 메뉴는 그대로, 바뀐 날�
   assert.equal(db.store.get('originJobs/2026-12-04').status, 'cancelled');
 });
 
-test('작업자: 날짜 순서대로, 노션에 이미 있는 날은 건너뛰고, 앞 날짜 뒤에 넣는다', async () => {
+const keysIn = (notion, parentId) => notion.nodes.get(parentId).children.map(id => notion.nodes.get(id)).map(n => M.toggleMonthKey(n.title) || M.toggleDateKey(n.title) || n.title);
+const monthId = (notion, monthKey) => notion.nodes.get('page').children.find(id => M.toggleMonthKey(notion.nodes.get(id).title) === monthKey);
+
+test('작업자: 먼저 달 밖의 날을 달 안으로 옮기고, 노션에 있는 날은 건너뛰고, 새 날은 그달 안 앞 날짜 뒤에', async () => {
   const notion = fakeNotion([
-    { id: 'old-1201', title: '2026년 12월 1일(화) 발송 / 2026년 12월 2일(수) 수령' },
-    { id: 'old-1203', title: '2026년 12월 3일(목) 발송 / 2026년 12월 4일(금) 수령' },
+    month('2026-11', [day('2026-11-30')]),
+    day('2026-12-01', { id: 'old-1201' }),
+    day('2026-12-03', { id: 'old-1203' }),
     { id: 'memo', title: '원산지 메모' }
   ]);
   const { svc, db, prompts } = service({ notion });
   await svc.enqueue(initial);
   const result = await svc.runWorker();
-  assert.deepEqual(result, { busy: false, processed: 3 });
+  assert.deepEqual(result, { busy: false, processed: 3, organized: { moved: 2, remaining: 0 } });
+  assert.deepEqual(keysIn(notion, 'page'), ['2026-11', '2026-12', '원산지 메모'], '12월 토글은 11월 바로 뒤에 새로 생긴다');
+  assert.deepEqual(keysIn(notion, monthId(notion, '2026-12')), ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'], '그달 안에서 날짜 순서');
+  assert.ok(!notion.nodes.has('old-1201') && !notion.nodes.has('old-1203'), '옮긴 옛 토글은 지웠다');
+  const moved = notion.nodes.get(monthId(notion, '2026-12')).children.map(id => notion.nodes.get(id)).find(n => M.toggleDateKey(n.title) === '2026-12-03');
+  const table = notion.nodes.get(moved.children[0]);
+  assert.deepEqual(table.children.map(id => notion.nodes.get(id).rows), [['구분', '내용'], ['제품명', '메뉴 2026-12-03']], '표 내용 그대로 옮김');
   assert.equal(db.store.get('originJobs/2026-12-03').source, 'existing', '예전 스크립트가 올린 날은 건너뜀');
-  assert.equal(db.store.get('originJobs/2026-12-03').notionBlockId, 'old-1203');
   assert.equal(prompts.length, 2, '12/2, 12/4 만 Gemini 로 만든다');
-  const creates = notion.calls.filter(c => c[0] === 'create');
-  assert.deepEqual(creates.map(c => [c[1].slice(0, 13), c[2]]), [['2026년 12월 2일(', 'old-1201'], ['2026년 12월 4일(', 'old-1203']]);
-  assert.deepEqual(notion.toggles.map(t => t.id), ['old-1201', 'new-1', 'old-1203', 'new-2', 'memo']);
-  assert.equal(db.store.get('originJobs/2026-12-04').status, 'done');
-  assert.equal(notion.calls.filter(c => c[0] === 'list').length, 1, '노션 목록은 한 번만 읽는다');
+  assert.equal(notion.calls.filter(c => c[0] === 'list' && c[1] === 'page').length, 1, '페이지 목록은 한 번만 읽는다');
 });
 
-test('바뀐 날은 새 토글을 제자리에 넣고 옛 토글을 지운다', async () => {
-  const notion = fakeNotion([
-    { id: 'old-1202', title: '2026년 12월 2일(수) 발송 / 2026년 12월 3일(목) 수령' },
-    { id: 'old-1203', title: '2026년 12월 3일(목) 발송 / 2026년 12월 4일(금) 수령' }
-  ]);
+test('바뀐 날은 그달 안 제자리에 새 토글을 넣고 옛 토글을 지운다', async () => {
+  const notion = fakeNotion([month('2026-12', [day('2026-12-02', { id: 'a' }), day('2026-12-03', { id: 'b' }), day('2026-12-04', { id: 'c' })])]);
   const { svc, db } = service({ notion });
   await svc.enqueue(initial);
   await svc.runWorker();
+  assert.equal(db.store.get('originJobs/2026-12-03').source, 'existing');
   const changed = JSON.parse(JSON.stringify(initial));
   changed.months[0].menuData[2].main = '바뀐메인';   // 12/3
   await svc.enqueue(changed);
   await svc.runWorker();
   assert.equal(db.store.get('originJobs/2026-12-03').source, 'replaced');
-  const ids = notion.toggles.map(t => t.id);
-  assert.ok(!ids.includes('old-1203'), '옛 토글은 지웠다');
-  assert.deepEqual(notion.toggles.map(t => t.dateKey), ['2026-12-02', '2026-12-03', '2026-12-04'], '순서 그대로');
+  assert.ok(!notion.nodes.has('b'), '옛 토글은 지웠다');
+  const m = monthId(notion, '2026-12');
+  assert.deepEqual(keysIn(notion, m), ['2026-12-02', '2026-12-03', '2026-12-04'], '순서 그대로');
   const order = notion.calls.filter(c => c[0] === 'create' || c[0] === 'delete').map(c => c[0]);
   assert.deepEqual(order.slice(-2), ['create', 'delete'], '새 것을 먼저 넣고 옛 것을 지운다');
+  assert.equal(notion.calls.find(c => c[0] === 'create')[1], m, '그달 토글 안에');
+});
+
+test('월별 정리: 옮길 수 없는 내용·그달에 이미 있는 날은 그대로 두고, 다시 시도하지 않는다', async () => {
+  const notion = fakeNotion([
+    month('2026-08', [day('2026-08-04', { id: 'in-0804' })]),
+    day('2026-08-04', { id: 'dup-0804' }),
+    { id: 'pic-0805', title: M.shipmentTitle('2026-08-05'), children: [{ type: 'image' }] },
+    day('2026-08-06', { id: 'ok-0806' }),
+    day('2026-09-01', { id: 'ok-0901' })
+  ]);
+  const { svc, db, clock } = service({ notion });
+  const result = await svc.runWorker();
+  assert.deepEqual(result.organized, { moved: 2, remaining: 0 });
+  assert.deepEqual(keysIn(notion, 'page'), ['2026-08', '2026-09', '2026-08-04', '2026-08-05'], '건너뛴 둘은 그대로');
+  assert.deepEqual(keysIn(notion, monthId(notion, '2026-08')), ['2026-08-04', '2026-08-06']);
+  const state = db.store.get('originNotionLocks/organize');
+  assert.deepEqual(state.skipped.map(x => [x.id, x.reason]), [['dup-0804', '그달 목록에 같은 날이 이미 있습니다'], ['pic-0805', '옮길 수 없는 내용(image)이 있습니다']]);
+  assert.equal(await svc.hasWork(), false, '정리가 끝나면 한 시간 동안은 다시 살피지 않는다');
+  clock.now += O.ORGANIZE_EVERY_MS;
+  assert.equal(await svc.hasWork(), true);
+  const before = notion.calls.length;
+  await svc.runWorker();
+  assert.equal(notion.calls.slice(before).filter(c => c[0] === 'list' && c[1] !== 'page').length, 0, '건너뛴 것은 다시 읽지 않는다');
+});
+
+test('월별 정리: 시간이 다 되면 남은 수를 적고 다음 정리가 잇는다', async () => {
+  const notion = fakeNotion([day('2026-10-01'), day('2026-10-02')]);
+  const { svc, db } = service({ notion });
+  const first = await svc.runWorker({ budgetMs: 0 });
+  assert.deepEqual(first.organized, { moved: 0, remaining: 2 });
+  assert.equal(db.store.get('originNotionLocks/organize').remaining, 2);
+  assert.equal(await svc.hasWork(), true, '남았으면 바로 다음 정리 때');
+  const second = await svc.runWorker();
+  assert.deepEqual(second.organized, { moved: 2, remaining: 0 });
+  assert.deepEqual(keysIn(notion, monthId(notion, '2026-10')), ['2026-10-01', '2026-10-02']);
 });
 
 test('실패하면 15분 뒤 다시, 세 번째에 멈추고, 다른 날은 계속한다', async () => {
@@ -262,21 +349,25 @@ test('Gemini JSON 이 깨지면 한 번 더 묻고, 모델은 서버가 고르�
   }
 });
 
-test('노션: 표를 못 붙이면 만든 토글을 지운다(다음에 이미 있음으로 잘못 건너뛰지 않게)', async () => {
+test('노션: 표를 못 붙이면 만든 토글을 지우고, 너무 잦다(429)고 하면 쉬었다 다시', async () => {
   const calls = [];
+  let throttled = 1;
   const fetchImpl = async (url, init) => {
     calls.push([init.method, url.replace('https://api.notion.com/v1/', '')]);
-    if (init.method === 'PATCH' && url.includes(`blocks/${O.ORIGIN_NOTION_PAGE_ID}/children`)) {
+    if (init.method === 'PATCH' && url.includes('blocks/month-12/children')) {
+      if (throttled-- > 0) return new Response('{"object":"error","message":"rate limited"}', { status: 429, headers: { 'retry-after': '1' } });
       const body = JSON.parse(init.body);
       return new Response(JSON.stringify({ results: [{ id: 't1', type: 'toggle', toggle: { rich_text: [{ plain_text: body.children[0].toggle.rich_text[0].text.content }] } }] }), { status: 200 });
     }
     if (init.method === 'PATCH') return new Response(JSON.stringify({ object: 'error', message: 'validation' }), { status: 400 });
     return new Response('{}', { status: 200 });
   };
-  const notion = O.createNotionClient({ token: () => 't', fetchImpl, sleep: async () => {} });
-  await assert.rejects(notion.createToggle({ title: M.shipmentTitle('2026-12-02'), items: [M.normalizeItem({ product_name: 'a' })], after: 'x' }), /Notion 오류/);
-  assert.deepEqual(calls.map(c => c[0]), ['PATCH', 'PATCH', 'DELETE']);
-  assert.equal(calls[2][1], 'blocks/t1');
+  const slept = [];
+  const notion = O.createNotionClient({ token: () => 't', fetchImpl, sleep: async ms => { slept.push(ms); } });
+  await assert.rejects(notion.createToggle({ parentId: 'month-12', title: M.shipmentTitle('2026-12-02'), items: [M.normalizeItem({ product_name: 'a' })], after: 'x' }), /Notion 오류/);
+  assert.deepEqual(calls.map(c => c[0]), ['PATCH', 'PATCH', 'PATCH', 'DELETE']);
+  assert.equal(slept[0], 1000, '429 면 retry-after 만큼 쉰다');
+  assert.equal(calls[3][1], 'blocks/t1');
 });
 
 test('index.js: 반영할 때와 10분마다, 사장님 키와 노션 토큰만', () => {
@@ -344,4 +435,32 @@ test('원산지 만들기: 생각은 짧게(low), 4분 기다리고, 시간 초�
   const doc = fs.readFileSync(path.resolve(__dirname, '../../../docs/origin-notion.md'), 'utf8');
   assert.match(doc, /생각은 짧게\(low\)/);
   assert.match(doc, /4분/);
+});
+
+test('노션 블록 옮기기: 표·글은 같은 모양으로, 그림·하위 블록이 든 것은 옮기지 않는다', () => {
+  assert.equal(M.monthTitle('2026-09'), '2026년 9월 원산지 목록');
+  assert.equal(M.toggleMonthKey('2026년 6월 원산지 목록'), '2026-06');
+  assert.equal(M.toggleMonthKey('2026년 8월 5일(수) 발송 / 2026년 8월 6일(목) 수령'), '', '날짜 토글은 달 토글이 아니다');
+  assert.equal(M.toggleDateKey('2026년 8월 10일(월요일) 발송 / 2026년 8월 11일(화요일) 수령'), '2026-08-10', '요일을 길게 쓴 예전 제목도');
+  const rich = [{ type: 'text', plain_text: '굵게', text: { content: '굵게', link: { url: 'https://x' } }, annotations: { bold: true, color: 'red' } },
+    { type: 'mention', plain_text: '@사람' }];
+  assert.deepEqual(M.copyRichText(rich), [
+    { type: 'text', text: { content: '굵게', link: { url: 'https://x' } }, annotations: { bold: true, italic: false, strikethrough: false, underline: false, code: false, color: 'red' } },
+    { type: 'text', text: { content: '@사람' } }]);
+  const table = M.copyBlock({ type: 'table', table: { table_width: 2, has_column_header: true }, has_children: true },
+    [{ type: 'table_row', table_row: { cells: [[{ plain_text: '구분' }], [{ plain_text: '내용' }]] } }]);
+  assert.equal(table.table.children[0].table_row.cells[1][0].text.content, '내용');
+  assert.equal(M.copyBlock({ type: 'paragraph', paragraph: { rich_text: [{ plain_text: '메모' }] } }).paragraph.rich_text[0].text.content, '메모');
+  assert.equal(M.copyBlock({ type: 'image', image: {} }), null);
+  assert.equal(M.copyBlock({ type: 'paragraph', has_children: true, paragraph: {} }), null);
+  assert.deepEqual(M.copyBlock({ type: 'divider', divider: {} }), { object: 'block', type: 'divider', divider: {} });
+});
+
+test('문서: 월별 정리 규칙이 실제 값과 같다', () => {
+  const doc = fs.readFileSync(path.resolve(__dirname, '../../../docs/origin-notion.md'), 'utf8');
+  assert.ok(doc.includes(`「${M.monthTitle('2026-06').replace('2026년 6월', 'YYYY년 M월')}」`));
+  assert.equal(O.ORGANIZE_EVERY_MS, 60 * 60 * 1000);
+  assert.match(doc, /다 끝나면 한 시간에 한 번만 살핀다/);
+  for (const type of ['table', 'paragraph', 'callout', 'divider', 'to_do']) assert.ok(M.COPYABLE_TYPES.has(type), type);
+  assert.match(fs.readFileSync(path.resolve(__dirname, '../../../imwebmanual.html'), 'utf8'), /달 토글 안/);
 });
