@@ -1,4 +1,4 @@
-const CACHE = 'gjsuragan-v116-board-vi-guide';
+const CACHE = 'gjsuragan-v117-gemini-proxy';
 const PRECACHE = [
   './customer.html',
   './admin.html',
@@ -31,6 +31,7 @@ const PRECACHE = [
   './links.html',
   './map/index.html',
   './assets/js/catering-catalog.js',
+  './assets/js/gemini-proxy.js?v=20261202-gemini',
   './assets/js/notice-memos.js',
   './assets/img/event-lunch-banner.jpg',
   './assets/img/event-menu-202610.webp',
