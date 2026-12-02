@@ -54,6 +54,7 @@ npm run test:emulator  # 규칙·서비스 (firebase-tools 필요)
 | `functions/imweb*.js` | Deploy Functions → `functions:syncImwebOrders` |
 | `functions/reservationBoard*.js` | Deploy Functions → `functions:reservationBoardApi` |
 | `functions/attendanceBookings.js` | Deploy Functions → `functions:attendanceBookingsApi` 와 `functions:reservationBoardApi` (둘이 같이 쓴다) |
+| `functions/gemini.js` | Deploy Functions → `functions:geminiApi` (처음엔 Secret Manager `GEMINI_API_KEY` 먼저, `docs/gemini.md`) |
 | `firestore.rules` | Deploy Firestore Rules (입력값 없음) |
 | `attendance.html`, `assets/js/attendance-*.js`, `assets/css/attendance.css` | 위와 별개로 Deploy Attendance Hosting (입력값 없음). 오래된 태블릿용 `gjsuragan-60505.web.app` |
 

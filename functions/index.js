@@ -62,6 +62,16 @@ exports.reservationBoardApi = onRequest({ region: 'asia-northeast3', invoker: 'p
   authorizeAdmin: req => verifyAdminRequest(req),
   logError: (message, detail) => logger.error(message, detail)
 }));
+// 사장님 Gemini API 키(Secret Manager GEMINI_API_KEY)로 Gemini 를 부른다. 식단표 편집기·관리자 페이지·상세페이지 만들기가
+// 관리자 로그인 토큰을 붙여 부른다. 키는 이 함수에만 묶고 브라우저로 내보내지 않는다.
+const geminiApiKey = defineSecret('GEMINI_API_KEY');
+const { createGeminiHandler } = require('./gemini');
+exports.geminiApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 3, timeoutSeconds: 300, memory: '512MiB',
+  secrets: [geminiApiKey] }, createGeminiHandler({
+  apiKey: () => geminiApiKey.value(),
+  authorize: req => verifyAdminRequest(req),
+  logError: (message, detail) => logger.error(message, detail)
+}));
 exports.attendanceApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 10, secrets: [attendancePrivateKey] },
   createAttendanceHandler({
     service: createAttendanceService({ db, vault: createPrivateVault(() => attendancePrivateKey.value()),

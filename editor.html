@@ -77,11 +77,6 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .tip-box{background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:9px 10px;font-size:11px;color:#9A3412;line-height:1.55;margin-bottom:10px;}
 .up-btn{width:100%;padding:10px;border:1.5px dashed #D1D5DB;border-radius:8px;background:#F9FAFB;color:#374151;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;}
 .up-btn:hover{border-color:#EA580C;background:#FFF7ED;color:#EA580C;}
-.key-wrap{margin-top:10px;}
-.key-wrap label{font-size:11px;font-weight:700;color:#6B7280;display:block;margin-bottom:4px;}
-.key-wrap input{width:100%;padding:7px 10px;border:1px solid #E5E7EB;border-radius:6px;font-family:inherit;font-size:12px;outline:none;}
-.key-wrap input:focus{border-color:#EA580C;}
-.key-wrap a{color:#EA580C;font-weight:700;font-size:11px;margin-left:6px;}
 .set-sec{padding:14px 16px;border-bottom:1px solid #F3F4F6;}
 .set-sec h3{font-size:11px;font-weight:700;color:#9CA3AF;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;}
 .fg{margin-bottom:10px;}
@@ -148,9 +143,6 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .ai-modal-days input{accent-color:#EA580C;}
 .ai-range-inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
 .ai-period-range input{min-width:0;}
-.ai-modal-key{background:#F9FAFB;border:1px solid #E5E7EB;border-radius:12px;padding:12px;margin-bottom:12px;}
-.ai-key-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
-.ai-key-actions a{text-decoration:none;text-align:center;}
 @media(max-width:768px){.ai-check-grid{grid-template-columns:repeat(3,1fr);}.ai-result-actions,.ai-simple-actions,.ai-create-grid,.ai-choice-grid,.ai-range-inputs{grid-template-columns:1fr;}.ai-table{min-width:680px;}.ai-start-visual{grid-template-columns:1fr;text-align:center;}.ai-bowl-illust{margin:0 auto;}.ai-modal-days{grid-template-columns:repeat(3,1fr);}}
 
 #preview-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;}
@@ -551,10 +543,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <h3>✨ AI 이미지 분석 (Gemini)</h3>
       <div class="tip-box" id="image-month-tip">현재 선택 월 기준으로 읽습니다.</div>
       <p>스크린샷이나 식단표 이미지를 올리면 날짜·메인·국·반찬·샐러드를 자동으로 추출합니다. 이미지에 월 표기가 없으면 현재 선택한 월로 처리합니다.</p>
-      <div class="key-wrap" style="margin-bottom:10px;">
-        <label>Gemini API 키 <a href="https://aistudio.google.com/app/apikey" target="_blank">발급받기 →</a></label>
-        <input type="password" id="gemini-key" placeholder="API 키 입력" />
-      </div>
+      <div class="mini-help" style="margin:0 0 10px;">Gemini 키는 서버에 고정되어 있어 입력하지 않습니다.</div>
       <label style="position:relative;display:block;">
         <button class="up-btn" style="pointer-events:none;">📷 스크린샷 / 식단표 이미지 업로드</button>
         <input type="file" id="img-input" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;">
@@ -608,12 +597,8 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <summary>고급 AI 설정</summary>
     <div class="imp-sec">
       <h3>🤖 AI 월간 식단 생성</h3>
-      <p>기존 Gemini API 키를 사용해 반찬배송 식단과 월식도시락을 한 번에 생성합니다. 반찬배송만 기존 식단표에 반영할 수 있습니다.</p>
+      <p>Gemini 로 반찬배송 식단과 월식도시락을 한 번에 생성합니다. 반찬배송만 기존 식단표에 반영할 수 있습니다.</p>
       <div class="tip-box">반찬배송 39,000원 / 32,900원 / 25,900원 상품은 같은 식단을 기반으로 하며, 차이는 품질이 아니라 포함 품목입니다.</div>
-      <div class="key-wrap" style="margin-bottom:10px;">
-        <label>Gemini API 키 <a href="https://aistudio.google.com/app/apikey" target="_blank">발급받기 →</a></label>
-        <input type="password" id="ai-gemini-key" placeholder="API 키 입력 (가져오기 탭과 공유)" />
-      </div>
 
       <div class="fg-row">
         <div class="fg"><label>생성할 년도</label><input type="number" id="ai-year" min="2020" max="2100"></div>
@@ -773,15 +758,6 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <button class="mx" onclick="closeAiCreateModal()">✕</button>
     </div>
     <div class="mb">
-      <div class="ai-modal-key">
-        <div class="mf" style="margin-bottom:0;"><label>AI 연결 키</label><input type="password" id="ai-modal-key" placeholder="Gemini API 키"></div>
-        <div class="mini-help" style="margin:8px 0 0;">처음 한 번만 입력하면 이 기기에 저장됩니다. 가져오기 탭의 Gemini API 키와 함께 사용합니다.</div>
-        <div class="ai-key-actions">
-          <button class="btn-sec" type="button" onclick="loadGeminiKeyIntoAiModal()">저장된 키 불러오기</button>
-          <a class="btn-sec" href="https://aistudio.google.com/app/apikey" target="_blank">API 키 발급받기</a>
-        </div>
-      </div>
-
       <div class="ai-create-step">
         <h4>1. 무엇을 만들까요?</h4>
         <div class="ai-choice-grid">
@@ -945,7 +921,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <button class="mx" onclick="closeProofModal()">✕</button>
     </div>
     <div class="mb">
-      <div style="font-size:11px;color:#9CA3AF;line-height:1.65;margin-bottom:12px;">기본 검수는 형식/빈칸/날짜를 확인합니다. Gemini API 키가 입력되어 있으면 메뉴명 오타, 띄어쓰기, 표기 통일까지 AI가 검수하고 수정안도 반영할 수 있습니다.</div>
+      <div style="font-size:11px;color:#9CA3AF;line-height:1.65;margin-bottom:12px;">기본 검수는 형식/빈칸/날짜를 확인합니다. AI 검수를 누르면 Gemini 가 메뉴명 오타, 띄어쓰기, 표기 통일까지 검수하고 수정안도 반영할 수 있습니다.</div>
       <div id="proof-summary"></div>
       <div id="proof-list"></div>
     </div>
@@ -1004,6 +980,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="./assets/js/gemini-proxy.js?v=20261202-gemini"></script>
 <script>
 const IC = {
   truck:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
@@ -3234,40 +3211,24 @@ document.getElementById('excel-input').addEventListener('change', function(e){
   };
   reader.readAsArrayBuffer(file);
 });
-const geminiKeyEl = document.getElementById('gemini-key');
-const aiGeminiKeyEl = document.getElementById('ai-gemini-key');
-function syncGeminiKeyInputs(value){
-  if(geminiKeyEl && geminiKeyEl.value !== value) geminiKeyEl.value = value;
-  if(aiGeminiKeyEl && aiGeminiKeyEl.value !== value) aiGeminiKeyEl.value = value;
+// Gemini 는 사장님 키가 든 서버 함수(geminiApi)를 거쳐 부른다(assets/js/gemini-proxy.js). 이 화면에는 키가 없다.
+function geminiFetch(model, init){
+  return GjsGemini.fetch(model, init, ()=>fbUser ? fbUser.getIdToken() : '');
 }
-function saveGeminiKey(value){
-  const key = normalizeSpaces(value);
-  localStorage.setItem('ksura_gkey', key);
-  syncGeminiKeyInputs(key);
-}
-syncGeminiKeyInputs(localStorage.getItem('ksura_gkey') || '');
-geminiKeyEl.addEventListener('input', ()=>saveGeminiKey(geminiKeyEl.value));
-aiGeminiKeyEl.addEventListener('input', ()=>saveGeminiKey(aiGeminiKeyEl.value));
 
 document.getElementById('img-input').addEventListener('change', async function(e){
   const file = e.target.files[0];
   if(!file) return;
-  const key = localStorage.getItem('ksura_gkey') || '';
-  if(!key){
-    toast('Gemini API 키를 먼저 입력해주세요');
-    e.target.value = '';
-    return;
-  }
   const reader = new FileReader();
   reader.onload = async function(ev){
     const b64 = ev.target.result.split(',')[1];
-    await analyzeImage(b64, file.type, key);
+    await analyzeImage(b64, file.type);
     e.target.value = '';
   };
   reader.readAsDataURL(file);
 });
 
-async function analyzeImage(b64, mime, key){
+async function analyzeImage(b64, mime){
   const selected = getSelectedMonth();
   showLoad('AI가 식단표 이미지를 분석 중입니다...', '현재 선택 월: ' + selected.title + ' · 이미지에 월 표기가 없으면 이 월 기준으로 처리합니다.');
   const prompt = `
@@ -3304,8 +3265,7 @@ async function analyzeImage(b64, mime, key){
 
   for(const model of models){
     try{
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key;
-      const res = await fetch(url, {
+      const res = await geminiFetch(model, {
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body: JSON.stringify({
@@ -3440,7 +3400,7 @@ function sanitizeAiCorrectedEntries(monthObj, aiEntries){
   });
 }
 
-async function requestGeminiProofread(monthObj, key){
+async function requestGeminiProofread(monthObj){
   const schema = {
     type:'OBJECT',
     properties:{
@@ -3469,9 +3429,8 @@ async function requestGeminiProofread(monthObj, key){
   const models = ['gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-flash'];
   let lastErr;
   for(const model of models){
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key;
     try{
-      const res = await fetch(url, {
+      const res = await geminiFetch(model, {
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body: JSON.stringify({
@@ -3513,13 +3472,11 @@ function renderAiProofResult(cache, applied){
 
 async function runAiProofread(applyAfter){
   const month = getSelectedMonth();
-  const key = (localStorage.getItem('ksura_gkey') || '').trim();
-  if(!key){ toast('Gemini API 키를 먼저 입력해주세요'); return; }
   if(!month.menuData.length){ toast('검수할 메뉴가 없습니다'); return; }
 
   showLoad('Gemini가 메뉴명을 검수 중입니다...','오타, 띄어쓰기, 표기 통일을 확인하고 있습니다');
   try{
-    const parsed = await requestGeminiProofread(month, key);
+    const parsed = await requestGeminiProofread(month);
     const correctedEntries = sanitizeAiCorrectedEntries(month, parsed.entries || []);
     const issues = compareAiEntries(month.menuData, correctedEntries);
     aiProofResultCache = {
@@ -3723,11 +3680,6 @@ function setAiCreateTarget(target){
 function getAiCreateTarget(){
   return document.querySelector('[data-ai-target].on')?.dataset.aiTarget || aiCreateTarget || 'both';
 }
-function loadGeminiKeyIntoAiModal(){
-  const key = localStorage.getItem('ksura_gkey') || document.getElementById('gemini-key')?.value || document.getElementById('ai-gemini-key')?.value || '';
-  setInputValue('ai-modal-key', key);
-  toast(key ? '저장된 Gemini API 키를 불러왔습니다 ✓' : '저장된 Gemini API 키가 없습니다');
-}
 function toggleAiModalPeriodFields(){
   const mode = document.getElementById('ai-modal-period')?.value || 'month';
   const box = document.getElementById('ai-modal-range-fields');
@@ -3744,7 +3696,6 @@ function copyCheckedValues(fromSelector, toSelector){
 function syncAiCreateModalDefaults(){
   const selected = getSelectedMonth();
   setAiCreateTarget(aiCreateTarget || 'both');
-  setInputValue('ai-modal-key', localStorage.getItem('ksura_gkey') || '');
   setInputValue('ai-modal-year', document.getElementById('ai-year')?.value || selected.year);
   setInputValue('ai-modal-month', document.getElementById('ai-month')?.value || selected.month);
   setInputValue('ai-modal-period', document.getElementById('ai-period-mode')?.value || 'month');
@@ -3764,8 +3715,6 @@ function syncAiCreateModalDefaults(){
   copyCheckedValues('.ai-banchan-day', '.ai-modal-banchan-day');
 }
 function applyAiCreateModalToForm(){
-  const key = normalizeSpaces(document.getElementById('ai-modal-key')?.value || '');
-  if(key) saveGeminiKey(key);
   setInputValue('ai-year', document.getElementById('ai-modal-year')?.value || '');
   setInputValue('ai-month', document.getElementById('ai-modal-month')?.value || '');
   setInputValue('ai-period-mode', document.getElementById('ai-modal-period')?.value || 'month');
@@ -4166,15 +4115,14 @@ function buildAiMonthlySchema(){
     required:['meta','banchanDeliveryEntries','lunchboxEntries','saladLunchboxEntries','sharedIngredientPlan','warnings']
   };
 }
-async function requestAiMonthlyMenu(form, key){
+async function requestAiMonthlyMenu(form){
   const prompt = buildAiMonthlyPrompt(form);
   const schema = buildAiMonthlySchema();
   const models = ['gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-flash'];
   let lastErr;
   for(const model of models){
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key;
     try{
-      const res = await fetch(url, {
+      const res = await geminiFetch(model, {
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body: JSON.stringify({
@@ -4215,7 +4163,7 @@ function getPartialTargetDates(form){
   }
   return dates;
 }
-async function requestAiPartialMenu(form, key, targetDates, saladOnly){
+async function requestAiPartialMenu(form, targetDates, saladOnly){
   const basePrompt = buildAiMonthlyPrompt(form);
   const prompt = [
     basePrompt,
@@ -4229,9 +4177,8 @@ async function requestAiPartialMenu(form, key, targetDates, saladOnly){
   const models = ['gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-flash'];
   let lastErr;
   for(const model of models){
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key;
     try{
-      const res = await fetch(url, {
+      const res = await geminiFetch(model, {
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body: JSON.stringify({
@@ -4273,15 +4220,13 @@ async function runAiPartialRegenerate(){
     toast('먼저 AI 월간 식단을 생성해주세요');
     return;
   }
-  const key = (localStorage.getItem('ksura_gkey') || document.getElementById('gemini-key')?.value || '').trim();
-  if(!key){ toast('Gemini API 키를 먼저 입력해주세요'); return; }
   const form = getAiMonthlyForm();
   const targetDates = getPartialTargetDates(form);
   if(!targetDates.length){ toast('부분 재생성 기준 날짜를 확인해주세요'); return; }
   const saladOnly = document.getElementById('ai-partial-scope').value === 'salad';
   showLoad('선택 범위를 다시 생성 중입니다...', targetDates.join(', '));
   try{
-    const partial = enforceAiTargetScope(normalizeAiMonthlyResult(await requestAiPartialMenu(form, key, targetDates, saladOnly), form), form);
+    const partial = enforceAiTargetScope(normalizeAiMonthlyResult(await requestAiPartialMenu(form, targetDates, saladOnly), form), form);
     const raw = aiMonthlyResultCache.rawResult;
     raw.lunchboxEntries = saladOnly ? raw.lunchboxEntries : mergeEntriesByDate(raw.lunchboxEntries, partial.lunchboxEntries);
     raw.saladLunchboxEntries = mergeEntriesByDate(raw.saladLunchboxEntries, partial.saladLunchboxEntries, saladOnly, 'salad');
@@ -4546,8 +4491,6 @@ function validateAiMonthlyResult(result, year, month, target){
   return {errors, warnings};
 }
 async function runAiMonthlyGenerate(){
-  const key = (localStorage.getItem('ksura_gkey') || document.getElementById('gemini-key')?.value || '').trim();
-  if(!key){ toast('Gemini API 키를 먼저 입력해주세요'); return; }
   const form = getAiMonthlyForm();
   if((form.target !== 'banchan' && !form.lunchDays.length) || (form.target !== 'lunchbox' && !form.banchanDays.length)){
     toast('생성할 식단의 운영 요일을 선택해주세요');
@@ -4560,7 +4503,7 @@ async function runAiMonthlyGenerate(){
   }
   showLoad('AI가 식단을 생성 중입니다...', range.label + ' 식단을 구성하고 있습니다.');
   try{
-    const raw = enforceAiTargetScope(normalizeAiMonthlyResult(await requestAiMonthlyMenu(form, key), form), form);
+    const raw = enforceAiTargetScope(normalizeAiMonthlyResult(await requestAiMonthlyMenu(form), form), form);
     const validation = validateAiMonthlyResult(raw, form.year, form.month, form.target);
     raw.warnings = Array.from(new Set([...(raw.warnings || []), ...validation.warnings, ...validation.errors.map(v=>'오류: ' + v)]));
     aiMonthlyResultCache = {

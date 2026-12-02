@@ -6,6 +6,9 @@
     <title>궁중수라간 식단표 자동 생성기 (AI 탑재)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="./assets/js/gemini-proxy.js?v=20261202-gemini"></script>
     
     <style>
         @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
@@ -49,7 +52,7 @@
             word-break: keep-all; 
         }
 
-        input[type="text"], input[type="password"] {
+        input[type="text"], input[type="password"], input[type="email"] {
             width: 100%;
             padding: 8px 12px;
             border: 1px solid #D1D5DB;
@@ -58,7 +61,7 @@
             margin-top: 4px;
             transition: border-color 0.2s;
         }
-        input[type="text"]:focus, input[type="password"]:focus {
+        input[type="text"]:focus, input[type="password"]:focus, input[type="email"]:focus {
             outline: none;
             border-color: #D97706;
             box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2);
@@ -113,6 +116,7 @@
             cursor: pointer;
             height: 100%;
         }
+        [hidden] { display: none !important; }
     </style>
 </head>
 <body>
@@ -125,15 +129,22 @@
             <p class="text-xs text-gray-400 mt-1">AI 기능이 탑재된 스마트 식단표 생성기</p>
         </div>
 
-        <div class="p-4 border-b border-gray-200 bg-gray-50">
-            <label class="block font-bold text-gray-700 mb-1 flex items-center gap-1 flex-wrap">
-                🔑 Gemini API 키 설정 <span class="text-[10px] bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded ml-1">저장됨</span>
-                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="ml-auto text-[11px] bg-blue-100 text-blue-600 hover:bg-blue-200 px-2 py-0.5 rounded font-semibold transition-colors flex items-center gap-1 whitespace-nowrap">
-                    🔗 구글 API 키 발급받기
-                </a>
-            </label>
-            <input type="password" id="api-key-input" placeholder="새로 발급받은 API 키를 붙여넣어주세요">
-            <p class="text-[11px] text-gray-500 mt-1.5 break-keep">이 브라우저에 안전하게 저장되므로 매번 입력할 필요가 없습니다. 키가 변경되었을 때만 새로 입력해 주세요.</p>
+        <!-- AI 자동 입력은 사장님 Gemini 키가 든 서버 함수로 부른다. 키는 입력하지 않고 관리자 로그인만 한다. -->
+        <div class="p-4 border-b border-gray-200 bg-gray-50" id="login-box">
+            <div class="font-bold text-gray-700 mb-1">🔐 관리자 로그인 <span class="text-[11px] font-normal text-gray-500">(AI 자동 입력에 필요)</span></div>
+            <div id="login-form" hidden>
+                <div class="grid gap-2">
+                    <input type="email" id="login-email" autocomplete="username" placeholder="관리자 이메일">
+                    <input type="password" id="login-password" autocomplete="current-password" placeholder="비밀번호">
+                    <button type="button" id="login-btn" class="w-full py-2 bg-[#2D2A26] hover:bg-black text-white font-bold rounded-lg text-sm">로그인</button>
+                </div>
+                <p class="text-[11px] text-gray-500 mt-1.5 break-keep">한 번 로그인하면 이 기기에서는 계속 유지됩니다. Gemini 키는 서버에 고정되어 있어 입력하지 않습니다.</p>
+            </div>
+            <div id="login-done" class="flex items-center gap-2 text-sm" hidden>
+                <span class="text-green-700 font-semibold break-all" id="login-who"></span>
+                <button type="button" id="logout-btn" class="ml-auto text-[12px] bg-gray-200 hover:bg-gray-300 text-gray-700 px-2 py-1 rounded whitespace-nowrap">로그아웃</button>
+            </div>
+            <p id="login-status" class="text-[12px] mt-1.5 break-keep text-gray-500">로그인 상태를 확인하는 중입니다…</p>
         </div>
 
         <div class="p-5 border-b border-indigo-100 bg-indigo-50/50">
@@ -193,15 +204,47 @@
     </div>
 
     <script>
-        // API 키 로컬 스토리지 연동
-        const apiKeyInput = document.getElementById('api-key-input');
-        apiKeyInput.value = localStorage.getItem('suraganGeminiApiKey') || "";
-        apiKeyInput.addEventListener('input', (e) => {
-            localStorage.setItem('suraganGeminiApiKey', e.target.value.trim());
+        // ── 관리자 로그인 (식단표 편집기·관리자 페이지와 같은 Firebase 계정) ──
+        // AI 자동 입력만 로그인이 필요하다. 입력·PNG 추출은 로그인 없이 그대로 쓴다.
+        const ADMIN_EMAIL = 'sun1562@naver.com';
+        firebase.initializeApp({
+            apiKey: 'AIzaSyCWXHJfMLW2Cf7pjI2u6X5QVKeGW6oC_3A',
+            authDomain: 'gjsuragan-60505.firebaseapp.com',
+            projectId: 'gjsuragan-60505'
         });
-        
-        // 지능형 모델 탐색 엔진
-        async function fetchWithSmartFallback(payload, activeApiKey) {
+        const auth = firebase.auth();
+        const loginForm = document.getElementById('login-form');
+        const loginDone = document.getElementById('login-done');
+        const loginStatus = document.getElementById('login-status');
+        document.getElementById('login-email').value = ADMIN_EMAIL;
+        function isAdminUser(user) {
+            return !!user && String(user.email || '').toLowerCase() === ADMIN_EMAIL;
+        }
+        auth.onAuthStateChanged(user => {
+            loginForm.hidden = !!user;
+            loginDone.hidden = !user;
+            document.getElementById('login-who').textContent = user ? (user.email || '') + ' 로그인됨' : '';
+            if (!user) loginStatus.textContent = 'AI 자동 입력을 쓰려면 관리자 계정으로 로그인해 주세요.';
+            else loginStatus.textContent = isAdminUser(user) ? 'AI 자동 입력을 쓸 수 있습니다.' : '관리자 계정이 아닙니다. 관리자 계정으로 다시 로그인해 주세요.';
+        });
+        async function login() {
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            if (!email || !password) { loginStatus.textContent = '이메일과 비밀번호를 입력해 주세요.'; return; }
+            loginStatus.textContent = '로그인 중입니다…';
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                document.getElementById('login-password').value = '';
+            } catch (error) {
+                loginStatus.textContent = '로그인하지 못했습니다. 이메일과 비밀번호를 확인해 주세요.';
+            }
+        }
+        document.getElementById('login-btn').addEventListener('click', login);
+        document.getElementById('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+        document.getElementById('logout-btn').addEventListener('click', () => auth.signOut());
+
+        // 지능형 모델 탐색 엔진 — 사장님 Gemini 키가 든 서버 함수(geminiApi)를 거쳐 부른다.
+        async function fetchWithSmartFallback(payload) {
             const modelsToTry = [
                 'gemini-2.5-flash-preview-09-2025', 
                 'gemini-2.5-flash', 
@@ -209,15 +252,14 @@
                 'gemini-1.5-flash'
             ];
             
+            let lastMessage = '';
             for (const modelName of modelsToTry) {
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${activeApiKey}`;
-                
                 for (let attempt = 0; attempt < 3; attempt++) {
-                    const response = await fetch(endpoint, {
+                    const response = await GjsGemini.fetch(modelName, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(payload)
-                    });
+                    }, () => auth.currentUser ? auth.currentUser.getIdToken() : '');
 
                     if (response.status === 404) {
                         console.warn(`${modelName} 모델을 찾을 수 없어 다음 버전으로 자동 전환합니다.`);
@@ -228,25 +270,23 @@
                         return await response.json();
                     }
                     
-                    if (response.status === 400 || response.status === 403) {
-                        const errData = await response.json().catch(() => ({}));
-                        throw new Error(errData.error?.message || `API 접근 권한 오류 (상태: ${response.status}). API 키가 정확한지 확인해주세요.`);
-                    }
+                    const errData = await response.json().catch(() => ({}));
+                    lastMessage = errData.error?.message || `Gemini 오류 (상태: ${response.status})`;
+                    // 로그인·요청 문제는 다시 해도 같다. 혼잡(429)·서버 오류(5xx)만 잠시 뒤 다시 시도한다.
+                    if (response.status !== 429 && response.status < 500) throw new Error(lastMessage);
                     
                     await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
                 }
             }
-            throw new Error("현재 API 키로 접근 가능한 구글 AI 모델이 없습니다.");
+            throw new Error(lastMessage || "지금 쓸 수 있는 Gemini 모델이 없습니다. 잠시 후 다시 시도해 주세요.");
         }
 
         document.getElementById('ai-file-input').addEventListener('change', async (e) => {
             const file = e.target.files[0];
             if (!file) return;
 
-            const userApiKey = localStorage.getItem('suraganGeminiApiKey');
-            
-            if (!userApiKey) {
-                alert("상단 🔑 Gemini API 키 설정 란에 구글에서 발급받은 API 키를 먼저 입력해주세요!");
+            if (!isAdminUser(auth.currentUser)) {
+                alert("AI 자동 입력은 관리자 로그인 후 쓸 수 있습니다.\n위쪽 🔐 관리자 로그인에서 로그인해 주세요.");
                 e.target.value = '';
                 return;
             }
@@ -255,13 +295,13 @@
             reader.onload = async (event) => {
                 const base64Data = event.target.result.split(',')[1];
                 const mimeType = file.type;
-                await processImageWithGemini(base64Data, mimeType, userApiKey);
+                await processImageWithGemini(base64Data, mimeType);
                 e.target.value = ''; 
             };
             reader.readAsDataURL(file);
         });
 
-        async function processImageWithGemini(base64Data, mimeType, activeApiKey) {
+        async function processImageWithGemini(base64Data, mimeType) {
             showLoading("✨ AI가 이미지를 분석 중입니다...", "최적의 AI 모델을 찾아 메뉴를 분석 중입니다. (약 5~10초 소요)");
             
             try {
@@ -310,7 +350,7 @@
                     }
                 };
 
-                const result = await fetchWithSmartFallback(payload, activeApiKey);
+                const result = await fetchWithSmartFallback(payload);
 
                 const textResult = result.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (textResult) {
