@@ -135,3 +135,26 @@ test('버튼 아래에 홈페이지와 같은지 보여 주고, 다른 기기에
   const mobile = html.slice(html.indexOf('#mob-nav{display:grid;}'));
   assert.match(mobile, /\.publish-btn\{min-height:52px;/);
 });
+
+// 이 기기에만 있던 12월 식단표를 「Firebase 것 쓰기」로 지운 일이 있었다 (2026-12-02).
+test('이 기기에만 있는 달은 경고하고, Firebase 것 쓰기는 확인을 받은 뒤 지운다', () => {
+  assert.match(extractFunction('function offerLocalLeftover(leftover){'), /leftoverOnlyMonths\(leftover\.state, state\)[\s\S]*leftover-warn/);
+  const keep = extractFunction('function keepCloudOverLeftover(){');
+  const ask = keep.indexOf('if(!confirm(');
+  assert.ok(ask > 0 && ask < keep.indexOf('clearLocalLeftover();'), '확인 → 지우기 순서');
+  assert.match(keep, /되돌릴 수 없습니다/);
+  assert.match(keep, /leftoverOnlyMonths\(cloudLeftover\.state, state\)/);
+});
+
+test('홈페이지 식단표를 편집기로 가져와 되살릴 수 있다', () => {
+  const imp = extractFunction('async function importHomepageMenu(){');
+  assert.match(imp, /if\(publishedPayloadJson === null\)\{/, '홈페이지 상태를 모를 때는 가져오지 않는다');
+  assert.match(imp, /if\(publishedPayloadJson\)\{\s*payload = JSON\.parse\(publishedPayloadJson\);/);
+  assert.match(imp, /fetch\(PUBLIC_MENU_INITIAL_URL/, '홈페이지 문서가 없으면 첫 식단표');
+  assert.match(imp, /state\.months\.length \+ added\.length > MAX_MONTHS/);
+  const ask = imp.indexOf('if(!confirm(');
+  assert.ok(ask > 0 && ask < imp.indexOf('target.menuData ='), '확인을 받은 뒤 바꾼다');
+  assert.match(imp, /나머지 달은 그대로 둡니다/);
+  assert.match(imp, /persist\(\);/, '가져오면 Firebase 에 저장');
+  assert.match(html, /onclick="importHomepageMenu\(\)"/);
+});
