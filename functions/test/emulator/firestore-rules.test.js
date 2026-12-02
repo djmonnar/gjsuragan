@@ -170,6 +170,30 @@ test('public homepage menu is readable without login but only the admin can publ
   assert.equal(first.exists(), true);
 });
 
+// 원산지→노션 진행 상황: 관리자만 보고, 실패한 날을 다시 줄에 세우는 것만 된다.
+test('origin jobs are admin-readable and only a failed day can be put back in line', async () => {
+  const anon = env.unauthenticatedContext().firestore();
+  const customer = env.authenticatedContext('customer', { email:'customer@example.invalid' }).firestore();
+  const admin = env.authenticatedContext('admin', { email:testAdminEmail }).firestore();
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'originJobs/2026-12-07'), { status:'failed', attempts:3, error:'HTTP 503', notBefore:0 });
+    await setDoc(doc(context.firestore(), 'originJobs/2026-12-08'), { status:'done', notionBlockId:'b' });
+    await setDoc(doc(context.firestore(), 'originNotionLocks/worker'), { until:0 });
+  });
+  const retry = () => ({ status:'pending', notBefore:0, retryRequestedAt:serverTimestamp() });
+  await assertSucceeds(getDoc(doc(admin, 'originJobs/2026-12-07')));
+  for (const client of [anon, customer]) {
+    await assertFails(getDoc(doc(client, 'originJobs/2026-12-07')));
+    await assertFails(updateDoc(doc(client, 'originJobs/2026-12-07'), retry()));
+  }
+  await assertFails(updateDoc(doc(admin, 'originJobs/2026-12-08'), retry()), '끝난 날은 다시 보내기 없음');
+  await assertFails(updateDoc(doc(admin, 'originJobs/2026-12-07'), { ...retry(), attempts:0 }), '다른 칸은 못 바꾼다');
+  await assertFails(updateDoc(doc(admin, 'originJobs/2026-12-07'), { ...retry(), status:'done' }));
+  await assertFails(setDoc(doc(admin, 'originJobs/2026-12-09'), { status:'pending' }), '줄 세우기는 서버만');
+  await assertFails(getDoc(doc(admin, 'originNotionLocks/worker')));
+  await assertSucceeds(updateDoc(doc(admin, 'originJobs/2026-12-07'), retry()));
+});
+
 test('owner cannot set price fields during profile creation', async () => {
   const db = env.authenticatedContext('test-owner', { email: 'owner@example.invalid' }).firestore();
   await assertFails(setDoc(doc(db, 'users/test-owner'), {

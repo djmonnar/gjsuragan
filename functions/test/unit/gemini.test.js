@@ -101,7 +101,9 @@ test('CORS 와 POST 만', async () => {
 test('키는 geminiApi 에만 묶는다', () => {
   const index = fs.readFileSync(path.join(__dirname, '../../index.js'), 'utf8');
   assert.match(index, /const geminiApiKey = defineSecret\('GEMINI_API_KEY'\);/);
-  assert.equal((index.match(/geminiApiKey\b/g) || []).length, 3, '선언·secrets·value() 세 군데뿐');
   assert.match(index, /exports\.geminiApi = onRequest\(\{[^}]*secrets: \[geminiApiKey\] \}/);
+  // 키를 묶는 곳은 geminiApi 와 원산지→노션(같은 사장님 키) 두 군데뿐
+  const bound = [...index.matchAll(/secrets: \[([^\]]*)\]/g)].map(m => m[1]).filter(list => /geminiApiKey/.test(list));
+  assert.deepEqual(bound, ['geminiApiKey', 'geminiApiKey, notionToken']);
   assert.match(index, /authorize: req => verifyAdminRequest\(req\)/);
 });
