@@ -464,3 +464,71 @@ test('문서: 월별 정리 규칙이 실제 값과 같다', () => {
   for (const type of ['table', 'paragraph', 'callout', 'divider', 'to_do']) assert.ok(M.COPYABLE_TYPES.has(type), type);
   assert.match(fs.readFileSync(path.resolve(__dirname, '../../../imwebmanual.html'), 'utf8'), /달 토글 안/);
 });
+
+test('월별 정리: 한 날이 계속 실패해도 나머지는 옮기고, 세 번째에 그날은 건너뛴다', async () => {
+  // 2026-12-03: 9/18 에서 멈춰 그 뒤 날들이 하나도 옮겨지지 않았다.
+  const notion = fakeNotion([month('2026-09', [day('2026-09-17')]), day('2026-09-18', { id: 'bad' }), day('2026-09-21'), day('2026-09-22')]);
+  const append = notion.appendChildren;
+  notion.appendChildren = async (parentId, blocks) => {
+    const parent = notion.nodes.get(parentId);
+    if (M.toggleDateKey(parent.title) === '2026-09-18') throw new Error('[Notion 오류] HTTP 400 / body failed validation');
+    return append(parentId, blocks);
+  };
+  const { svc, db, clock } = service({ notion, nowMs: Date.UTC(2026, 8, 18, 3) });
+  const first = await svc.runWorker();
+  assert.deepEqual(first.organized, { moved: 2, remaining: 1 });
+  const m = monthId(notion, '2026-09');
+  assert.deepEqual(keysIn(notion, m), ['2026-09-17', '2026-09-21', '2026-09-22'], '실패한 날 뒤의 날도 옮긴다');
+  assert.ok(notion.nodes.has('bad'), '실패한 날의 옛 토글은 그대로');
+  assert.equal(notion.nodes.get(m).children.filter(id => M.toggleDateKey(notion.nodes.get(id).title) === '2026-09-18').length, 0, '만들다 만 토글은 지웠다');
+  let state = db.store.get('originNotionLocks/organize');
+  assert.deepEqual(state.failures.map(f => [f.dateKey, f.count]), [['2026-09-18', 1]]);
+  assert.match(state.lastError, /2026-09-18 \[Notion 오류\] HTTP 400/);
+  for (let i = 0; i < 2; i += 1) { clock.now += 11 * 60 * 1000; await svc.runWorker(); }
+  state = db.store.get('originNotionLocks/organize');
+  assert.deepEqual(state.failures, []);
+  assert.deepEqual(state.skipped.map(x => x.dateKey), ['2026-09-18']);
+  assert.match(state.skipped[0].reason, /옮기다 3번 실패: \[Notion 오류\] HTTP 400/);
+  assert.equal(state.remaining, 0);
+});
+
+test('월별 정리: 노션 전체 문제(토큰 등)면 그날을 실패로 세지 않고 정리만 멈춘다', async () => {
+  const notion = fakeNotion([day('2026-10-01'), day('2026-10-02')]);
+  notion.appendToggle = async () => { throw new Error('[Notion 오류] HTTP 401 / API token is invalid.'); };
+  const { svc, db } = service({ notion, nowMs: Date.UTC(2026, 9, 1, 3) });
+  const result = await svc.runWorker();
+  assert.equal(result.organized, null);
+  const state = db.store.get('originNotionLocks/organize');
+  assert.equal(state.remaining, 1, '다음 정리 때 다시');
+  assert.match(state.lastError, /노션 정리를 멈췄습니다: \[Notion 오류\] HTTP 401/);
+  assert.equal(state.failures, undefined, '날짜별 실패로 세지 않는다');
+});
+
+test('노션: 만든 토글은 띄어쓰기가 달라도 찾고, 그래도 없으면 맨 앞 토글', async () => {
+  const replies = [
+    { results: [{ id: 'other', type: 'paragraph' }, { id: 't1', type: 'toggle', toggle: { rich_text: [{ plain_text: '2026년  9월 18일(금) 발송 / 2026년 9월 19일(토) 수령 ' }] } }] },
+    { results: [{ id: 't2', type: 'toggle', toggle: { rich_text: [{ plain_text: '전혀 다른 제목' }] } }, { id: 't3', type: 'toggle', toggle: { rich_text: [] } }] }
+  ];
+  const fetchImpl = async () => new Response(JSON.stringify(replies.shift()), { status: 200 });
+  const notion = O.createNotionClient({ token: () => 't', fetchImpl, sleep: async () => {} });
+  assert.equal(await notion.appendToggle({ parentId: 'm', richText: M.richText(M.shipmentTitle('2026-09-18')), after: 'x' }), 't1');
+  assert.equal(await notion.appendToggle({ parentId: 'm', richText: M.richText(M.shipmentTitle('2026-09-18')), after: 'x' }), 't2');
+});
+
+test('편집기: 노션 월별 정리 상황(남은 수·실패·건너뛴 날·오류)을 보여 준다', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../../../editor.html'), 'utf8');
+  const rules = fs.readFileSync(path.resolve(__dirname, '../../../firestore.rules'), 'utf8');
+  assert.match(html, /<div id="origin-organize" class="origin-status" hidden><\/div>/);
+  assert.match(html, /collection\('originNotionLocks'\)\.doc\('organize'\)\.onSnapshot/);
+  for (const text of ['달 밖에 남은 날', '번 실패, 다음에 다시', '그대로 둠', '✓ 달별 정리 끝']) assert.ok(html.includes(text), text);
+  assert.match(rules, /match \/originNotionLocks\/\{docId\} \{\s*allow get: if isAdmin\(\) && docId == 'organize';/);
+});
+
+test('노션 블록 옮기기: 노션 안쪽 링크(/로 시작)는 글자만 옮긴다', () => {
+  const [inner, outer] = M.copyRichText([
+    { type: 'text', plain_text: '안쪽', text: { content: '안쪽', link: { url: '/2fec43094c8980818b2de393419e56a9' } } },
+    { type: 'text', plain_text: '바깥', text: { content: '바깥', link: { url: 'https://gjsuragan.co.kr' } } }
+  ]);
+  assert.deepEqual(inner, { type: 'text', text: { content: '안쪽' } });
+  assert.deepEqual(outer.text.link, { url: 'https://gjsuragan.co.kr' });
+});

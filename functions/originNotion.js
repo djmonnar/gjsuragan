@@ -125,8 +125,11 @@ function createNotionClient({ token, pageId = ORIGIN_NOTION_PAGE_ID, fetchImpl =
   async function appendToggle({ parentId = pageId, richText, after }) {
     const created = await request('PATCH', `blocks/${parentId}/children`, { children: [{ object: 'block', type: 'toggle', toggle: { rich_text: richText } }], ...(after ? { after } : {}) });
     const text = richText.map(t => t.text?.content || '').join('');
-    const toggle = (created.results || []).find(block => block.type === 'toggle'
-      && (block.toggle?.rich_text || []).map(t => t.plain_text || t.text?.content || '').join('') === text);
+    const toggles = (created.results || []).filter(block => block.type === 'toggle');
+    const same = value => String(value || '').replace(/\s+/g, ' ').trim();
+    // 보낸 제목과 같은 토글. 노션이 띄어쓰기 등을 바꿔 돌려줘도 찾게 공백은 맞춰 보고, 그래도 없으면 맨 앞 토글(방금 만든 것).
+    const toggle = toggles.find(block => same((block.toggle?.rich_text || []).map(t => t.plain_text || t.text?.content || '').join('')) === same(text))
+      || toggles[0];
     if (!toggle) throw new Error('[Notion 오류] 만든 토글을 찾지 못했습니다.');
     await sleep(400);
     return toggle.id;
@@ -156,6 +159,8 @@ function createNotionClient({ token, pageId = ORIGIN_NOTION_PAGE_ID, fetchImpl =
 // 달 토글 안: 그달 날짜 토글들. 달 안의 목록은 필요할 때만 읽는다.
 const toggleTitle = block => (block?.toggle?.rich_text || []).map(t => t.plain_text || t.text?.content || '').join('');
 const ORGANIZE_DOC = 'organize';
+// 그날 블록만의 문제인 오류: 노션이 그 내용을 받지 않음(400), 그 블록이 없어짐(404), 만든 토글을 못 찾음.
+const isDayError = err => /\[Notion 오류\] HTTP (400|404)\b|만든 토글을 찾지 못했습니다/.test(String(err?.message || ''));
 const ORGANIZE_EVERY_MS = 60 * 60 * 1000;   // 정리할 것이 없으면 한 시간에 한 번만 살핀다
 const SKIP_LIMIT = 50;
 
@@ -332,7 +337,8 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
   async function organizeState() {
     const snap = await organizeRef().get();
     const data = snap.exists ? (snap.data() || {}) : {};
-    return { checkedAt: Number(data.checkedAt || 0), remaining: Number(data.remaining || 0), skipped: Array.isArray(data.skipped) ? data.skipped : [] };
+    return { checkedAt: Number(data.checkedAt || 0), remaining: Number(data.remaining || 0), skipped: Array.isArray(data.skipped) ? data.skipped : [],
+      failures: Array.isArray(data.failures) ? data.failures : [] };
   }
   async function organizeDue() {
     const state = await organizeState();
@@ -342,11 +348,31 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
   async function organize(layout, deadline) {
     const state = await organizeState();
     const skipped = new Map(state.skipped.map(item => [item.id, item]));
+    const failures = new Map(state.failures.map(item => [item.id, item]));
     const queue = layout.loose.filter(day => !skipped.has(day.id)).sort((a, b) => a.dateKey.localeCompare(b.dateKey));
     let moved = 0;
+    let lastError = '';
     for (const day of queue) {
       if (now() >= deadline) break;
-      const result = await moveLooseDay(layout, day);
+      let result;
+      try {
+        result = await moveLooseDay(layout, day);
+      } catch (err) {
+        // 그날만의 문제(노션이 그 내용을 받지 않음 등)면 그날은 다음에 다시 하고 나머지는 계속 옮긴다.
+        // 세 번 실패하면 건너뛴다. 노션 전체 문제(토큰·혼잡·연결)면 이번 정리는 여기서 멈춘다.
+        if (!isDayError(err)) throw err;
+        lastError = `${day.dateKey} ${short(err)}`;
+        const count = Number(failures.get(day.id)?.count || 0) + 1;
+        log('origin notion organize day failed', `${day.dateKey} (${count}) ${short(err)}`);
+        if (count >= MAX_ATTEMPTS) {
+          failures.delete(day.id);
+          skipped.set(day.id, { id: day.id, dateKey: day.dateKey, reason: `옮기다 ${count}번 실패: ${short(err)}` });
+        } else {
+          failures.set(day.id, { id: day.id, dateKey: day.dateKey, count, error: short(err) });
+        }
+        continue;
+      }
+      failures.delete(day.id);
       if (result.skipped) {
         skipped.set(day.id, { id: day.id, dateKey: day.dateKey, reason: result.skipped });
         log('origin notion organize skipped', `${day.dateKey} ${result.skipped}`);
@@ -355,7 +381,8 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
       }
     }
     const remaining = layout.loose.filter(day => !skipped.has(day.id)).length;
-    await organizeRef().set({ checkedAt: now(), remaining, moved, skipped: [...skipped.values()].slice(-SKIP_LIMIT), updatedAt: timestamp() });
+    await organizeRef().set({ checkedAt: now(), remaining, moved, skipped: [...skipped.values()].slice(-SKIP_LIMIT),
+      failures: [...failures.values()].slice(-SKIP_LIMIT), lastError, updatedAt: timestamp() });
     if (moved || remaining) log('origin notion organized', `${moved} moved, ${remaining} left`);
     return { moved, remaining };
   }
@@ -398,7 +425,7 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
         } catch (err) {
           layout = null;
           log('origin notion organize failed', short(err));
-          await organizeRef().set({ checkedAt: now(), remaining: 1, error: short(err), updatedAt: timestamp() }, { merge: true }).catch(() => {});
+          await organizeRef().set({ checkedAt: now(), remaining: 1, lastError: `노션 정리를 멈췄습니다: ${short(err)}`, updatedAt: timestamp() }, { merge: true }).catch(() => {});
         }
       }
       while (now() - started < budgetMs) {

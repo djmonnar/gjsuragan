@@ -317,7 +317,8 @@ function copyRichText(list) {
   return (Array.isArray(list) ? list : []).map(item => {
     const content = String(item?.text?.content ?? item?.plain_text ?? '').slice(0, 2000);
     const out = { type: 'text', text: { content } };
-    if (item?.type === 'text' && item.text?.link?.url) out.text.link = { url: item.text.link.url };
+    // 노션 안쪽 링크(/로 시작)는 새로 만들 때 노션이 받지 않는다. http(s) 링크만 옮기고 나머지는 글자만.
+    if (item?.type === 'text' && /^https?:\/\//i.test(String(item.text?.link?.url || ''))) out.text.link = { url: item.text.link.url };
     if (item?.annotations) {
       const a = item.annotations;
       out.annotations = { bold: !!a.bold, italic: !!a.italic, strikethrough: !!a.strikethrough, underline: !!a.underline, code: !!a.code, color: a.color || 'default' };
