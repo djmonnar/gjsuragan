@@ -73,6 +73,16 @@ function rankModels(entries) {
   return ranked.sort((a, b) => b.score - a.score).map(item => item.id);
 }
 
+// 생각 수준(thinkingLevel)을 받는 모델: gemini 3 이상과 -latest 별칭. 2.x 에는 보내지 않는다.
+function acceptsThinkingLevel(model) {
+  if (/^gemini-(?:flash|flash-lite|pro)-latest$/.test(model)) return true;
+  const m = String(model).match(/^gemini-(\d+)/);
+  return !!m && Number(m[1]) >= 3;
+}
+function isTimeout(err) {
+  return err?.name === 'TimeoutError' || err?.name === 'AbortError';
+}
+
 // 404 오류 글에서 구글이 쓰라고 한 모델 이름을 꺼낸다.
 function suggestedModel(text) {
   const m = String(text || '').match(/use\s+(?:models\/)?(gemini-[0-9a-z][0-9a-z.-]*[0-9a-z])/i);
@@ -104,8 +114,41 @@ function createModelResolver({ apiKey, fetchImpl = fetch, now = () => Date.now()
     return FALLBACK_MODELS;
   }
 
+  const noThinkingLevel = new Set();
+  // thinkingLevel 을 주면 받는 모델에만 generationConfig.thinkingConfig 로 넣는다. 거절(400)하면 빼고 다시.
+  function bodyFor(model, bodyText, thinkingLevel) {
+    if (!thinkingLevel || !acceptsThinkingLevel(model) || noThinkingLevel.has(model)) return { text: bodyText, thinking: false };
+    try {
+      const body = JSON.parse(bodyText);
+      body.generationConfig = { ...(body.generationConfig || {}), thinkingConfig: { thinkingLevel } };
+      return { text: JSON.stringify(body), thinking: true };
+    } catch (_) {
+      return { text: bodyText, thinking: false };
+    }
+  }
+  async function post(key, model, text, timeoutMs) {
+    try {
+      return await fetchImpl(`${API_BASE}${model}:generateContent`, {
+        method: 'POST',
+        // 키는 주소가 아니라 머리글로 보낸다(주소는 로그에 남기 쉽다).
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: text,
+        signal: AbortSignal.timeout(timeoutMs)
+      });
+    } catch (err) {
+      // 답이 너무 늦은 모델도 바쁜 것으로 본다(다음 시도는 다른 모델부터).
+      if (isTimeout(err)) {
+        busyUntil.set(model, now() + BUSY_MODEL_MS);
+        if (preferred === model) preferred = '';
+        log('Gemini model timed out', model);
+      }
+      throw err;
+    }
+  }
+
   // 본문(JSON 글자)을 Gemini 에 보낸다. 돌려주는 것: { status, text, model }
-  async function generate(bodyText, { timeoutMs = UPSTREAM_TIMEOUT_MS } = {}) {
+  // thinkingLevel: 'low' 등. 표 만들기처럼 깊이 생각할 필요가 없는 일을 빨리 끝내려고.
+  async function generate(bodyText, { timeoutMs = UPSTREAM_TIMEOUT_MS, thinkingLevel = '' } = {}) {
     const key = String(apiKey() || '').trim();
     if (!key) throw fail(503, 'Gemini API 키가 아직 등록되지 않았습니다. Secret Manager 의 GEMINI_API_KEY 를 확인해 주세요.');
     // 목록 다음에 예비 목록도 붙인다(목록에 있는 것이 모두 막혔을 때). 바쁜 모델은 맨 뒤로.
@@ -117,14 +160,15 @@ function createModelResolver({ apiKey, fetchImpl = fetch, now = () => Date.now()
       const model = queue.shift();
       if (tried.has(model) || unavailable.has(model)) continue;
       tried.add(model);
-      const res = await fetchImpl(`${API_BASE}${model}:generateContent`, {
-        method: 'POST',
-        // 키는 주소가 아니라 머리글로 보낸다(주소는 로그에 남기 쉽다).
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: bodyText,
-        signal: AbortSignal.timeout(timeoutMs)
-      });
-      const text = await res.text();
+      const request = bodyFor(model, bodyText, thinkingLevel);
+      let res = await post(key, model, request.text, timeoutMs);
+      let text = await res.text();
+      if (res.status === 400 && request.thinking && /thinking/i.test(text)) {
+        noThinkingLevel.add(model);
+        log('Gemini model refused thinkingLevel', model);
+        res = await post(key, model, bodyText, timeoutMs);
+        text = await res.text();
+      }
       if (res.status === 404) {
         unavailable.add(model);
         if (preferred === model) preferred = '';
@@ -190,5 +234,5 @@ function createGeminiHandler({ apiKey, authorize, fetchImpl = fetch, logError = 
   };
 }
 
-module.exports = { API_BASE, MODEL, MAX_BODY_CHARS, BODY_KEYS, FALLBACK_MODELS, BUSY_MODEL_MS, MAX_MODEL_TRIES, cleanRequest, rankModels, suggestedModel,
+module.exports = { API_BASE, MODEL, MAX_BODY_CHARS, BODY_KEYS, FALLBACK_MODELS, BUSY_MODEL_MS, MAX_MODEL_TRIES, cleanRequest, rankModels, suggestedModel, acceptsThinkingLevel,
   createModelResolver, createGeminiHandler };
