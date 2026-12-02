@@ -72,6 +72,39 @@ exports.geminiApi = onRequest({ region: 'asia-northeast3', invoker: 'public', ma
   authorize: req => verifyAdminRequest(req),
   logError: (message, detail) => logger.error(message, detail)
 }));
+// 원산지 제품정보 → 노션. 예전 구글 앱스스크립트(「식단표 원산지 자동보내기」)가 하던 일을 옮겼다(docs/origin-notion.md).
+// 「홈페이지에 반영」하면 오늘 이후 발송분 중 노션에 없는 날만 날짜 순서대로 만든다. Gemini 는 사장님 키 하나만 쓴다.
+const notionToken = defineSecret('NOTION_TOKEN');
+const originNotion = require('./originNotion');
+function originNotionService() {
+  return originNotion.createOriginNotionService({
+    db,
+    timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+    geminiJson: originNotion.createGeminiJson({ apiKey: () => geminiApiKey.value() }),
+    notion: originNotion.createNotionClient({ token: () => notionToken.value() }),
+    log: (message, detail) => logger.info(message, { detail })
+  });
+}
+const ORIGIN_NOTION_OPTIONS = { region: 'asia-northeast3', timeoutSeconds: 540, memory: '512MiB', maxInstances: 1, secrets: [geminiApiKey, notionToken] };
+exports.originNotionOnPublish = onDocumentWritten({ ...ORIGIN_NOTION_OPTIONS, document: 'publicMenus/current' }, async event => {
+  const after = event.data?.after;
+  if (!after?.exists) return;
+  let payload;
+  try { payload = JSON.parse(String(after.get('payloadJson') || '{}')); } catch (err) {
+    logger.error('origin notion: payloadJson 을 읽지 못했습니다', { message: String(err?.message || err) });
+    return;
+  }
+  const service = originNotionService();
+  const queued = await service.enqueue(payload);
+  logger.info('origin notion enqueued', queued);
+  logger.info('origin notion worker', await service.runWorker());
+});
+// 시간이 모자라 남은 날, 15분 뒤 다시 할 날, 「다시 보내기」한 날을 이어서 처리한다.
+exports.originNotionSweep = onSchedule({ ...ORIGIN_NOTION_OPTIONS, schedule: 'every 10 minutes', timeZone: 'Asia/Seoul' }, async () => {
+  const service = originNotionService();
+  if (!await service.hasWork()) return;
+  logger.info('origin notion sweep', await service.runWorker());
+});
 exports.attendanceApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 10, secrets: [attendancePrivateKey] },
   createAttendanceHandler({
     service: createAttendanceService({ db, vault: createPrivateVault(() => attendancePrivateKey.value()),

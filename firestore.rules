@@ -664,6 +664,18 @@ service cloud.firestore {
     // 홈페이지(아임웹) 식단표. 아임웹의 고정 코드(assets/js/menu-widget.js)가 로그인 없이 읽는다.
     // 원래 홈페이지에 보이던 것(식단·안내 문구·원산지·전화번호·휴무일)만 담는다.
     // 쓰기는 식단표 편집기(editor.html)의 「홈페이지에 반영」만. 지우기와 목록 보기는 막는다.
+    // 원산지 제품정보 → 노션 진행 상황(functions/originNotion.js). 서버가 쓰고, 편집기는 보기와 「다시 보내기」만.
+    // 다시 보내기: 실패한 날을 status 'pending' 으로 되돌리는 것만 된다.
+    match /originJobs/{dateKey} {
+      allow read: if isAdmin();
+      allow update: if isAdmin()
+        && resource.data.status == 'failed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'notBefore', 'retryRequestedAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.notBefore == 0
+        && request.resource.data.retryRequestedAt == request.time;
+    }
+
     match /publicMenus/{docId} {
       allow get: if docId == 'current';
       allow create, update: if isAdmin()
