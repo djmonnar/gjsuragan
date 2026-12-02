@@ -295,6 +295,56 @@ function toggleBlock(title) {
   return { object: 'block', type: 'toggle', toggle: { rich_text: richText(title) } };
 }
 
+// ── 월별 정리 ──
+// 노션 「원산지 상세정보」는 「2026년 6월 원산지 목록」 같은 달 토글 안에 날짜 토글을 둔다.
+function monthKeyOf(dateKey) {
+  return String(dateKey).slice(0, 7);
+}
+function monthTitle(monthKey) {
+  const [year, month] = String(monthKey).split('-').map(Number);
+  return `${year}년 ${month}월 원산지 목록`;
+}
+function toggleMonthKey(title) {
+  const m = plain(title).match(/^(\d{4})\s*년\s*(\d{1,2})\s*월\s*원산지\s*목록/);
+  if (!m || +m[2] < 1 || +m[2] > 12) return '';
+  return `${m[1]}-${String(+m[2]).padStart(2, '0')}`;
+}
+
+// 노션 블록 옮기기: 노션 API 에는 옮기기가 없어서 같은 모양으로 새로 만들고 옛것을 지운다.
+// 여기서 만들 수 있는 것만 옮긴다(글·제목·목록·인용·콜아웃·구분선·할 일·표). 안에 또 블록이 든 것, 그림·파일·하위 페이지는 null.
+const COPYABLE_TYPES = new Set(['paragraph', 'heading_1', 'heading_2', 'heading_3', 'bulleted_list_item', 'numbered_list_item', 'quote', 'callout', 'divider', 'to_do', 'table']);
+function copyRichText(list) {
+  return (Array.isArray(list) ? list : []).map(item => {
+    const content = String(item?.text?.content ?? item?.plain_text ?? '').slice(0, 2000);
+    const out = { type: 'text', text: { content } };
+    if (item?.type === 'text' && item.text?.link?.url) out.text.link = { url: item.text.link.url };
+    if (item?.annotations) {
+      const a = item.annotations;
+      out.annotations = { bold: !!a.bold, italic: !!a.italic, strikethrough: !!a.strikethrough, underline: !!a.underline, code: !!a.code, color: a.color || 'default' };
+    }
+    return out;
+  });
+}
+function copyBlock(block, rows) {
+  if (!block || !COPYABLE_TYPES.has(block.type)) return null;
+  if (block.type === 'table') {
+    const t = block.table || {};
+    return { object: 'block', type: 'table', table: {
+      table_width: t.table_width, has_column_header: !!t.has_column_header, has_row_header: !!t.has_row_header,
+      children: (Array.isArray(rows) ? rows : []).filter(row => row?.type === 'table_row')
+        .map(row => ({ object: 'block', type: 'table_row', table_row: { cells: (row.table_row?.cells || []).map(copyRichText) } }))
+    } };
+  }
+  if (block.has_children) return null;
+  if (block.type === 'divider') return { object: 'block', type: 'divider', divider: {} };
+  const body = block[block.type] || {};
+  const out = { rich_text: copyRichText(body.rich_text) };
+  if (block.type === 'to_do') out.checked = !!body.checked;
+  if (block.type === 'callout' && body.icon?.type === 'emoji') out.icon = { type: 'emoji', emoji: body.icon.emoji };
+  if (body.color) out.color = body.color;
+  return { object: 'block', type: block.type, [block.type]: out };
+}
+
 // 새 토글을 어디에 넣을지: 이 날보다 앞선 토글 중 가장 늦은 날 바로 뒤. 앞선 날이 없으면 맨 끝.
 function anchorFor(toggles, dateKey) {
   let anchor = null;
@@ -308,5 +358,6 @@ module.exports = {
   AUTOMATION_VERSION, FORBIDDEN_PRODUCT_INFO_PATTERN, MENU_FIXED_VALUES,
   safeText, parseDateParts, kstTodayKey, shipmentTitle, toggleDateKey, daysFromPayload, menuHash,
   productPrompt, repairPrompt, hasForbiddenProductInfo, normalizeItem, mergeRepair, forbiddenFailures,
-  itemTable, toggleBlock, anchorFor
+  itemTable, toggleBlock, anchorFor, richText,
+  monthKeyOf, monthTitle, toggleMonthKey, copyRichText, copyBlock, COPYABLE_TYPES
 };
