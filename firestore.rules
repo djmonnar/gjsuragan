@@ -661,6 +661,26 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // 홈페이지(아임웹) 식단표. 아임웹의 고정 코드(assets/js/menu-widget.js)가 로그인 없이 읽는다.
+    // 원래 홈페이지에 보이던 것(식단·안내 문구·원산지·전화번호·휴무일)만 담는다.
+    // 쓰기는 식단표 편집기(editor.html)의 「홈페이지에 반영」만. 지우기와 목록 보기는 막는다.
+    match /publicMenus/{docId} {
+      allow get: if docId == 'current';
+      allow create, update: if isAdmin()
+        && docId == 'current'
+        && request.resource.data.keys().hasOnly(['payloadJson', 'publishedAt', 'monthCount', 'entryCount'])
+        && request.resource.data.payloadJson is string
+        && request.resource.data.payloadJson.size() > 0
+        && request.resource.data.payloadJson.size() <= 300000
+        && request.resource.data.publishedAt == request.time
+        && (request.resource.data.monthCount is int || request.resource.data.monthCount is float)
+        && request.resource.data.monthCount >= 1
+        && request.resource.data.monthCount <= 24
+        && (request.resource.data.entryCount is int || request.resource.data.entryCount is float)
+        && request.resource.data.entryCount >= 1
+        && request.resource.data.entryCount <= 2000;
+    }
+
     match /monthlyMenus/{document=**} {
       allow read, write: if isAdmin();
     }

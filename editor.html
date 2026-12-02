@@ -162,6 +162,17 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .copy-btn.ok{background:#16A34A;}
 .copy-btn.alt{background:#374151;}
 .copy-btn.alt:hover{background:#111827;}
+/* 홈페이지에 반영: 누를 때만 홈페이지(아임웹) 식단표가 바뀐다 */
+.publish-box{margin:0 16px 16px;display:flex;flex-direction:column;gap:8px;}
+.publish-btn{width:100%;padding:14px;background:#EA580C;color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(234,88,12,.3);transition:background .15s;}
+.publish-btn:hover{background:#C2410C;}
+.publish-btn:disabled,.copy-btn:disabled{opacity:.55;cursor:default;box-shadow:none;}
+.publish-btn.is-same{background:#fff;color:#C2410C;border:1.5px solid #FDBA74;box-shadow:none;}
+.publish-status{font-size:12px;line-height:1.5;font-weight:700;text-align:center;border-radius:8px;padding:8px 10px;}
+.publish-status.is-off{background:#F3F4F6;color:#6B7280;}
+.publish-status.is-same{background:#F0FDF4;color:#166534;}
+.publish-status.is-diff{background:#FFF7ED;color:#C2410C;}
+.publish-status.is-error{background:#FEF2F2;color:#B91C1C;}
 #prev-wrap{flex:1;overflow-y:auto;background:#D1D5DB;padding:20px;}
 #prev-inner{background:#FDFCF8;border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.12);overflow:hidden;}
 
@@ -374,6 +385,9 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
   .action-row{padding:12px 14px 0;}
   .add-btn,.ghost-btn,.danger-btn{min-height:48px;font-size:14px;}
   .clean-btn{min-height:44px;font-size:13px;margin:10px 14px 12px;width:calc(100% - 28px);}
+  .publish-box{margin:0 14px 16px;}
+  .publish-btn{min-height:52px;font-size:16px;}
+  .publish-status{font-size:13px;}
   .modal-bg{align-items:stretch;justify-content:stretch;backdrop-filter:none;}
   .modal{width:100vw!important;max-width:100vw!important;height:100dvh;max-height:100dvh!important;border-radius:0!important;display:flex;flex-direction:column;}
   .modal>.mb,.modal>.modal-body{flex:1;}
@@ -486,7 +500,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
 <div id="sidebar">
   <div id="sidebar-header">
     <div class="hdr-row"><h1>🍲 <span class="hdr-full">궁중수라간 멀티월 </span>식단표 편집기</h1><button type="button" id="cloud-chip" class="cloud-chip is-off" onclick="saveToCloudNowManual()" disabled>☁ 로그인 전</button></div>
-    <p>월 추가·삭제 / 선택한 월 편집 / 스크린샷 인식 / 오타 검수 / 아임웹용 멀티월 탭 코드 복사 · 고치면 Firebase 에 저절로 저장됩니다</p>
+    <p>월 추가·삭제 / 선택한 월 편집 / 스크린샷 인식 / 오타 검수 · 고치면 Firebase 에 저절로 저장되고, 「홈페이지에 반영」을 눌러야 홈페이지에 보입니다</p>
     <div id="firebase-user-badge" class="firebase-user-badge">Firebase 로그인 확인 중</div>
   </div>
 
@@ -525,12 +539,9 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <button class="ghost-btn" onclick="openProofModal()">오타 검수</button>
     </div>
     <button class="clean-btn" onclick="cleanupPastEntries()">🗑 선택 월의 지나간 날짜 자동 삭제</button>
-    <div style="margin:0 16px 16px;display:flex;flex-direction:column;gap:8px;">
-      <button id="main-copy-btn" onclick="copyCode()" style="width:100%;padding:14px;background:#EA580C;color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s;box-shadow:0 4px 12px rgba(234,88,12,.3);">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        아임웹 HTML 코드 복사
-      </button>
-      <p style="font-size:11px;color:#9CA3AF;text-align:center;margin:0;">복사 후 아임웹 → HTML 블록에 붙여넣기</p>
+    <div class="publish-box">
+      <button type="button" id="publish-btn" class="publish-btn" onclick="publishToHomepage()">🌐 홈페이지에 반영</button>
+      <div id="publish-status" class="publish-status is-off">Firebase 에 로그인하면 홈페이지 반영 상태를 보여 줍니다.</div>
     </div>
   </div>
 
@@ -702,7 +713,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
         </div>
       </div>
       <div class="fg"><label>표시 제목</label><input type="text" id="m-title" placeholder="2026년 4월 식단표"></div>
-      <div class="mini-help">이 제목은 미리보기와 실제 아임웹 코드에서 선택한 월의 제목으로 표시됩니다.</div>
+      <div class="mini-help">이 제목은 미리보기와 홈페이지 식단표에서 이 달의 제목으로 표시됩니다.</div>
       <button class="btn-pri" onclick="saveSelectedMonthMeta()" style="width:100%;">선택 월 정보 저장</button>
     </div>
 
@@ -725,7 +736,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
 
     <div class="set-sec">
       <h3>Firebase 클라우드 저장</h3>
-      <div class="tip-box">식단표와 AI 월식 결과는 Firebase 에 저장됩니다. 고치면 1~2초 뒤 저절로 저장되고, 다른 휴대폰·PC 에서 고친 내용도 이 화면에 바로 반영됩니다. 화면은 늘 Firebase 에 저장된 식단표를 보여 줍니다. 인터넷이 끊겨 저장하지 못한 변경만 이 기기에 잠시 남겨 두었다가 다시 올립니다.</div>
+      <div class="tip-box">식단표와 AI 월식 결과는 Firebase 에 저장됩니다. 고치면 1~2초 뒤 저절로 저장되고, 다른 휴대폰·PC 에서 고친 내용도 이 화면에 바로 반영됩니다. 화면은 늘 Firebase 에 저장된 식단표를 보여 줍니다. 인터넷이 끊겨 저장하지 못한 변경만 이 기기에 잠시 남겨 두었다가 다시 올립니다. 홈페이지(아임웹) 식단표는 저절로 바뀌지 않고, 목록 맨 아래 「🌐 홈페이지에 반영」을 눌러야 바뀝니다.</div>
       <div id="firebase-status" class="firebase-status-box warn">로그인 전입니다.</div>
       <div id="firebase-realtime-status" class="firebase-status-box warn">Firebase 에 로그인하면 식단표를 불러옵니다.</div>
       <div class="ai-result-actions">
@@ -744,10 +755,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <button class="copy-btn alt" onclick="showProgramLinksPopup(true)">업무 링크</button>
       <button class="copy-btn" onclick="openAiCreateModal()">AI 식단 만들기</button>
       <button class="copy-btn alt" onclick="openProofModal()">오타 검수</button>
-      <button class="copy-btn" id="copy-btn" onclick="copyCode()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        아임웹 코드 복사
-      </button>
+      <button type="button" class="copy-btn" id="publish-btn-top" onclick="publishToHomepage()">🌐 홈페이지에 반영</button>
     </div>
   </div>
   <div id="prev-wrap">
@@ -1045,6 +1053,16 @@ let firebaseApplyingRealtime = false;
 // Firebase 저장 상태. 처음 Firebase 에서 받아 오기(cloudReady) 전에는 아무것도 올리지 않는다.
 // 그래야 빈 화면이나 예시 식단표가 Firebase 의 진짜 식단표를 덮지 않는다.
 let cloudReady = false;
+// 홈페이지에 반영(publicMenus/current) 상태. renderCloudStatus 가 일찍 불려도 되게 여기서 선언한다.
+const PUBLIC_MENU_DOC_ID = 'current';
+const PUBLIC_MENU_MAX_CHARS = 300000;   // firestore.rules 의 payloadJson 크기 제한과 같다
+let publishedPayloadJson = null;        // null: 아직 모름, '': 홈페이지에 반영한 적 없음
+let publishedAtText = '';
+let publishBusy = false;
+let publishError = '';
+let publishReadError = '';
+let publishUnsub = null;
+let publishSeeding = false;
 let cloudLoadPromise = null;
 let cloudDirty = false;
 let cloudSaving = false;
@@ -1266,6 +1284,7 @@ function renderCloudStatus(kind, err){
     error:['저장하지 못했습니다: ' + (cloudStatusError || '알 수 없는 오류') + ' · 잠시 뒤 다시 저장합니다. 지금 저장을 눌러도 됩니다. 고친 내용은 이 기기에 잠시 남겨 두었습니다.', 'error']
   }[cloudStatusKind] || ['', 'warn'];
   setFirebaseRealtimeStatus(detail[0], detail[1]);
+  renderPublishStatus();
 }
 
 function cloudClockText(date){
@@ -1525,6 +1544,7 @@ function reloadFromCloud(){
 
 function startCloudListener(){
   if(firebaseRealtimeUnsub || !cloudReady || !fbDb || !fbUser || fbUser.email !== FIREBASE_ADMIN_EMAIL) return;
+  startPublishedListener();
   firebaseRealtimeUnsub = fbDb.collection('editorStates').doc(FIREBASE_EDITOR_DOC_ID).onSnapshot(async snap=>{
     if(!snap.exists) return;
     const data = snap.data() || {};
@@ -1550,6 +1570,7 @@ function stopCloudListener(){
     firebaseRealtimeUnsub();
     firebaseRealtimeUnsub = null;
   }
+  stopPublishedListener();
 }
 
 // 이 기기에 남은 식단표: Firebase 에 못 올린 변경, 또는 예전 방식(이 기기 저장)으로 둔 식단표.
@@ -1907,7 +1928,8 @@ async function loadCustomBusinessHolidays(){
   try{
     const snap = await fbDb.collection('config').doc('holidays').get();
     customBusinessHolidays = (snap.exists && snap.data().custom) || {};
-    if(typeof render === 'function') render();
+    renderPreview();
+    renderPublishStatus();
   }catch(err){
     console.warn('자체 휴무일을 불러오지 못했습니다:', err);
   }
@@ -2709,14 +2731,23 @@ function escapeAttr(str){
   return escapeHtml(str).replace(/"/g,'&quot;');
 }
 
-function exportPayload(){
+// ── 홈페이지에 반영 ───────────────────────────────────────────────────────
+// 아임웹에는 고정 코드만 넣어 두고(assets/js/menu-widget.js), 그 코드가 publicMenus/current 를 읽어 식단표를 그린다.
+// 이 버튼을 누를 때만 홈페이지가 바뀐다. 편집기에서 고치는 중간 상태는 손님에게 보이지 않는다.
+// publicMenus 는 로그인 없이 읽히므로 원래 홈페이지에 보이던 것(식단·안내 문구·원산지·전화번호·휴무일)만 담는다.
+
+function publicMenuPayload(){
   return {
+    version: 1,
     months: state.months.map(month=>({
       id: month.id,
       year: month.year,
       month: month.month,
       title: month.title || getAutoMonthTitle(month.year, month.month),
-      menuData: month.menuData.map(entry=>normalizeEntry(entry, month.year, month.month))
+      menuData: month.menuData.map(entry=>{
+        const {id, ...shown} = normalizeEntry(entry, month.year, month.month);
+        return shown;
+      })
     })),
     sharedSettings: {
       tel: state.sharedSettings.tel || '',
@@ -2724,238 +2755,177 @@ function exportPayload(){
       noticeText: state.sharedSettings.noticeText || '',
       originItems: (state.sharedSettings.originItems || []).map(o=>({label:o.label || '', value:o.value || ''}))
     },
-    activeMonthId: state.activeMonthId
+    // 휴무 카드: 법정 공휴일 + 관리자 페이지(설정 → 자체 휴무일)
+    closedFixed: BUSINESS_CLOSED_FIXED,
+    closedDated: Object.assign({}, BUSINESS_CLOSED_DATED, customBusinessHolidays)
   };
 }
 
-function generateHTML(){
-  const payload = exportPayload();
-  const json = JSON.stringify(payload).replace(/</g,'\\u003c');
-  return `<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>궁중수라간 식단표</title>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
-<style>
-body{margin:0;background:#FDFCF8;}
-#ksura-wrap{font-family:'Gowun Batang',serif;background-color:#FDFCF8;padding:20px;max-width:1600px;margin:0 auto;color:#4A3B32;word-break:keep-all;}
-#ksura-wrap *{box-sizing:border-box;}
-.ksura-month-tabs{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:20px;}
-.ksura-month-tab{padding:10px 16px;border-radius:999px;border:1px solid #E5E7EB;background:#fff;color:#6B7280;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:.15s;}
-.ksura-month-tab:hover{background:#FFF7ED;border-color:#FDBA74;color:#C2410C;}
-.ksura-month-tab.on{background:#EA580C;color:#fff;border-color:#EA580C;box-shadow:0 4px 10px rgba(234,88,12,.18);}
-.ksura-header{text-align:center;margin-bottom:40px;}
-.ksura-info{display:inline-flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;font-size:18px;color:#796B5F;}
-.ksura-info b{color:#EA580C;}
-.ksura-delivery-notice{display:flex;align-items:center;gap:8px;background:#fff;padding:6px 16px;border-radius:12px;border:1px solid #F5F5F4;box-shadow:0 2px 4px rgba(0,0,0,.02);}
-.ksura-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-bottom:24px;font-size:15px;color:#6C5E52;}
-.ksura-legend div{display:flex;align-items:center;gap:8px;}
-.ksura-grid{display:grid;gap:16px;grid-template-columns:repeat(5,minmax(0,1fr));}
-.ksura-dummy{display:block;visibility:hidden;height:100px;}
-@media(max-width:768px){.ksura-grid{grid-template-columns:1fr;}.ksura-dummy{display:none;}}
-.ksura-card{display:flex;flex-direction:column;background:#fff;border:1px solid #E8E1DA;border-radius:16px;overflow:hidden;transition:.3s;height:100%;}
-.ksura-holiday-card{background:#FFFBEB;border-style:dashed;border-color:#FBBF24;}
-.ksura-holiday-card .ksura-card-head{background:#FFF7ED;}
-.ksura-holiday-body{display:flex;align-items:center;justify-content:center;text-align:center;min-height:210px;padding:28px 18px;color:#92400E;font-family:Arial,'Malgun Gothic',sans-serif;}
-.ksura-holiday-title{font-size:19px;font-weight:900;margin-bottom:8px;color:#9A3412;}
-.ksura-holiday-sub{font-size:13px;font-weight:700;color:#B45309;}
-.ksura-card:hover{border-color:#FED7AA;box-shadow:0 10px 20px rgba(253,186,116,.15);transform:translateY(-2px);}
-.ksura-card-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #F5F2ED;}
-.ksura-date{font-size:20px;font-weight:bold;}
-.ksura-badge{display:flex;align-items:center;gap:6px;background:#FFF7ED;color:#C2410C;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:bold;border:1px solid #FFEDD5;}
-.ksura-card-body{display:flex;flex-direction:column;justify-content:space-between;flex:1;padding:20px;}
-.ksura-main{font-size:20px;font-weight:bold;color:#5C3A21;line-height:1.3;margin-bottom:16px;display:flex;align-items:flex-start;gap:6px;}
-.ksura-menu-list{border-top:1px dashed #E8E1DA;padding-top:16px;display:flex;flex-direction:column;gap:12px;}
-.ksura-menu-item{display:flex;align-items:flex-start;gap:10px;}
-.ksura-soup{font-size:16px;font-weight:bold;color:#6B5A4E;}
-.ksura-sides{display:flex;flex-direction:column;gap:6px;width:100%;font-size:15px;color:#4A443E;}
-.ksura-salad{background:#F0FDF4;margin:20px -20px -20px -20px;padding:12px 20px;border-top:1px solid #DCFCE7;display:flex;align-items:flex-start;gap:8px;font-size:15px;font-weight:bold;color:#14532D;line-height:1.4;}
-.ksura-origin-box{background-color:#F9F8F6;border:1px solid #E8E1DA;border-radius:12px;padding:24px;margin-top:40px;color:#6C5E52;}
-.ksura-origin-title{font-size:17px;font-weight:bold;color:#4A3B32;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
-.ksura-origin-list{font-size:14px;line-height:1.8;display:grid;grid-template-columns:1fr;gap:8px 16px;}
-@media(min-width:768px){.ksura-origin-list{grid-template-columns:repeat(2,1fr);}}
-.ksura-origin-item{display:flex;align-items:flex-start;gap:6px;}
-.ksura-origin-label{font-weight:bold;color:#5C3A21;min-width:75px;flex-shrink:0;}
-.ksura-notice{text-align:center;margin-top:32px;padding:14px 18px;background:#FFF7ED;border:1px solid #FDBA74;border-radius:12px;font-size:15px;font-weight:bold;color:#C2410C;}
-.ksura-footer{text-align:center;margin-top:40px;font-size:16px;color:#8C7E72;}
-.ksura-line{width:60px;height:4px;background:#FED7AA;margin:16px auto;border-radius:4px;}
-.ksura-tel{font-size:22px;font-weight:bold;color:#4A3B32;margin-top:8px;}
-.ksura-print-btn{background-color:#EA580C;color:white;border:none;padding:8px 16px;border-radius:8px;font-family:inherit;font-size:15px;font-weight:bold;cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin-left:8px;}
-.ksura-print-btn:hover{background-color:#C2410C;}
-@media print{@page{size:A4 landscape;margin:10mm;}.ksura-print-btn{display:none!important;}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}.ksura-grid{grid-template-columns:repeat(5,1fr)!important;gap:8px;}.ksura-dummy{display:block!important;visibility:hidden;}}
-</style>
-</head>
-<body>
-<div id="ksura-wrap"><div id="ksura-render-area"></div></div>
-<script>
-const payload = ${json};
-const IC = {
-  truck:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
-  main:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B5E3C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z"/><line x1="6" y1="17" x2="18" y2="17"/></svg>',
-  soup:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A47C5A" stroke-width="2"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"/><path d="M7 21v-8a3 3 0 0 1 6 0v8"/><path d="M12 21v-8"/></svg>',
-  dot:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#A89F91" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/></svg>',
-  leaf:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.77 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>',
-  info:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
-  print:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
-};
-const DOW_KO = ['일','월','화','수','목','금','토'];
-let activeMonthId = payload.activeMonthId || (payload.months[0] && payload.months[0].id);
-
-function escapeHtml(str){
-  return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-}
-function parseDateParts(str, fallbackYear, fallbackMonth){
-  const raw = String(str || '').replace(/\u00A0/g,' ').replace(/\\s+/g,' ').trim();
-  if(!raw) return null;
-  let year = fallbackYear, month = fallbackMonth, day = null;
-  let m = raw.match(/(\\d{4})[.\\-/년\\s]+(\\d{1,2})[.\\-/월\\s]+(\\d{1,2})/);
-  if(m){year=parseInt(m[1],10);month=parseInt(m[2],10);day=parseInt(m[3],10);}
-  else{
-    m = raw.match(/(\\d{1,2})[\\/.-](\\d{1,2})/);
-    if(m){month=parseInt(m[1],10);day=parseInt(m[2],10);}
-    else{
-      m = raw.match(/(\\d{1,2})월\\s*(\\d{1,2})일/);
-      if(m){month=parseInt(m[1],10);day=parseInt(m[2],10);}
-    }
-  }
-  if(!year || !month || !day) return null;
-  const dt = new Date(year, month-1, day);
-  if(dt.getFullYear() !== year || dt.getMonth() !== month-1 || dt.getDate() !== day) return null;
-  return {year, month, day, date:dt};
-}
-function getDateKey(dt){
-  return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
-}
-const CLOSED_FIXED = ${JSON.stringify(BUSINESS_CLOSED_FIXED)};
-const CLOSED_DATED = ${JSON.stringify(Object.assign({}, BUSINESS_CLOSED_DATED, customBusinessHolidays))};
-function isFixedBusinessClosedDate(dt){
-  const md = String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
-  return Object.prototype.hasOwnProperty.call(CLOSED_FIXED, md);
-}
-function isKnownBusinessClosedDate(dt){
-  return Object.prototype.hasOwnProperty.call(CLOSED_DATED, getDateKey(dt));
-}
-function isBusinessClosedDate(dt){ return isFixedBusinessClosedDate(dt) || isKnownBusinessClosedDate(dt); }
-function getBusinessClosedName(dt){
-  const md = String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
-  return CLOSED_DATED[getDateKey(dt)] || CLOSED_FIXED[md] || '공휴일';
-}
-function looksLikeHolidayEntry(entry){
-  const text = [entry && entry.main, entry && entry.soup, entry && entry.salad].concat((entry && entry.sides) || []).join(' ');
-  return /공휴일|휴무|휴일|휴가|어린이날|부처님|석가탄신|현충일|광복절|개천절|한글날|성탄절|크리스마스|설날|추석|선거일|근로자의날|노동절/.test(text);
-}
-function holidayLabelFor(dt, entry){
-  if(isBusinessClosedDate(dt)) return getBusinessClosedName(dt);
-  const text = String((entry && (entry.main || entry.soup || entry.salad)) || '').replace(/\\s+/g, ' ').trim();
-  return text || '휴무';
-}
-function shouldSkipMenuEntry(entry, fallbackYear, fallbackMonth){
-  const parsed = parseDateParts(entry && entry.date, fallbackYear, fallbackMonth);
-  return (parsed && isBusinessClosedDate(parsed.date)) || looksLikeHolidayEntry(entry || {});
-}
-function getCalendarGridStart(date){
-  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const day = start.getDay();
-  start.setDate(start.getDate() - (day === 0 ? 6 : day - 1));
-  return start;
-}
-function isWeekdayDate(dt){
-  const day = dt.getDay();
-  return day >= 1 && day <= 5;
-}
-function getLeadingDummies(monthObj){
-  const firstEntry = (monthObj.menuData || []).find(entry=>!shouldSkipMenuEntry(entry, monthObj.year, monthObj.month) && parseDateParts(entry.date, monthObj.year, monthObj.month));
-  if(!firstEntry) return 0;
-  const first = parseDateParts(firstEntry.date, monthObj.year, monthObj.month);
-  if(!first) return 0;
-  const day = first.date.getDay();
-  if(day===0 || day===6) return 0;
-  return day-1;
-}
-function monthShortLabel(monthObj){ return monthObj.month + '월'; }
-
-function render(){
-  const selected = payload.months.find(m => m.id === activeMonthId) || payload.months[0];
-  const tabs = payload.months.length > 1
-    ? '<div class="ksura-month-tabs">' + payload.months.map(month => '<button class="ksura-month-tab' + (month.id===selected.id?' on':'') + '" onclick="selectMonth(\\'' + month.id + '\\')">' + monthShortLabel(month) + '</button>').join('') + '</div>'
-    : '';
-  let cards = '';
-  const valid = (selected.menuData || []).filter(day=>!shouldSkipMenuEntry(day, selected.year, selected.month));
-  const parsedItems = valid.map(day=>({day:day, parsed:parseDateParts(day.date, selected.year, selected.month)})).filter(item=>item.parsed);
-  const unparsed = valid.filter(day=>!parseDateParts(day.date, selected.year, selected.month));
-  const renderCard = day => '<div class="ksura-card"><div class="ksura-card-head"><span class="ksura-date">' + escapeHtml(day.date) + '</span><div class="ksura-badge">' + IC.truck + ' ' + escapeHtml(day.arrival || '') + ' 도착</div></div><div class="ksura-card-body"><div><div class="ksura-main">' + IC.main + '<span>' + escapeHtml(day.main || '') + '</span></div><div class="ksura-menu-list"><div class="ksura-menu-item">' + IC.soup + '<div class="ksura-soup">' + escapeHtml(day.soup || '') + '</div></div><div class="ksura-menu-item">' + IC.dot + '<div class="ksura-sides">' + (day.sides || []).map(s => '<span>· ' + escapeHtml(s) + '</span>').join('') + '</div></div></div></div><div class="ksura-salad">' + IC.leaf + '<span>' + escapeHtml(day.salad || '') + '</span></div></div></div>';
-  const renderHolidayCard = (dt, label) => '<div class="ksura-card ksura-holiday-card"><div class="ksura-card-head"><span class="ksura-date">' + escapeHtml((dt.getMonth()+1) + '/' + dt.getDate() + ' (' + DOW_KO[dt.getDay()] + ')') + '</span></div><div class="ksura-holiday-body"><div><div class="ksura-holiday-title">' + escapeHtml(label || getBusinessClosedName(dt)) + ' 휴무</div><div class="ksura-holiday-sub">이날은 식단을 운영하지 않습니다.</div></div></div></div>';
-  const closedLabels = new Map();
-  (selected.menuData || []).forEach(day=>{
-    if(!shouldSkipMenuEntry(day, selected.year, selected.month)) return;
-    const p = parseDateParts(day.date, selected.year, selected.month);
-    if(p) closedLabels.set(getDateKey(p.date), holidayLabelFor(p.date, day));
-  });
-  if(parsedItems.length){
-    parsedItems.sort((a,b)=>a.parsed.date - b.parsed.date);
-    const byDate = new Map(parsedItems.map(item=>[getDateKey(item.parsed.date), item.day]));
-    const start = getCalendarGridStart(parsedItems[0].parsed.date);
-    const end = parsedItems[parsedItems.length - 1].parsed.date;
-    for(let cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate()+1)){
-      if(!isWeekdayDate(cursor)) continue;
-      const entry = byDate.get(getDateKey(cursor));
-      const closedLabel = closedLabels.get(getDateKey(cursor))
-        || (isBusinessClosedDate(cursor) ? getBusinessClosedName(cursor) : '');
-      cards += entry ? renderCard(entry) : (closedLabel ? renderHolidayCard(cursor, closedLabel) : '<div class="ksura-dummy"></div>');
-    }
-    cards += unparsed.map(renderCard).join('');
-  } else {
-    cards = unparsed.map(renderCard).join('');
-  }
-
-  const notice = payload.sharedSettings.noticeText
-    ? '<div class="ksura-notice">' + escapeHtml(payload.sharedSettings.noticeText) + '</div>'
-    : '';
-  const origin = (payload.sharedSettings.originItems || []).length
-    ? '<div class="ksura-origin-box"><div class="ksura-origin-title">' + IC.info + ' 원산지 표기 안내</div><div class="ksura-origin-list">' + (payload.sharedSettings.originItems || []).map(o => '<div class="ksura-origin-item"><span class="ksura-origin-label">' + escapeHtml(o.label) + '</span><span>' + escapeHtml(o.value) + '</span></div>').join('') + '</div></div>'
-    : '';
-
-  document.getElementById('ksura-render-area').innerHTML =
-    tabs +
-    '<div class="ksura-header"><div class="ksura-info"><span style="font-weight:bold;border-bottom:2px solid #FED7AA;padding-bottom:2px;">' + escapeHtml(selected.title) + '</span> | <div class="ksura-delivery-notice">' + IC.truck + ' 오늘 조리해서 <b>내일 식탁으로</b></div><button class="ksura-print-btn" onclick="window.print()">' + IC.print + ' 인쇄하기</button></div></div>' +
-    '<div class="ksura-legend"><div style="color:#5C3A21;font-weight:bold;display:flex;align-items:center;gap:6px;">' + IC.main + ' 메인요리</div><div>' + IC.soup + ' 국</div><div>' + IC.dot + ' 반찬</div><div>' + IC.leaf + ' 매일 샐러드</div></div>' +
-    '<div class="ksura-grid">' + cards + '</div>' +
-    notice +
-    origin +
-    '<div class="ksura-footer">' + escapeHtml(payload.sharedSettings.footerText || '') + '<div class="ksura-line"></div><div class="ksura-tel">' + escapeHtml(payload.sharedSettings.tel || '') + '</div></div>';
-}
-function selectMonth(monthId){ activeMonthId = monthId; render(); }
-render();
-<\/script>
-</body>
-</html>`;
+function publicMenuMonthLabels(payload){
+  return (payload.months || []).map(m=>m.month + '월 ' + (m.menuData || []).length + '일치');
 }
 
-async function copyCode(){
-  const html = generateHTML();
+function removedMonthLabels(nextPayload){
+  if(!publishedPayloadJson) return [];
   try{
-    await navigator.clipboard.writeText(html);
-  }catch(e){
-    const ta=document.createElement('textarea');
-    ta.value=html; ta.style.cssText='position:fixed;top:-9999px;';
-    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+    const before = JSON.parse(publishedPayloadJson);
+    const keep = new Set(nextPayload.months.map(m=>m.year + '-' + m.month));
+    return (before.months || []).filter(m=>!keep.has(m.year + '-' + m.month)).map(m=>m.month + '월');
+  }catch(err){ return []; }
+}
+
+function formatPublishedAt(ts){
+  const d = ts && typeof ts.toDate === 'function' ? ts.toDate() : null;
+  return d ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + cloudClockText(d) : '';
+}
+
+function renderPublishStatus(){
+  const el = document.getElementById('publish-status');
+  if(!el) return;
+  let kind = 'off';
+  let text;
+  if(!cloudReady){
+    text = 'Firebase 에서 식단표를 불러오면 홈페이지 반영 상태를 보여 줍니다.';
+  } else if(publishBusy){
+    kind = 'diff'; text = '홈페이지에 반영하는 중입니다…';
+  } else if(publishError){
+    kind = 'error'; text = '홈페이지에 반영하지 못했습니다: ' + publishError + ' · 다시 눌러 주세요.';
+  } else if(publishReadError){
+    kind = 'error'; text = '홈페이지 식단표를 읽지 못했습니다: ' + publishReadError;
+  } else if(publishedPayloadJson === null){
+    text = '홈페이지 식단표를 확인하는 중입니다…';
+  } else if(publishedPayloadJson === '' && publishSeeding){
+    text = '지금 홈페이지에 보이는 식단표를 첫 식단표로 넣는 중입니다…';
+  } else if(publishedPayloadJson === ''){
+    kind = 'diff'; text = '아직 홈페이지에 반영한 적이 없습니다. 「홈페이지에 반영」을 눌러 주세요.';
+  } else if(JSON.stringify(publicMenuPayload()) === publishedPayloadJson){
+    kind = 'same'; text = '✓ 홈페이지와 같습니다' + (publishedAtText ? ' · ' + publishedAtText + ' 반영' : '');
+  } else {
+    kind = 'diff'; text = '⚠ 홈페이지에 아직 반영하지 않은 변경이 있습니다' + (publishedAtText ? ' · 마지막 반영 ' + publishedAtText : '');
   }
-  const btn = document.getElementById('copy-btn');
-  btn.classList.add('ok');
-  btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> 복사 완료!';
-  const mbtn = document.getElementById('main-copy-btn');
-  const origInner = mbtn.innerHTML;
-  mbtn.style.background = '#16A34A';
-  mbtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> 복사 완료! 아임웹에 붙여넣기 하세요';
-  setTimeout(()=>{
-    btn.classList.remove('ok');
-    btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> 아임웹 코드 복사';
-    mbtn.style.background = '#EA580C';
-    mbtn.innerHTML = origInner;
-  }, 3000);
-  toast('✓ HTML 코드 복사 완료! 아임웹 HTML 블록에 붙여넣기 하세요.');
+  el.className = 'publish-status is-' + kind;
+  el.textContent = text;
+  ['publish-btn', 'publish-btn-top'].forEach(id=>{
+    const btn = document.getElementById(id);
+    if(!btn) return;
+    btn.disabled = !cloudReady || publishBusy;
+    btn.classList.toggle('is-same', kind === 'same');
+  });
+}
+
+// Firebase 에 홈페이지 식단표가 아직 없을 때(처음 한 번), 고정 코드로 바꾸기 전 아임웹에 있던 식단표를 첫 식단표로 넣는다.
+// 그래서 아임웹 코드를 바꾼 뒤에도 홈페이지에는 예전과 같은 식단표가 보인다. 이미 있으면 절대 덮지 않는다.
+const PUBLIC_MENU_INITIAL_URL = './assets/data/homepage-menu-initial.json';
+async function seedPublicMenuIfMissing(){
+  if(publishSeeding || publishBusy || !cloudReady || !fbDb || !fbUser || fbUser.email !== FIREBASE_ADMIN_EMAIL) return;
+  publishSeeding = true;
+  renderPublishStatus();
+  try{
+    const res = await fetch(PUBLIC_MENU_INITIAL_URL, {cache:'no-cache'});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const seed = await res.json();
+    const months = Array.isArray(seed?.months) ? seed.months : [];
+    const entryCount = months.reduce((sum, m)=>sum + (Array.isArray(m.menuData) ? m.menuData.length : 0), 0);
+    if(!entryCount) return;
+    const ref = fbDb.collection('publicMenus').doc(PUBLIC_MENU_DOC_ID);
+    if((await ref.get()).exists) return;   // 그사이 다른 기기에서 반영했으면 그대로 둔다
+    await ref.set({
+      payloadJson: JSON.stringify(seed),
+      publishedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      monthCount: months.length,
+      entryCount
+    });
+    toast('지금 홈페이지에 보이는 식단표를 홈페이지 첫 식단표로 넣었습니다');
+  }catch(err){
+    console.warn('홈페이지 첫 식단표를 넣지 못했습니다:', err);
+  }finally{
+    publishSeeding = false;
+    renderPublishStatus();
+  }
+}
+
+// 다른 휴대폰·PC 에서 반영해도 이 화면의 「홈페이지와 같습니다」 표시가 맞게 바로 받는다.
+function startPublishedListener(){
+  if(publishUnsub || !fbDb) return;
+  publishUnsub = fbDb.collection('publicMenus').doc(PUBLIC_MENU_DOC_ID).onSnapshot(snap=>{
+    if(snap.metadata?.hasPendingWrites) return;
+    const data = snap.exists ? (snap.data() || {}) : {};
+    publishedPayloadJson = typeof data.payloadJson === 'string' ? data.payloadJson : '';
+    publishedAtText = formatPublishedAt(data.publishedAt);
+    publishReadError = '';
+    renderPublishStatus();
+    if(!snap.exists && !snap.metadata?.fromCache) seedPublicMenuIfMissing();
+  }, err=>{
+    console.error(err);
+    publishReadError = (err.message || err.code || '알 수 없는 오류') + ' · Firestore 규칙 배포(Deploy Firestore Rules)가 되었는지 확인해 주세요.';
+    renderPublishStatus();
+  });
+}
+
+function stopPublishedListener(){
+  if(publishUnsub){
+    publishUnsub();
+    publishUnsub = null;
+  }
+  publishedPayloadJson = null;
+  publishedAtText = '';
+  publishReadError = '';
+}
+
+async function publishToHomepage(){
+  if(publishBusy) return;
+  if(!cloudReady){ toast('Firebase 에서 식단표를 먼저 불러와야 합니다'); return; }
+  try{ requireFirebaseAdmin(); }catch(err){ toast(err.message || '관리자 로그인이 필요합니다'); return; }
+  const payload = publicMenuPayload();
+  const entryCount = payload.months.reduce((sum, m)=>sum + m.menuData.length, 0);
+  if(!entryCount){
+    alert('식단이 하나도 없어 홈페이지에 반영하지 않았습니다.\n빈 식단표가 홈페이지를 덮지 않게 막아 두었습니다.');
+    return;
+  }
+  const payloadJson = JSON.stringify(payload);
+  if(payloadJson.length > PUBLIC_MENU_MAX_CHARS){
+    alert('식단표가 너무 커서 반영할 수 없습니다.\n지난 달을 지운 뒤 다시 눌러 주세요.');
+    return;
+  }
+  if(payloadJson === publishedPayloadJson){
+    publishError = '';
+    renderPublishStatus();
+    toast('홈페이지와 이미 같습니다 ✓');
+    return;
+  }
+  const lines = ['홈페이지 식단표를 지금 편집기 내용으로 바꿉니다.', '누르는 즉시 손님에게 보입니다.', '', publicMenuMonthLabels(payload).join(' · ')];
+  const removed = removedMonthLabels(payload);
+  if(removed.length) lines.push('', '홈페이지에서 빠지는 달: ' + removed.join(', '));
+  lines.push('', '반영할까요?');
+  if(!confirm(lines.join('\n'))) return;
+
+  // 편집기 저장도 같이 끝낸다(기다리지는 않는다. 저장은 실패해도 알아서 다시 한다).
+  if(cloudDirty && !cloudSaving) saveToCloudNow('홈페이지 반영 전 저장');
+  publishBusy = true;
+  publishError = '';
+  renderPublishStatus();
+  try{
+    await Promise.race([
+      fbDb.collection('publicMenus').doc(PUBLIC_MENU_DOC_ID).set({
+        payloadJson,
+        publishedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        monthCount: payload.months.length,
+        entryCount
+      }),
+      new Promise((_, reject)=>setTimeout(()=>reject(new Error('응답이 늦습니다. 인터넷 연결을 확인해 주세요')), CLOUD_SAVE_TIMEOUT_MS))
+    ]);
+    publishedPayloadJson = payloadJson;
+    const now = new Date();
+    publishedAtText = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + cloudClockText(now);
+    toast('홈페이지에 반영했습니다 ✓ 홈페이지를 새로고침하면 바로 보입니다');
+  }catch(err){
+    console.error(err);
+    publishError = err.message || err.code || '알 수 없는 오류';
+    toast('홈페이지에 반영하지 못했습니다');
+  }finally{
+    publishBusy = false;
+    renderPublishStatus();
+  }
 }
 
 function mergeEntriesIntoMonths(entries, fallbackYear, fallbackMonth){
@@ -5018,6 +4988,7 @@ function renderAll(){
   updateImportTip();
   syncAiFormDefaults();
   renderAiMonthlyResult();
+  renderPublishStatus();
 }
 
 renderExcelMonthGrid();

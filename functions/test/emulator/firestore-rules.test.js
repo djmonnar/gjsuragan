@@ -10,6 +10,7 @@ const {
   initializeTestEnvironment
 } = require('@firebase/rules-unit-testing');
 const {
+  deleteDoc,
   doc,
   getDoc,
   serverTimestamp,
@@ -133,6 +134,34 @@ test('reservation board data and its share key are API-only for every client', a
     await assertFails(getDoc(doc(client,`${collection}/test`)));
     await assertFails(setDoc(doc(client,`${collection}/test`),{ revision:2 }));
   }
+});
+
+// 홈페이지(아임웹) 식단표: 손님은 로그인 없이 current 하나만 읽고, 쓰기는 관리자의 「홈페이지에 반영」만.
+test('public homepage menu is readable without login but only the admin can publish it', async () => {
+  const published = () => ({ payloadJson:'{"version":1,"months":[]}', publishedAt:serverTimestamp(), monthCount:1, entryCount:20 });
+  const anon = env.unauthenticatedContext().firestore();
+  const customer = env.authenticatedContext('customer', { email:'customer@example.invalid' }).firestore();
+  const driver = env.authenticatedContext('driver', { firebase:{ sign_in_provider:'anonymous' } }).firestore();
+  const admin = env.authenticatedContext('admin', { email:testAdminEmail }).firestore();
+  await env.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'publicMenus/current'), { payloadJson:'{}', monthCount:1, entryCount:1 });
+    await setDoc(doc(context.firestore(), 'publicMenus/other'), { payloadJson:'{}' });
+    await setDoc(doc(context.firestore(), 'editorStates/current'), { state:'{}' });
+  });
+  for (const client of [anon, customer, driver, admin]) await assertSucceeds(getDoc(doc(client, 'publicMenus/current')));
+  for (const client of [anon, customer, driver]) {
+    await assertFails(getDoc(doc(client, 'publicMenus/other')));
+    await assertFails(getDoc(doc(client, 'editorStates/current')), '편집기 원본은 여전히 관리자만');
+    await assertFails(setDoc(doc(client, 'publicMenus/current'), published()));
+  }
+  await assertSucceeds(setDoc(doc(admin, 'publicMenus/current'), published()));
+  await assertFails(setDoc(doc(admin, 'publicMenus/other'), published()), 'current 말고는 만들지 않는다');
+  await assertFails(setDoc(doc(admin, 'publicMenus/current'), { ...published(), publishedBy:testAdminEmail }), '공개 문서에 관리자 이메일 같은 것을 넣지 않는다');
+  await assertFails(setDoc(doc(admin, 'publicMenus/current'), { ...published(), payloadJson:'' }));
+  await assertFails(setDoc(doc(admin, 'publicMenus/current'), { ...published(), payloadJson:'x'.repeat(300001) }));
+  await assertFails(setDoc(doc(admin, 'publicMenus/current'), { ...published(), entryCount:0 }), '빈 식단표로 덮지 않는다');
+  await assertFails(setDoc(doc(admin, 'publicMenus/current'), { ...published(), publishedAt:'2026-12-02' }));
+  await assertFails(deleteDoc(doc(admin, 'publicMenus/current')), '홈페이지 식단표를 통째로 지우지 않는다');
 });
 
 test('owner cannot set price fields during profile creation', async () => {
