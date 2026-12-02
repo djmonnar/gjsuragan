@@ -13,6 +13,7 @@ const {
   deleteDoc,
   doc,
   getDoc,
+  onSnapshot,
   serverTimestamp,
   setDoc,
   updateDoc
@@ -162,6 +163,11 @@ test('public homepage menu is readable without login but only the admin can publ
   await assertFails(setDoc(doc(admin, 'publicMenus/current'), { ...published(), entryCount:0 }), '빈 식단표로 덮지 않는다');
   await assertFails(setDoc(doc(admin, 'publicMenus/current'), { ...published(), publishedAt:'2026-12-02' }));
   await assertFails(deleteDoc(doc(admin, 'publicMenus/current')), '홈페이지 식단표를 통째로 지우지 않는다');
+  // 편집기는 onSnapshot 으로 지켜본다(get 과 같은 규칙)
+  const first = await new Promise((resolve, reject) => {
+    const unsub = onSnapshot(doc(admin, 'publicMenus/current'), snap => { unsub(); resolve(snap); }, reject);
+  });
+  assert.equal(first.exists(), true);
 });
 
 test('owner cannot set price fields during profile creation', async () => {
