@@ -217,8 +217,21 @@ test('한 번에 한 작업자만, 도중에 멈춘 작업은 바꿔 넣기로 �
   await db.collection('originJobs').doc('2026-12-02').set({ status: 'working' }, { merge: true });
   clock.now += 61000;
   await svc.runWorker();
-  assert.equal(db.store.get('originJobs/2026-12-02').status, 'done');
+  let job = db.store.get('originJobs/2026-12-02');
+  assert.equal(job.status, 'pending', '도중에 멈춘 것은 한 번 실패로 세고 15분 뒤 다시');
+  assert.equal(job.attempts, 1);
+  assert.equal(job.replace, true, '반쯤 만든 토글이 있을 수 있어 바꿔 넣기');
+  assert.match(job.error, /시간이 다 됐습니다/);
   assert.equal(db.store.get('originNotionLocks/worker').until, 0, '끝나면 잠금을 푼다');
+  clock.now += O.RETRY_DELAY_MS;
+  await svc.runWorker();
+  assert.equal(db.store.get('originJobs/2026-12-02').status, 'done');
+  // 계속 멈추면 끝없이 되풀이하지 않는다
+  await db.collection('originJobs').doc('2026-12-03').set({ status: 'working', attempts: 2 }, { merge: true });
+  await svc.runWorker();
+  job = db.store.get('originJobs/2026-12-03');
+  assert.equal(job.status, 'failed');
+  assert.equal(job.attempts, 3);
 });
 
 test('Gemini JSON 이 깨지면 한 번 더 묻고, 모델은 서버가 고르고, 키는 머리글로', async () => {
@@ -319,4 +332,16 @@ test('「다시 보내기」하면 횟수를 처음부터 세어 그 뒤에도 �
   job = db.store.get('originJobs/2026-12-03');
   assert.equal(job.status, 'failed', '같은 다시 보내기로는 세 번까지');
   assert.equal(job.attempts, 3);
+});
+
+test('원산지 만들기: 생각은 짧게(low), 4분 기다리고, 시간 초과는 알아볼 수 있는 말로', async () => {
+  assert.equal(O.GEMINI_TIMEOUT_MS, 4 * 60 * 1000);
+  const seen = [];
+  const resolver = { async generate(text, opts) { seen.push(opts); const e = new Error('The operation was aborted due to timeout'); e.name = 'TimeoutError'; throw e; } };
+  const ask = O.createGeminiJson({ resolver, sleep: async () => {} });
+  await assert.rejects(ask('프롬프트', 0.15), /4분 넘게 답이 없어 멈췄습니다/);
+  assert.deepEqual(seen[0], { timeoutMs: O.GEMINI_TIMEOUT_MS, thinkingLevel: 'low' });
+  const doc = fs.readFileSync(path.resolve(__dirname, '../../../docs/origin-notion.md'), 'utf8');
+  assert.match(doc, /생각은 짧게\(low\)/);
+  assert.match(doc, /4분/);
 });

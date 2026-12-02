@@ -17,6 +17,8 @@ const LOCKS = 'originNotionLocks';
 const LOCK_DOC = 'worker';
 const LOCK_MS = 10 * 60 * 1000;          // 함수 제한 시간(540초)보다 길게
 const RETRY_DELAY_MS = 15 * 60 * 1000;
+// 새 모델(3.x)은 생각하느라 느리고 붐빌 때는 더 느리다. 2분에 끊기던 것을 4분으로, 생각은 짧게(low).
+const GEMINI_TIMEOUT_MS = 4 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
 const NOTION_VERSION = '2022-06-28';
 // 노션 「원산지 상세정보」 페이지(links.html 에 공개된 주소와 같다). 토큰은 Secret Manager NOTION_TOKEN.
@@ -35,7 +37,12 @@ function createGeminiJson({ apiKey, fetchImpl = fetch, sleep = defaultSleep, res
       contents: [{ parts: [{ text: prompt }] }],
       // 새 모델은 생각하는 데도 출력 몫을 쓰므로 예전(8192)보다 넉넉히.
       generationConfig: { temperature: typeof temperature === 'number' ? temperature : 0.15, maxOutputTokens: 16384, responseMimeType: 'application/json' }
-    }), { timeoutMs: 120000 });
+    }), { timeoutMs: GEMINI_TIMEOUT_MS, thinkingLevel: 'low' }).catch(err => {
+      if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+        throw new Error(`[Gemini 오류] ${GEMINI_TIMEOUT_MS / 60000}분 넘게 답이 없어 멈췄습니다(모델 혼잡). 다음에는 다른 모델로 해 봅니다.`);
+      }
+      throw err;
+    });
     const bodyText = res.text || '';
     if (res.status >= 300) throw new Error(`[Gemini 오류] HTTP ${res.status}${res.model ? ` (${res.model})` : ''} / ${bodyText.slice(0, 200)}`);
     let body;
@@ -235,16 +242,23 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
   }
 
   // 줄에 선 날을 날짜 순서대로 처리한다. 시간이 다 되면 남은 것은 다음 정리(10분마다)가 이어서 한다.
-  async function runWorker({ budgetMs = 7 * 60 * 1000 } = {}) {
+  // 새 날을 시작하는 것은 4분까지만: 하루치가 Gemini 를 기다리느라 몇 분 걸려도 함수 제한(9분) 안에 끝나게.
+  async function runWorker({ budgetMs = 4 * 60 * 1000 } = {}) {
     const holder = await acquire();
     if (!holder) return { busy: true, processed: 0 };
     const started = now();
     let processed = 0;
     try {
       const todayKey = M.kstTodayKey(now());
-      // 잠금이 풀려 있었는데 'working' 인 것은 지난 작업자가 도중에 멈춘 것이다. 반쯤 만든 토글이 있을 수 있어 바꿔 넣기로.
+      // 잠금이 풀려 있었는데 'working' 인 것은 지난 작업자가 도중에 멈춘 것이다(함수 시간 초과 등).
+      // 반쯤 만든 토글이 있을 수 있어 바꿔 넣기로 하고, 한 번 실패로 센다(계속 멈추면 끝없이 되풀이하지 않게).
       const stale = await jobs().where('status', '==', 'working').get();
-      for (const doc of stale.docs) await doc.ref.set({ status: 'pending', replace: true, notBefore: 0, updatedAt: timestamp() }, { merge: true });
+      for (const doc of stale.docs) {
+        const attempts = Number(doc.get('attempts') || 0) + 1;
+        const retry = attempts < MAX_ATTEMPTS;
+        await doc.ref.set({ status: retry ? 'pending' : 'failed', replace: true, attempts, notBefore: retry ? now() + RETRY_DELAY_MS : 0,
+          error: '만드는 도중 시간이 다 됐습니다(Gemini 응답이 너무 늦음)', updatedAt: timestamp() }, { merge: true });
+      }
       let toggles = null;
       while (now() - started < budgetMs) {
         const job = (await pendingJobs()).find(item => Number(item.notBefore || 0) <= now());
@@ -274,5 +288,5 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
   return { enqueue, runWorker, hasWork, processJob };
 }
 
-module.exports = { JOBS, LOCKS, LOCK_MS, RETRY_DELAY_MS, MAX_ATTEMPTS, ORIGIN_NOTION_PAGE_ID,
+module.exports = { JOBS, LOCKS, LOCK_MS, RETRY_DELAY_MS, MAX_ATTEMPTS, ORIGIN_NOTION_PAGE_ID, GEMINI_TIMEOUT_MS,
   createGeminiJson, buildProductInfo, createNotionClient, createOriginNotionService };

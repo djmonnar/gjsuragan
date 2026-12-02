@@ -106,7 +106,8 @@ test('openShifts 가 없는 응답에도 터지지 않는다', () => {
 const 겸직 = { id: 'p1', name: '이겸직', role: '', payType: 'perDiem', floor: 1, currentShiftId: null, openShifts: [] };
 test('다른 매장에서 오늘 근무를 마친 일당 직원은 이 매장 태블릿에서 추가 근무 출근이 된다', () => {
   const now = Date.now();
-  const { cards } = kiosk([{ ...겸직, lastShift: { id: 'lunch', checkInAt: now - 6 * 3600000, checkOutAt: now - 3600000, floor: 1 } }]);
+  // 퇴근은 '방금'. 한 시간 전으로 두면 한국 시각 0~1시에 돌릴 때 어제 퇴근이 되어 깨졌다(2026-12-03 00:41).
+  const { cards } = kiosk([{ ...겸직, lastShift: { id: 'lunch', checkInAt: now - 6 * 3600000, checkOutAt: now - 1000, floor: 1 } }]);
   assert.equal(cards[0].extraHere, true);
   assert.equal(cards[0].action, '추가 근무 출근');
   // 원래 매장 이름으로 보여준다
@@ -115,7 +116,7 @@ test('다른 매장에서 오늘 근무를 마친 일당 직원은 이 매장 �
 
 test('같은 매장에서 마친 날이나 일당 직원이 아니면 추가 근무가 아니다', () => {
   const now = Date.now();
-  const last = { id: 'lunch', checkInAt: now - 6 * 3600000, checkOutAt: now - 3600000 };
+  const last = { id: 'lunch', checkInAt: now - 6 * 3600000, checkOutAt: now - 1000 };
   // 같은 매장(2)에서 마친 날
   assert.equal(kiosk([{ ...겸직, floor: 2, lastShift: { ...last, floor: 2 } }]).cards[0].extraHere, false);
   // 옛 기록이라 매장이 없으면 원래 매장(2)에서 일한 것으로 본다

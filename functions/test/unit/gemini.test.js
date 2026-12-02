@@ -209,3 +209,44 @@ test('바쁜 모델(503 혼잡·429 한도)은 기다리지 않고 다음 모델
   assert.equal(result.status, 503);
   assert.equal(BUSY_MODEL_MS, 10 * 60 * 1000);
 });
+
+test('생각 수준(low)은 3.x 모델에만 넣고, 거절하면 빼고 다시, 답이 늦은 모델은 다음에 뒤로', async () => {
+  const { acceptsThinkingLevel } = require('../../gemini');
+  for (const [model, ok] of [['gemini-3.8-flash', true], ['gemini-3-flash', true], ['gemini-flash-latest', true], ['gemini-2.5-flash', false], ['gemini-2.0-flash', false]]) {
+    assert.equal(acceptsThinkingLevel(model), ok, model);
+  }
+  const bodies = [];
+  let refuse = true;
+  const fetchImpl = async (url, init = {}) => {
+    if (url === LIST_URL) return listed(['gemini-3.8-flash', 'gemini-2.5-flash']);
+    const model = url.match(/models\/([^:]+):/)[1];
+    const body = JSON.parse(init.body);
+    bodies.push([model, body.generationConfig?.thinkingConfig?.thinkingLevel || '']);
+    if (refuse && body.generationConfig?.thinkingConfig) return new Response('{"error":{"code":400,"message":"thinking_level is not supported"}}', { status: 400 });
+    return okReply();
+  };
+  const resolver = createModelResolver({ apiKey: () => 'k', fetchImpl });
+  const body = JSON.stringify({ contents: [{ parts: [{ text: 'x' }] }], generationConfig: { temperature: 0 } });
+  assert.equal((await resolver.generate(body, { thinkingLevel: 'low' })).status, 200);
+  assert.deepEqual(bodies, [['gemini-3.8-flash', 'low'], ['gemini-3.8-flash', '']], '거절하면 같은 모델로 생각 수준만 빼고');
+  bodies.length = 0;
+  await resolver.generate(body, { thinkingLevel: 'low' });
+  assert.deepEqual(bodies, [['gemini-3.8-flash', '']], '한 번 거절한 모델에는 다시 넣지 않는다');
+  bodies.length = 0;
+  await resolver.generate(body);
+  assert.deepEqual(bodies, [['gemini-3.8-flash', '']], '화면 요청(생각 수준 없음)은 그대로');
+
+  // 답이 늦은 모델: 이번 요청은 실패, 다음 요청은 다른 모델부터
+  const tried = [];
+  const slow = async (url, init = {}) => {
+    if (url === LIST_URL) return listed(['gemini-3.8-flash', 'gemini-3.8-flash-lite']);
+    const model = url.match(/models\/([^:]+):/)[1];
+    tried.push(model);
+    if (model === 'gemini-3.8-flash') { const e = new Error('The operation was aborted due to timeout'); e.name = 'TimeoutError'; throw e; }
+    return okReply();
+  };
+  const r2 = createModelResolver({ apiKey: () => 'k', fetchImpl: slow });
+  await assert.rejects(r2.generate(body), /timeout/);
+  assert.equal((await r2.generate(body)).model, 'gemini-3.8-flash-lite');
+  assert.deepEqual(tried, ['gemini-3.8-flash', 'gemini-3.8-flash-lite']);
+});
