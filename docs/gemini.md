@@ -18,10 +18,25 @@
   다른 사람이 사장님 키로 Gemini 를 쓰지 못하게.
 - 모델 이름은 `gemini-` 로 시작하는 것만, 보내는 내용은 `contents`·`generationConfig`·`systemInstruction`·`safetySettings` 만 넘긴다.
   요청은 20MB 까지.
-- Gemini 의 응답(상태·JSON)을 그대로 돌려준다. 화면의 「404 면 다음 모델로」 같은 코드가 예전처럼 돈다.
+- Gemini 의 응답(상태·JSON)을 그대로 돌려준다.
 - 키는 주소(`?key=`)가 아니라 머리글로 보낸다. 요청 본문(이미지·식단)은 로그에 남기지 않는다.
 - 예전에 각 기기에 저장해 두던 개인 키(`ksura_gkey`, `gjsuraganGeminiApiKey`, `suraganGeminiApiKey`)는
   `gemini-proxy.js` 가 열릴 때 지운다.
+
+## 모델은 서버가 고른다
+
+모델 이름을 코드에 박아 두지 않는다. 구글은 예전 모델을 새 키에 막는다. 2026-12-02 사장님 키로
+`gemini-2.5-flash` 를 부르자 「no longer available to new users … use models/gemini-3.5-flash-lite」가 왔다.
+
+1. 사장님 키로 쓸 수 있는 모델 목록(models.list)을 한 시간에 한 번 묻는다. 그중 가장 새 버전의 flash 부터 쓴다.
+   같은 버전이면 flash 다음 flash-lite. preview·image 같은 꼬리가 붙은 것은 쓰지 않는다.
+2. 404(이 키로 못 쓰는 모델)면 그 모델을 빼고 다음 것으로 넘어간다. 오류 글에 「models/X 를 쓰라」가 있으면 X 를 먼저 쓴다.
+3. 목록에 있는 것이 다 막히면 예비 목록(`gemini-flash-latest` 같은 별칭)까지 해 본다. 한 요청에 6번까지.
+4. 잘 된 모델을 기억해 다음 요청은 그것부터 쓴다.
+
+화면(편집기·관리자·상세페이지)이 보내는 모델 이름은 형식만 확인하고 고르는 데는 쓰지 않는다.
+원산지→노션(`docs/origin-notion.md`)도 같은 방식으로 고른다. 실제로 쓴 모델은 응답 머리글 `X-Gemini-Model` 과
+함수 로그(「Gemini model unavailable」)에서 볼 수 있다.
 
 ## 처음 한 번 (순서대로)
 

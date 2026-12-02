@@ -221,11 +221,17 @@ test('한 번에 한 작업자만, 도중에 멈춘 작업은 바꿔 넣기로 �
   assert.equal(db.store.get('originNotionLocks/worker').until, 0, '끝나면 잠금을 푼다');
 });
 
-test('Gemini JSON 이 깨지면 한 번 더 묻고, 키는 머리글로', async () => {
+test('Gemini JSON 이 깨지면 한 번 더 묻고, 모델은 서버가 고르고, 키는 머리글로', async () => {
   const sent = [];
   let n = 0;
-  const fetchImpl = async (url, init) => {
+  const fetchImpl = async (url, init = {}) => {
     sent.push({ url, init });
+    if (!url.includes(':generateContent')) {
+      return new Response(JSON.stringify({ models: [{ name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }] }), { status: 200 });
+    }
+    if (url.includes('gemini-2.5-flash:')) {
+      return new Response('{"error":{"code":404,"message":"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features."}}', { status: 404 });
+    }
     n += 1;
     const text = n === 1 ? '{"items":[' : '```json\n{"items":[{"product_name":"a"}]}\n```';
     return new Response(JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }] }), { status: 200 });
@@ -233,11 +239,14 @@ test('Gemini JSON 이 깨지면 한 번 더 묻고, 키는 머리글로', async 
   const ask = O.createGeminiJson({ apiKey: () => 'k', fetchImpl, sleep: async () => {} });
   const result = await ask('프롬프트', 0.15);
   assert.equal(result.items[0].product_name, 'a');
-  assert.equal(sent.length, 2);
-  assert.match(sent[1].init.body, /재시도 규칙/);
-  assert.equal(sent[0].init.headers['x-goog-api-key'], 'k');
-  assert.doesNotMatch(sent[0].url, /key=/);
-  assert.match(sent[0].url, /gemini-2\.5-flash:generateContent$/);
+  const generated = sent.filter(c => c.url.includes(':generateContent')).map(c => c.url.match(/models\/([^:]+):/)[1]);
+  assert.deepEqual(generated, ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite'], '막힌 모델 → 구글이 알려 준 모델, 다시 물을 때는 그것부터');
+  assert.match(sent.at(-1).init.body, /재시도 규칙/);
+  assert.match(sent.at(-1).init.body, /"maxOutputTokens":16384/);
+  for (const c of sent) {
+    assert.equal(c.init.headers['x-goog-api-key'], 'k');
+    assert.doesNotMatch(c.url, /key=/);
+  }
 });
 
 test('노션: 표를 못 붙이면 만든 토글을 지운다(다음에 이미 있음으로 잘못 건너뛰지 않게)', async () => {

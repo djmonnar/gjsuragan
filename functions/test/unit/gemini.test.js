@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createGeminiHandler, cleanRequest, BODY_KEYS } = require('../../gemini');
+const { createGeminiHandler, createModelResolver, cleanRequest, rankModels, suggestedModel, BODY_KEYS, FALLBACK_MODELS } = require('../../gemini');
 
 function fakeRes() {
   return {
@@ -20,12 +20,30 @@ function fakeRes() {
 const admin = async () => ({ email: 'admin@example.invalid' });
 const okBody = { model: 'gemini-2.5-flash', body: { contents: [{ role: 'user', parts: [{ text: '안녕' }] }], generationConfig: { temperature: 0 } } };
 
-async function call({ body = okBody, method = 'POST', authorize = admin, apiKey = () => 'test-key', fetchImpl } = {}) {
+const LIST_URL = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000';
+const listed = names => new Response(JSON.stringify({ models: names.map(name => ({ name: `models/${name}`, supportedGenerationMethods: ['generateContent'] })) }), { status: 200 });
+const okReply = () => new Response('{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}', { status: 200 });
+// 구글 흉내: 모델 목록은 GET, 만들기는 POST. blocked 에 든 모델은 404(새 키에 막힘).
+function fakeGoogle({ models = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'], blocked = [], hint = '' } = {}) {
   const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, init });
+    if (url === LIST_URL) return listed(models);
+    const model = url.match(/models\/([^:]+):generateContent$/)[1];
+    if (blocked.includes(model)) {
+      return new Response(JSON.stringify({ error: { code: 404, message: `This model models/${model} is no longer available to new users.${hint ? ` Please update your code to use models/${hint} for the latest features.` : ''}` } }), { status: 404 });
+    }
+    return okReply();
+  };
+  return { calls, fetchImpl, generated: () => calls.filter(c => c.url !== LIST_URL).map(c => c.url.match(/models\/([^:]+):/)[1]) };
+}
+
+async function call({ body = okBody, method = 'POST', authorize = admin, apiKey = () => 'test-key', fetchImpl, google = fakeGoogle() } = {}) {
+  const calls = google.calls;
   const logs = [];
   const handler = createGeminiHandler({
     apiKey, authorize, logError: (m, d) => logs.push([m, d]),
-    fetchImpl: fetchImpl || (async (url, init) => { calls.push({ url, init }); return new Response('{"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}', { status: 200 }); })
+    fetchImpl: fetchImpl || google.fetchImpl
   });
   const res = fakeRes();
   await handler({ method, body, headers: {} }, res);
@@ -35,10 +53,12 @@ async function call({ body = okBody, method = 'POST', authorize = admin, apiKey 
 test('키는 머리글로만 보내고, 주소·응답에는 넣지 않는다', async () => {
   const { res, calls } = await call();
   assert.equal(res.statusCode, 200);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
-  assert.equal(calls[0].init.headers['x-goog-api-key'], 'test-key');
-  assert.doesNotMatch(calls[0].url, /key=/);
+  assert.deepEqual(calls.map(c => c.url), [LIST_URL, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent']);
+  for (const c of calls) {
+    assert.equal(c.init.headers['x-goog-api-key'], 'test-key');
+    assert.doesNotMatch(c.url, /key=/);
+  }
+  assert.equal(res.headers['X-Gemini-Model'], 'gemini-3.5-flash');
   assert.doesNotMatch(String(res.body), /test-key/);
   assert.match(String(res.body), /"text":"ok"/);
 });
@@ -69,15 +89,66 @@ test('모델 이름과 보낼 내용을 좁혀 받는다', async () => {
   assert.equal((await call({ body: big })).res.statusCode, 413);
 });
 
-test('Gemini 의 상태와 오류를 그대로 돌려준다(404 면 화면이 다음 모델로 넘어간다)', async () => {
-  const fetchImpl = async () => new Response('{"error":{"message":"models/x is not found"}}', { status: 404 });
-  const { res, logs } = await call({ fetchImpl });
-  assert.equal(res.statusCode, 404);
-  assert.equal(JSON.parse(res.body).error.message, 'models/x is not found');
-  assert.equal(logs.length, 0, '모델 없음은 정상 흐름');
-  const quota = await call({ fetchImpl: async () => new Response('{"error":{"message":"quota"}}', { status: 429 }) });
+test('모델은 서버가 고른다: 가장 새 flash, 화면이 보낸 예전 이름은 쓰지 않는다', () => {
+  const entries = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.5-flash-preview-11', 'gemini-3.5-flash-image', 'gemini-flash-latest', 'gemini-3-pro']
+    .map(name => ({ name: `models/${name}`, supportedGenerationMethods: ['generateContent'] }))
+    .concat({ name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] });
+  assert.deepEqual(rankModels(entries), ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest']);
+  // 2026-12-02 실제로 받은 오류 글
+  assert.equal(suggestedModel('{"error":{"code":404,"message":"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest features."}}'), 'gemini-3.5-flash-lite');
+  assert.equal(suggestedModel('models/x is not found'), '');
+});
+
+test('새 키에 막힌 모델(404)은 빼고, 구글이 쓰라고 한 모델로 다시 한다', async () => {
+  const google = fakeGoogle({ models: ['gemini-2.5-flash'], blocked: ['gemini-2.5-flash'], hint: 'gemini-3.5-flash-lite' });
+  const { res, logs } = await call({ google });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(google.generated(), ['gemini-2.5-flash', 'gemini-3.5-flash-lite']);
+  assert.equal(res.headers['X-Gemini-Model'], 'gemini-3.5-flash-lite');
+  assert.ok(logs.some(([m, d]) => m === 'Gemini model unavailable' && /2\.5-flash → gemini-3\.5-flash-lite/.test(d)));
+});
+
+test('한 번 고른 모델을 기억하고, 목록은 한 시간에 한 번만 묻는다', async () => {
+  const google = fakeGoogle({ blocked: ['gemini-3.5-flash'] });
+  let clock = 0;
+  const resolver = createModelResolver({ apiKey: () => 'k', fetchImpl: google.fetchImpl, now: () => clock });
+  for (let i = 0; i < 3; i += 1) assert.equal((await resolver.generate('{}')).model, 'gemini-3.5-flash-lite');
+  assert.deepEqual(google.generated(), ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite'], '막힌 모델은 다시 부르지 않는다');
+  assert.equal(google.calls.filter(c => c.url === LIST_URL).length, 1);
+  clock += 61 * 60 * 1000;
+  await resolver.generate('{}');
+  assert.equal(google.calls.filter(c => c.url === LIST_URL).length, 2);
+});
+
+test('모델 목록을 못 받으면 예비 목록(-latest 별칭부터)', async () => {
+  const tried = [];
+  const fetchImpl = async url => {
+    if (url === LIST_URL) return new Response('{}', { status: 500 });
+    tried.push(url.match(/models\/([^:]+):/)[1]);
+    return tried.length < 2 ? new Response('{"error":{"message":"not found"}}', { status: 404 }) : okReply();
+  };
+  const result = await createModelResolver({ apiKey: () => 'k', fetchImpl }).generate('{}');
+  assert.equal(result.status, 200);
+  assert.deepEqual(tried, FALLBACK_MODELS.slice(0, 2));
+  assert.equal(FALLBACK_MODELS[0], 'gemini-flash-latest');
+});
+
+test('Gemini 의 다른 오류(한도 초과 등)는 그대로 돌려준다, 모델이 하나도 없으면 404', async () => {
+  const quota = await call({ fetchImpl: async url => (url === LIST_URL ? listed(['gemini-3.5-flash']) : new Response('{"error":{"message":"quota"}}', { status: 429 })) });
   assert.equal(quota.res.statusCode, 429);
-  assert.equal(quota.logs[0][1].status, 429);
+  assert.equal(JSON.parse(quota.res.body).error.message, 'quota');
+  assert.equal(quota.logs.find(([m]) => m === 'Gemini request failed')[1].status, 429);
+  // 목록에 있는 것이 모두 막히면 예비 목록까지 해 보고, 그래도 없으면 404 (모두 합쳐 6번까지만)
+  const all = ['gemini-3.5-flash', ...FALLBACK_MODELS];
+  const blockedAll = fakeGoogle({ models: ['gemini-3.5-flash'], blocked: all });
+  const none = await call({ google: blockedAll });
+  assert.equal(none.res.statusCode, 404);
+  assert.deepEqual(blockedAll.generated(), [...new Set(all)], '같은 모델은 두 번 부르지 않는다');
+  const many = fakeGoogle({ models: ['gemini-9-flash', 'gemini-8-flash', 'gemini-7-flash', 'gemini-6-flash', 'gemini-5-flash', 'gemini-4-flash', 'gemini-3-flash'], blocked: ['gemini-9-flash', 'gemini-8-flash', 'gemini-7-flash', 'gemini-6-flash', 'gemini-5-flash', 'gemini-4-flash', 'gemini-3-flash'] });
+  await call({ google: many });
+  assert.equal(many.generated().length, 6, '한 요청에 6번까지만');
+  const rescued = fakeGoogle({ models: ['gemini-3.5-flash'], blocked: ['gemini-3.5-flash'] });
+  assert.equal((await call({ google: rescued })).res.headers['X-Gemini-Model'], 'gemini-flash-latest');
 });
 
 test('키가 없거나 Gemini 가 응답하지 않으면 알아볼 수 있게 알린다', async () => {

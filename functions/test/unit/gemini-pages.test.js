@@ -74,3 +74,14 @@ test('GjsGemini.fetch: 로그인이 없으면 부르지 않고, 있으면 토큰
   proxy.forgetOldKeys({ removeItem: key => store.delete(key) });
   assert.deepEqual([...store.keys()], ['other']);
 });
+
+test('문서: 모델은 서버가 고른다는 설명이 실제 값과 같다', () => {
+  const g = require(path.join(root, 'functions/gemini.js'));
+  const doc = read('docs/gemini.md');
+  assert.match(doc, /## 모델은 서버가 고른다/);
+  assert.ok(doc.includes(`\`${g.FALLBACK_MODELS[0]}\``), '예비 목록 첫 별칭');
+  assert.match(doc, /한 요청에 6번까지/);
+  assert.match(read('functions/gemini.js'), /const MAX_MODEL_TRIES = 6;/);
+  assert.match(doc, /한 시간에 한 번/);
+  assert.match(read('functions/gemini.js'), /const MODEL_LIST_TTL_MS = 60 \* 60 \* 1000;/);
+});

@@ -76,11 +76,13 @@ exports.geminiApi = onRequest({ region: 'asia-northeast3', invoker: 'public', ma
 // 「홈페이지에 반영」하면 오늘 이후 발송분 중 노션에 없는 날만 날짜 순서대로 만든다. Gemini 는 사장님 키 하나만 쓴다.
 const notionToken = defineSecret('NOTION_TOKEN');
 const originNotion = require('./originNotion');
+// 모델 고르기 결과(쓸 수 있는 모델·못 쓰는 모델)를 한 인스턴스 안에서 이어 쓰려고 하나만 만든다.
+const originGeminiJson = originNotion.createGeminiJson({ apiKey: () => geminiApiKey.value() });
 function originNotionService() {
   return originNotion.createOriginNotionService({
     db,
     timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-    geminiJson: originNotion.createGeminiJson({ apiKey: () => geminiApiKey.value() }),
+    geminiJson: originGeminiJson,
     notion: originNotion.createNotionClient({ token: () => notionToken.value() }),
     log: (message, detail) => logger.info(message, { detail })
   });
