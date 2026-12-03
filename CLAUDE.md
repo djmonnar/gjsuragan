@@ -57,6 +57,7 @@ npm run test:emulator  # 규칙·서비스 (firebase-tools 필요)
 | `functions/gemini.js` | Deploy Functions → `functions:geminiApi` (처음엔 Secret Manager `GEMINI_API_KEY` 먼저, `docs/gemini.md`) |
 | `functions/originNotion*.js` | Deploy Functions → `functions:originNotionOnPublish,functions:originNotionSweep` (처음엔 Secret Manager `NOTION_TOKEN` 먼저, `docs/origin-notion.md`) |
 | `firestore.rules` | Deploy Firestore Rules (입력값 없음) |
+| 로젠 고정 IP 통로 (`api` 의 `networkInterface`, Cloud NAT) | Logen Egress (mode: status·switch·rollback·delete-connector). 순서는 `docs/logen-egress.md` |
 | `attendance.html`, `assets/js/attendance-*.js`, `assets/css/attendance.css` | 위와 별개로 Deploy Attendance Hosting (입력값 없음). 오래된 태블릿용 `gjsuragan-60505.web.app` |
 
 전체 함수 배포(`functions`)는 `functions/.env` 가 러너에 없어서 운영 환경변수가

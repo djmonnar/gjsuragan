@@ -89,28 +89,25 @@ Production:
 ## Whitelist IP
 
 Logen checks both the caller IP and `secretKey`. Default Firebase Functions
-egress IPs are not static. Before real Logen testing, configure a static egress
-IP, for example:
+egress IPs are not static, so the `api` function (asia-northeast3) leaves
+through a fixed IP:
 
-1. Serverless VPC Access connector
-2. Cloud NAT with a reserved static external IP
-3. Route the `api` function egress through that connector
-4. Send the static IP to Logen for development whitelist registration
+- `api` uses **Direct VPC egress** (`networkInterface` network/subnet
+  `default`, `vpcEgress: 'ALL_TRAFFIC'` in `functions/index.js`).
+- Cloud Router `gjsuragan-seoul-router` + Cloud NAT `gjsuragan-seoul-nat`
+  (MANUAL_ONLY, all subnets) translate it to the static IP.
+- Static IP: `34.50.34.252` (`gjs-logen-nat-ip`). This is the IP Logen has
+  whitelisted. Releasing or changing it means re-registering with Logen.
 
-The `api` HTTPS function is deployed in `asia-northeast3`, so create the static
-IP, VPC connector, router, and Cloud NAT in `asia-northeast3` as well.
+Until 2026-12 the function used a Serverless VPC Access connector
+(`gjsuragan-seoul-connector`). It kept two e2-micro VMs running at all times
+and was most of the monthly bill, so it was replaced. The one-time switch, the
+connector removal, rollback, and status checks are in `docs/logen-egress.md`
+(GitHub Actions → **Logen Egress**).
 
-To turn the connector off/on for cost savings during idle months, see
-`scripts/logen-infra/README.md` (keeps the static IP so the Logen whitelist
-stays valid).
-
-Current Seoul egress resources:
-
-- Static IP: `34.50.34.252` (`gjs-logen-nat-ip`)
-- VPC connector: `gjsuragan-seoul-connector`
-- Cloud Router: `gjsuragan-seoul-router`
-- Cloud NAT: `gjsuragan-seoul-nat`
-- Function egress: `ALL_TRAFFIC`
+To check the connection, use **🔌 로젠 연결 확인** in the employee screen's
+courier section (admin login; calls `/api/logen/check`, read-only Logen
+contract-fare lookup). It shows the egress IP and whether Logen accepted it.
 
 Until the IP is whitelisted, real calls can fail with `401 Unauthorized` even
 when the `secretKey` is correct.

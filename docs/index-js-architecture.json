@@ -18,18 +18,18 @@
   ],
   "summary": {
     "files": 13,
-    "normalizedBytes": 351163,
-    "lines": 7987,
-    "functionDeclarations": 468,
-    "uniqueCallableGlobals": 417,
+    "normalizedBytes": 352491,
+    "lines": 8019,
+    "functionDeclarations": 470,
+    "uniqueCallableGlobals": 419,
     "explicitWindowExports": 43,
     "globalStateDeclarations": 68,
     "privateStateDeclarations": 5,
-    "asyncFunctions": 62,
+    "asyncFunctions": 63,
     "crossFileCallRelationships": 134,
     "firestoreAccessPoints": 33,
-    "inlineHandlerAttributes": 164,
-    "inlineHandlerFunctionNames": 83
+    "inlineHandlerAttributes": 165,
+    "inlineHandlerFunctionNames": 84
   },
   "files": [
     {
@@ -1410,10 +1410,10 @@
     {
       "path": "assets/js/logen.js",
       "metrics": {
-        "bytes": 17143,
-        "lines": 397,
-        "functionDeclarations": 33,
-        "asyncFunctions": 10
+        "bytes": 18471,
+        "lines": 429,
+        "functionDeclarations": 35,
+        "asyncFunctions": 11
       },
       "globalsDefined": [
         "logenApiBase",
@@ -1441,6 +1441,8 @@
         "sendUnsentLogenOrders",
         "inquireLogenSlipNos",
         "inquireSingleLogenSlipNo",
+        "logenCheckMessage",
+        "checkLogenConnection",
         "ackLogenChange",
         "logenTracking",
         "logenTrackingBadgeHtml",
@@ -1880,7 +1882,8 @@
     "sendUnsentLogenOrders",
     "inquireLogenSlipNos",
     "saveNoticeMemo",
-    "cancelAllDeliveries"
+    "cancelAllDeliveries",
+    "checkLogenConnection"
   ],
   "duplicateDefinitions": [
     {

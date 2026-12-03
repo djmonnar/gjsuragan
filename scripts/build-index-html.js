@@ -29,7 +29,7 @@ const expectedScriptSources = [
   'assets/js/order-settlement.js?v=20260712-sales1',
   'assets/js/route-map.js?v=20260626-roundtrip1',
   'assets/js/import-export.js?v=20261125-sacheon',
-  'assets/js/logen.js?v=20260807-tracking1',
+  'assets/js/logen.js?v=20261203-direct-vpc',
   'assets/js/ui.js?v=20260806-manualdates1',
   'assets/js/notice-memos.js?v=20260709-notice1'
 ];
@@ -155,7 +155,7 @@ function validateGenerated(buffer) {
   if (!sameValues(modalIds, expectedModalIds)) fail('modal id list or order changed');
 
   const inlineEventCount = countMatches(source, /\son[a-z]+\s*=/gi);
-  if (inlineEventCount !== 164) fail(`inline event count is ${inlineEventCount}; expected 164`);
+  if (inlineEventCount !== 165) fail(`inline event count is ${inlineEventCount}; expected 165`);
 
   const scriptSources = [...source.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/gi)]
     .map(match => match[1]);
