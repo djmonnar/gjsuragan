@@ -40,9 +40,9 @@ test('그림 코드는 한 곳(menu-image.js)에만 있고 두 화면이 같이 
   assert.match(editor, /family=Noto\+Sans\+KR:wght@500;700;800/);
 });
 
-test('편집기: 목록 아래 버튼, 날짜 고르기, 한 장·여러 장·휴대폰 저장', () => {
+test('편집기: 「이미지 만들기」 버튼, 날짜 고르기, 한 장·여러 장·휴대폰 저장', () => {
   const editor = read('editor.html');
-  assert.match(editor, /<button type="button" class="menu-image-btn" onclick="openMenuImageModal\(\)">🖼 메뉴 이미지 받기 \(상품 등록용\)<\/button>/);
+  assert.match(editor, /<button type="button" class="tool-btn menu-image-btn" onclick="openMenuImageModal\(\)"><b>🖼 메뉴 이미지<\/b><small>상품 등록용 · 하루 한 장<\/small><\/button>/);
   assert.match(editor, /id="menu-image-modal"/);
   const fn = editor.slice(editor.indexOf('function menuImageEntries(){'), editor.indexOf('async function openMenuImageModal(){'));
   assert.match(fn, /filter\(item=>!shouldSkipMenuEntry\(item\.entry, month\.year, month\.month\)\)/, '휴무일은 빼고');
@@ -53,7 +53,7 @@ test('편집기: 목록 아래 버튼, 날짜 고르기, 한 장·여러 장·�
 
 test('매뉴얼(아임웹 1단계)이 편집기에서 받는 방법으로 바뀌었다', () => {
   const manual = read('imwebmanual.html');
-  assert.match(manual, /\[🖼 메뉴 이미지 받기 \(상품 등록용\)\]/);
+  assert.match(manual, /<strong>\[🖼 메뉴 이미지\]<\/strong>\(상품 등록용 · 하루 한 장\)/, '편집기 버튼 글자와 같다');
   assert.match(manual, /메뉴_01_127월\.png/);
   assert.equal(M.fileName({ date: '12/7 (월)' }, 0), '메뉴_01_127월.png', '매뉴얼의 예시 이름과 같다');
   assert.doesNotMatch(manual, /마법 자동분류|심플 이미지 다운로드/, '예전 템플릿 붙여넣기 안내는 뺐다');

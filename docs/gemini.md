@@ -3,11 +3,13 @@
 사장님 Gemini API 키를 Google Cloud Secret Manager 에 한 번 넣어 두고, 화면들은 서버 함수
 `geminiApi` 를 거쳐 Gemini 를 부른다. 화면에는 키 입력칸이 없고, 브라우저에 키가 남지 않는다.
 
+예전에 쓰던 곳 중 편집기 「AI 오타 검수」는 2026-12 에 뺐고, 상세페이지 만들기(`menu.html`)는
+편집기 「🗓 주간 식단표」로 옮겨(식단이 편집기에 있어 AI 로 읽을 필요가 없다) 안내 페이지만 남았다.
+
 | 화면 | Gemini 쓰는 곳 | 로그인 |
 | --- | --- | --- |
-| 식단표 편집기 `editor.html` | 스크린샷 인식, AI 식단 만들기·부분 다시 만들기, AI 오타 검수 | 관리자(원래 있음) |
+| 식단표 편집기 `editor.html` | 스크린샷 인식, AI 식단 만들기·부분 다시 만들기 | 관리자(원래 있음) |
 | 관리자 페이지 `admin.html` | 메뉴 → 식단표 이미지 AI 가져오기 「Gemini로 읽기」 | 관리자(원래 있음) |
-| 상세페이지 만들기 `menu.html` | ✨ AI 자동 입력 | 관리자 로그인 칸을 새로 넣음 (AI 자동 입력에만 필요) |
 
 ```
 화면 ── GjsGemini.fetch(model, init, 관리자 토큰) ──▶ geminiApi ── x-goog-api-key ──▶ Gemini

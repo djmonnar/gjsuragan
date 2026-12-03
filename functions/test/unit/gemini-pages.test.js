@@ -1,7 +1,8 @@
 'use strict';
 
 // 사장님 Gemini 키는 서버(geminiApi)에만 둔다 (2026-12-02).
-// 식단표 편집기·관리자 페이지·상세페이지 만들기가 키 없이 서버 함수를 거쳐 Gemini 를 부르는지 지킨다.
+// 식단표 편집기·관리자 페이지가 키 없이 서버 함수를 거쳐 Gemini 를 부르는지 지킨다.
+// 상세페이지 만들기(menu.html)는 2026-12 에 편집기 「🗓 주간 식단표」로 옮겨 안내 페이지만 남았다.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,10 +11,10 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '../../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const pages = { editor: read('editor.html'), admin: read('admin.html'), menu: read('menu.html') };
+const pages = { editor: read('editor.html'), admin: read('admin.html') };
 const proxy = require(path.join(root, 'assets/js/gemini-proxy.js'));
 
-test('세 화면 모두 Gemini 를 직접 부르지 않고, 키 입력칸도 없다', () => {
+test('두 화면 모두 Gemini 를 직접 부르지 않고, 키 입력칸도 없다', () => {
   for (const [name, html] of Object.entries(pages)) {
     assert.doesNotMatch(html, /generativelanguage\.googleapis\.com/, name);
     assert.doesNotMatch(html, /x-goog-api-key|generateContent\?key=/, name);
@@ -26,17 +27,15 @@ test('세 화면 모두 Gemini 를 직접 부르지 않고, 키 입력칸도 없
 
 test('관리자 로그인 토큰을 붙여 서버 함수로 부른다', () => {
   assert.match(pages.editor, /function geminiFetch\(model, init\)\{\s*return GjsGemini\.fetch\(model, init, \(\)=>fbUser \? fbUser\.getIdToken\(\) : ''\);/);
-  assert.equal((pages.editor.match(/await geminiFetch\(model, \{/g) || []).length, 4, '이미지 인식·오타 검수·AI 식단·부분 다시 만들기');
+  assert.equal((pages.editor.match(/await geminiFetch\(model, \{/g) || []).length, 3, '이미지 인식·AI 식단·부분 다시 만들기 (오타 검수는 뺐다)');
   assert.match(pages.admin, /await GjsGemini\.fetch\('gemini-2\.5-flash', \{[\s\S]*?\}, \(\) => auth\.currentUser \? auth\.currentUser\.getIdToken\(\) : ''\);/);
-  assert.match(pages.menu, /await GjsGemini\.fetch\(modelName, \{[\s\S]*?\}, \(\) => auth\.currentUser \? auth\.currentUser\.getIdToken\(\) : ''\);/);
 });
 
-test('상세페이지 만들기: AI 자동 입력은 관리자 로그인 뒤에만', () => {
-  assert.match(pages.menu, /id="login-form"/);
-  assert.match(pages.menu, /firebase-auth-compat\.js/);
-  assert.match(pages.menu, /if \(!isAdminUser\(auth\.currentUser\)\) \{\s*alert\("AI 자동 입력은 관리자 로그인 후 쓸 수 있습니다/);
-  // 로그인·요청 문제는 다시 시도하지 않고, 혼잡·서버 오류만 다시 시도한다
-  assert.match(pages.menu, /if \(response\.status !== 429 && response\.status < 500\) throw new Error\(lastMessage\);/);
+test('menu.html 은 편집기로 안내만 하고 Gemini·로그인을 싣지 않는다', () => {
+  const menu = read('menu.html');
+  assert.match(menu, /<a class="btn" href="editor\.html">식단표 편집기 열기<\/a>/);
+  assert.match(menu, /🗓 주간 식단표/);
+  assert.doesNotMatch(menu, /<script/, '스크립트 없이 안내만');
 });
 
 test('화면이 부르는 주소 = 배포되는 함수', () => {
