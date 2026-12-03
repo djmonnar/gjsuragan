@@ -676,6 +676,12 @@ service cloud.firestore {
         && request.resource.data.retryRequestedAt == request.time;
     }
 
+    // 노션 월별 정리 상황(남은 수·건너뛴 날·마지막 오류). 서버가 쓰고, 편집기는 보기만.
+    // 작업자 잠금(worker) 등 나머지 문서는 서버만.
+    match /originNotionLocks/{docId} {
+      allow get: if isAdmin() && docId == 'organize';
+    }
+
     match /publicMenus/{docId} {
       allow get: if docId == 'current';
       allow create, update: if isAdmin()

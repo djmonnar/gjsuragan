@@ -191,6 +191,10 @@ test('origin jobs are admin-readable and only a failed day can be put back in li
   await assertFails(updateDoc(doc(admin, 'originJobs/2026-12-07'), { ...retry(), status:'done' }));
   await assertFails(setDoc(doc(admin, 'originJobs/2026-12-09'), { status:'pending' }), '줄 세우기는 서버만');
   await assertFails(getDoc(doc(admin, 'originNotionLocks/worker')));
+  await env.withSecurityRulesDisabled(async context => { await setDoc(doc(context.firestore(), 'originNotionLocks/organize'), { remaining:2 }); });
+  await assertSucceeds(getDoc(doc(admin, 'originNotionLocks/organize')), '관리자는 정리 상황을 본다');
+  for (const client of [anon, customer]) await assertFails(getDoc(doc(client, 'originNotionLocks/organize')));
+  await assertFails(setDoc(doc(admin, 'originNotionLocks/organize'), { remaining:0 }), '쓰기는 서버만');
   await assertSucceeds(updateDoc(doc(admin, 'originJobs/2026-12-07'), retry()));
 });
 

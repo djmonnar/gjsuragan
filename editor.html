@@ -551,6 +551,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <button type="button" id="publish-btn" class="publish-btn" onclick="publishToHomepage()">🌐 홈페이지에 반영</button>
       <div id="publish-status" class="publish-status is-off">Firebase 에 로그인하면 홈페이지 반영 상태를 보여 줍니다.</div>
       <div id="origin-status" class="origin-status" hidden></div>
+      <div id="origin-organize" class="origin-status" hidden></div>
     </div>
   </div>
 
@@ -1059,6 +1060,8 @@ let publishUnsub = null;
 let publishSeeding = false;
 let originUnsub = null;           // 원산지 → 노션 진행 상황(originJobs) 감시
 let originJobsList = [];
+let organizeUnsub = null;         // 노션 월별 정리 상황(originNotionLocks/organize) 감시
+let organizeState = null;
 let publishRetryTimer = null;
 let publishRetryMs = 0;
 let cloudLoadPromise = null;
@@ -2882,7 +2885,41 @@ function renderOriginStatus(){
       return '<div class="ojob-row is-' + escapeAttr(job.status || '') + '"><b>' + label + '</b><span>' + escapeHtml(originRowText(job)) + '</span>' + retry + '</div>';
     }).join('');
 }
+// 노션 월별 정리: 달 밖에 남은 날짜 토글을 서버가 그달 토글 안으로 옮긴다. 남은 수·건너뛴 날·오류를 보여 준다.
+function renderOrganizeStatus(){
+  const box = document.getElementById('origin-organize');
+  if(!box) return;
+  const st = organizeState;
+  const skipped = Array.isArray(st?.skipped) ? st.skipped : [];
+  const failures = Array.isArray(st?.failures) ? st.failures : [];
+  const remaining = Number(st?.remaining || 0);
+  if(!cloudReady || !st || (!remaining && !skipped.length && !failures.length && !st.lastError)){ box.hidden = true; box.innerHTML = ''; return; }
+  const rows = [];
+  rows.push('<div class="ojob-row is-' + (remaining ? 'pending' : 'done') + '"><b>정리</b><span>' + escapeHtml(remaining ? '⏳ 달 밖에 남은 날 ' + remaining + '개 · 10분마다 이어서 옮깁니다' : '✓ 달별 정리 끝') + '</span></div>');
+  failures.forEach(item=>rows.push('<div class="ojob-row is-pending"><b>' + escapeHtml(item.dateKey || '') + '</b><span>' + escapeHtml('⏳ ' + item.count + '번 실패, 다음에 다시: ' + (item.error || '')) + '</span></div>'));
+  skipped.forEach(item=>rows.push('<div class="ojob-row is-cancelled"><b>' + escapeHtml(item.dateKey || '') + '</b><span>' + escapeHtml('그대로 둠: ' + (item.reason || '')) + '</span></div>'));
+  if(st.lastError) rows.push('<div class="ojob-row is-failed"><b>오류</b><span>' + escapeHtml(st.lastError) + '</span></div>');
+  box.hidden = false;
+  box.innerHTML = '<h4>🗂 노션 월별 정리</h4><p class="origin-help">달 밖에 있는 날짜 토글을 「YYYY년 M월 원산지 목록」 안으로 옮깁니다. 그대로 둔 날은 노션에서 직접 확인해 주세요.</p>' + rows.join('');
+}
+function startOrganizeListener(){
+  if(organizeUnsub || !fbDb) return;
+  try{
+    organizeUnsub = fbDb.collection('originNotionLocks').doc('organize').onSnapshot(snap=>{
+      organizeState = snap.exists ? (snap.data() || {}) : null;
+      renderOrganizeStatus();
+    }, err=>{
+      console.warn('노션 정리 상황을 읽지 못했습니다:', err);
+      organizeUnsub = null;
+    });
+  }catch(err){
+    console.warn(err);
+    organizeUnsub = null;
+  }
+}
+
 function startOriginListener(){
+  startOrganizeListener();
   if(originUnsub || !fbDb) return;
   try{
     originUnsub = fbDb.collection('originJobs').where('dateKey', '>=', originKstKey(-7)).onSnapshot(snap=>{
@@ -2899,8 +2936,11 @@ function startOriginListener(){
 }
 function stopOriginListener(){
   if(originUnsub){ originUnsub(); originUnsub = null; }
+  if(organizeUnsub){ organizeUnsub(); organizeUnsub = null; }
   originJobsList = [];
+  organizeState = null;
   renderOriginStatus();
+  renderOrganizeStatus();
 }
 async function retryOriginJob(dateKey){
   if(!fbDb) return;
