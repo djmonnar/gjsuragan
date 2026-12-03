@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>궁중수라간 멀티월 식단표 편집기</title>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Pretendard:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Pretendard:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:flex;height:100vh;overflow:hidden;font-size:14px;color:#1F2937;}
@@ -156,6 +156,23 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .copy-btn.alt:hover{background:#111827;}
 /* 홈페이지에 반영: 누를 때만 홈페이지(아임웹) 식단표가 바뀐다 */
 .publish-box{margin:0 16px 16px;display:flex;flex-direction:column;gap:8px;}
+/* 메뉴 이미지 받기 */
+.menu-image-btn{margin:10px 16px 0;padding:10px;width:calc(100% - 32px);background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;color:#1D4ED8;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;}
+.mi-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.mi-tools span{font-weight:800;margin-right:auto;}
+.mi-tools .btn-sec{padding:6px 10px;font-size:12px;}
+.mi-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start;}
+.mi-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto;}
+.mi-row{display:flex;align-items:center;gap:8px;border:1px solid #E5E7EB;border-radius:10px;padding:8px 10px;cursor:pointer;background:#fff;}
+.mi-row.on{border-color:#93C5FD;background:#EFF6FF;}
+.mi-row input{width:18px;height:18px;flex:0 0 auto;}
+.mi-row .mi-text{flex:1;min-width:0;}
+.mi-row .mi-text b{display:block;font-size:13px;}
+.mi-row .mi-text small{display:block;font-size:11px;color:#6B7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mi-row button{flex:0 0 auto;border:1px solid #D1D5DB;background:#fff;border-radius:8px;padding:5px 8px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;}
+.mi-preview canvas{width:100%;height:auto;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);background:#fff;}
+.mi-preview div{font-size:11px;color:#6B7280;text-align:center;margin-top:6px;}
+.mi-empty{padding:16px;text-align:center;color:#9CA3AF;font-size:13px;}
 .publish-btn{width:100%;padding:14px;background:#EA580C;color:#fff;border:none;border-radius:10px;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(234,88,12,.3);transition:background .15s;}
 .publish-btn:hover{background:#C2410C;}
 .publish-btn:disabled,.copy-btn:disabled{opacity:.55;cursor:default;box-shadow:none;}
@@ -392,6 +409,12 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
   .add-btn,.ghost-btn,.danger-btn{min-height:48px;font-size:14px;}
   .clean-btn{min-height:44px;font-size:13px;margin:10px 14px 12px;width:calc(100% - 28px);}
   .publish-box{margin:0 14px 16px;}
+  .menu-image-btn{margin:10px 14px 0;width:calc(100% - 28px);min-height:46px;font-size:14px;}
+  .mi-body{grid-template-columns:1fr;}
+  .mi-preview{order:-1;max-width:320px;margin:0 auto;width:100%;}
+  .mi-list{max-height:none;}
+  .mi-row{min-height:52px;}
+  .mi-row button{min-height:40px;padding:6px 12px;font-size:12px;}
   .publish-btn{min-height:52px;font-size:16px;}
   .publish-status{font-size:13px;}
   .origin-status{font-size:13px;}
@@ -546,6 +569,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <button class="add-btn" onclick="openEntryModal(null)">+ 새 날짜 추가</button>
       <button class="ghost-btn" onclick="openProofModal()">오타 검수</button>
     </div>
+    <button type="button" class="menu-image-btn" onclick="openMenuImageModal()">🖼 메뉴 이미지 받기 (상품 등록용)</button>
     <button class="clean-btn" onclick="cleanupPastEntries()">🗑 선택 월의 지나간 날짜 자동 삭제</button>
     <div class="publish-box">
       <button type="button" id="publish-btn" class="publish-btn" onclick="publishToHomepage()">🌐 홈페이지에 반영</button>
@@ -931,6 +955,32 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
   </div>
 </div>
 
+<div class="modal-bg" id="menu-image-modal" onclick="if(event.target===this)closeMenuImageModal()">
+  <div class="modal" style="width:min(720px,94vw);">
+    <div class="mh">
+      <h3>🖼 메뉴 이미지 받기</h3>
+      <button class="mx" onclick="closeMenuImageModal()">✕</button>
+    </div>
+    <div class="mb">
+      <div class="mini-help" style="margin:0 0 10px;">이 편집기의 식단 그대로 상품 등록용 이미지(1200×1200)를 만듭니다. 스크린샷이나 붙여넣기가 필요 없습니다. 받은 이미지는 글자가 잘리지 않았는지 꼭 열어 보세요.</div>
+      <div class="mi-tools">
+        <span id="mi-month"></span>
+        <button type="button" class="btn-sec" onclick="selectMenuImages('upcoming')">오늘 이후</button>
+        <button type="button" class="btn-sec" onclick="selectMenuImages('all')">전체</button>
+        <button type="button" class="btn-sec" onclick="selectMenuImages('none')">해제</button>
+      </div>
+      <div class="mi-body">
+        <div id="mi-list" class="mi-list"></div>
+        <div class="mi-preview"><canvas id="mi-canvas" width="1200" height="1200"></canvas><div id="mi-preview-label"></div></div>
+      </div>
+    </div>
+    <div class="mfoot" style="gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+      <button type="button" class="btn-sec" id="mi-share" onclick="shareMenuImages()" hidden>📱 사진으로 저장</button>
+      <button type="button" class="btn-pri" id="mi-download" onclick="downloadMenuImages()">선택한 날짜 받기</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-bg" id="proof-modal" onclick="if(event.target===this)closeProofModal()">
   <div class="modal" style="width:min(640px,94vw);">
     <div class="mh">
@@ -998,6 +1048,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="./assets/js/gemini-proxy.js?v=20261202-gemini"></script>
+<script src="./assets/js/menu-image.js?v=20261203-editor"></script>
 <script>
 const IC = {
   truck:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
@@ -3740,6 +3791,127 @@ function renderProofModal(){
   summary.textContent = month.title + ' 검사 결과 · 오류 ' + (counts.error||0) + ' / 주의 ' + (counts.warn||0) + ' / 자동정리 가능 ' + (counts.fix||0);
   list.innerHTML = proofIssuesCache.map(item=>'<div class="proof-item ' + item.type + '">' + escapeHtml(item.text) + '</div>').join('');
 }
+// ── 메뉴 이미지 받기 ─────────────────────────────────────────────────────
+// 예전에는 홈페이지 식단표를 긁어 메뉴 템플릿 생성기(템플릿.html)에 붙여넣고 날짜마다 받았다.
+// 이제 편집기 식단 그대로 같은 그림(assets/js/menu-image.js)을 그려 바로 받는다.
+let menuImageItems = [];
+let menuImagePreviewIndex = 0;
+function menuImageEntries(){
+  const month = getSelectedMonth();
+  return (month?.menuData || [])
+    .map(entry=>({entry, parsed:parseDateParts(entry.date, month.year, month.month)}))
+    .filter(item=>!shouldSkipMenuEntry(item.entry, month.year, month.month))
+    .sort((a,b)=>(a.parsed?.date || 0) - (b.parsed?.date || 0))
+    .map(item=>{
+      const today = new Date(); today.setHours(0,0,0,0);
+      return {entry:item.entry, menu:GjsMenuImage.fromEntry(item.entry), upcoming:!item.parsed || item.parsed.date >= today, checked:false};
+    });
+}
+async function openMenuImageModal(){
+  menuImageItems = menuImageEntries();
+  menuImageItems.forEach(item=>{ item.checked = item.upcoming; });
+  const first = menuImageItems.findIndex(item=>item.checked);
+  menuImagePreviewIndex = first >= 0 ? first : 0;
+  const month = getSelectedMonth();
+  document.getElementById('mi-month').textContent = (month?.title || '') + ' · ' + menuImageItems.length + '일';
+  const shareBtn = document.getElementById('mi-share');
+  if(shareBtn) shareBtn.hidden = !(navigator.canShare && navigator.share);
+  document.getElementById('menu-image-modal').classList.add('on');
+  renderMenuImageList();
+  await GjsMenuImage.ensureFonts();
+  renderMenuImagePreview();
+}
+function closeMenuImageModal(){
+  document.getElementById('menu-image-modal').classList.remove('on');
+}
+function renderMenuImageList(){
+  const list = document.getElementById('mi-list');
+  if(!menuImageItems.length){
+    list.innerHTML = '<div class="mi-empty">이 달에는 받을 식단이 없습니다.</div>';
+  } else {
+    list.innerHTML = menuImageItems.map((item, index)=>'<div class="mi-row' + (index === menuImagePreviewIndex ? ' on' : '') + '" onclick="previewMenuImage(' + index + ')">' +
+      '<input type="checkbox"' + (item.checked ? ' checked' : '') + ' onclick="event.stopPropagation();toggleMenuImage(' + index + ', this.checked)">' +
+      '<div class="mi-text"><b>' + escapeHtml(item.menu.date) + '</b><small>' + escapeHtml([item.menu.main1, item.menu.main2].filter(Boolean).join(' · ')) + '</small></div>' +
+      '<button type="button" onclick="event.stopPropagation();downloadOneMenuImage(' + index + ')">받기</button></div>').join('');
+  }
+  const count = menuImageItems.filter(item=>item.checked).length;
+  document.getElementById('mi-download').textContent = '선택한 ' + count + '개 받기';
+  document.getElementById('mi-download').disabled = !count;
+  const shareBtn = document.getElementById('mi-share');
+  if(shareBtn) shareBtn.disabled = !count;
+}
+function renderMenuImagePreview(){
+  const canvas = document.getElementById('mi-canvas');
+  const label = document.getElementById('mi-preview-label');
+  const item = menuImageItems[menuImagePreviewIndex];
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if(!item){ label.textContent = ''; return; }
+  ctx.drawImage(GjsMenuImage.render(item.menu), 0, 0);
+  label.textContent = '미리보기 · ' + GjsMenuImage.fileName(item.menu, null);
+}
+function previewMenuImage(index){
+  menuImagePreviewIndex = index;
+  renderMenuImageList();
+  renderMenuImagePreview();
+}
+function toggleMenuImage(index, checked){
+  if(menuImageItems[index]) menuImageItems[index].checked = checked;
+  renderMenuImageList();
+}
+function selectMenuImages(mode){
+  menuImageItems.forEach(item=>{ item.checked = mode === 'all' ? true : mode === 'upcoming' ? item.upcoming : false; });
+  renderMenuImageList();
+}
+function selectedMenuImages(){
+  return menuImageItems.map((item, index)=>({...item, index})).filter(item=>item.checked);
+}
+async function downloadOneMenuImage(index){
+  const item = menuImageItems[index];
+  if(!item) return;
+  await GjsMenuImage.ensureFonts();
+  await GjsMenuImage.download(GjsMenuImage.render(item.menu), GjsMenuImage.fileName(item.menu, null));
+}
+async function downloadMenuImages(){
+  const picked = selectedMenuImages();
+  if(!picked.length) return;
+  const button = document.getElementById('mi-download');
+  button.disabled = true;
+  try{
+    await GjsMenuImage.ensureFonts();
+    for(let i = 0; i < picked.length; i++){
+      button.textContent = (i + 1) + '/' + picked.length + ' 받는 중';
+      await GjsMenuImage.download(GjsMenuImage.render(picked[i].menu), GjsMenuImage.fileName(picked[i].menu, i));
+      await new Promise(resolve=>setTimeout(resolve, 300));
+    }
+    toast(picked.length + '개 이미지를 받았습니다. 글자가 잘리지 않았는지 확인해 주세요');
+  }catch(err){
+    console.error(err);
+    toast('이미지를 만들지 못했습니다: ' + (err.message || err));
+  }finally{
+    renderMenuImageList();
+  }
+}
+// 휴대폰: 여러 장을 한 번에 공유 → 「이미지 저장」으로 사진첩에 넣는다.
+async function shareMenuImages(){
+  const picked = selectedMenuImages();
+  if(!picked.length) return;
+  try{
+    await GjsMenuImage.ensureFonts();
+    const files = [];
+    for(let i = 0; i < picked.length; i++){
+      const blob = await GjsMenuImage.toBlob(GjsMenuImage.render(picked[i].menu));
+      files.push(new File([blob], GjsMenuImage.fileName(picked[i].menu, i), {type:'image/png'}));
+    }
+    if(!navigator.canShare({files})){ toast('이 기기는 사진으로 저장을 지원하지 않아 하나씩 받습니다'); await downloadMenuImages(); return; }
+    await navigator.share({files, title:'궁중수라간 메뉴 이미지'});
+  }catch(err){
+    if(err?.name === 'AbortError') return;
+    console.error(err);
+    toast('공유하지 못했습니다: ' + (err.message || err));
+  }
+}
+
 function openProofModal(){
   renderProofModal();
   document.getElementById('proof-modal').classList.add('on');

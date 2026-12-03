@@ -74,37 +74,15 @@
                     <div class="flex-1">
                         <div class="flex items-center justify-between mb-3">
                             <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <span class="text-blue-600">Step 1.</span> 식단표 텍스트 복사
+                                <span class="text-blue-600">Step 1.</span> 식단표 편집기에서 그 주 식단 확인
                             </h3>
                             <input type="checkbox" class="w-6 h-6 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer step-checkbox" data-target="card-1">
                         </div>
-                        <div class="text-slate-600 mb-4 step-content">
-                            전달받은 '궁중수라간 식단표' 원본 파일이나 게시글에서 업데이트할 날짜의 메뉴 텍스트를 드래그하여 복사(<kbd class="bg-slate-100 px-1 py-0.5 rounded border border-slate-300 text-sm">Ctrl</kbd>+<kbd class="bg-slate-100 px-1 py-0.5 rounded border border-slate-300 text-sm">C</kbd>)합니다.
-                        </div>
-                        
-                        <!-- UI Mockup: 식단표 원본 -->
-                        <div class="w-full bg-white border border-orange-200 rounded-xl shadow-sm p-5 max-w-sm mx-auto font-sans step-content">
-                            <div class="flex justify-between items-center mb-4 border-b border-gray-100 pb-3">
-                                <div class="text-xl font-bold text-gray-800">4/6 (월)</div>
-                                <div class="bg-orange-50 text-orange-600 px-3 py-1 rounded text-sm font-medium"><i class="ri-truck-line"></i> 4/7 (화) 도착</div>
-                            </div>
-                            <div class="space-y-4 px-2">
-                                <div class="font-bold text-lg text-amber-900 flex items-center gap-2"><i class="ri-restaurant-2-line"></i> 훈제오리볶음</div>
-                                <div class="font-medium text-amber-800 flex items-center gap-2 border-t border-dashed border-gray-200 pt-3"><i class="ri-bowl-line"></i> 꽃게된장찌개</div>
-                                <div class="flex items-start gap-2 text-gray-600">
-                                    <i class="ri-record-circle-line text-gray-300 mt-1"></i>
-                                    <ul class="space-y-2 text-[15px]">
-                                        <li>· 시래기된장무침</li>
-                                        <li>· 닭가슴살감자조림</li>
-                                        <li>· 오이지무침</li>
-                                        <li>· 고추장멸치볶음</li>
-                                    </ul>
-                                </div>
-                            </div>
-                            <div class="mt-5 bg-green-50 text-green-800 p-4 rounded-b-xl -mx-5 -mb-5 font-bold flex items-center gap-2 text-[15px]">
-                                <i class="ri-leaf-line text-lg"></i> 훈제오리샐러드 & 케이준드레싱
-                            </div>
-                        </div>
+                        <ul class="list-disc list-inside text-slate-600 mb-2 space-y-2 step-content">
+                            <li><a class="underline" href="./editor.html">식단표 편집기</a>를 열고 위에서 그 달을 고릅니다.</li>
+                            <li>📋 목록에 이미지로 만들 날짜의 메인·국·반찬·샐러드가 맞게 들어 있는지 봅니다. 틀린 곳은 ✏️로 고칩니다.</li>
+                            <li>예전처럼 홈페이지 식단표 글씨를 긁어 붙여넣거나 스크린샷을 찍을 필요가 없습니다. 편집기 식단이 그대로 이미지가 됩니다.</li>
+                        </ul>
                     </div>
                 </article>
 
@@ -113,60 +91,15 @@
                     <div class="flex-1">
                         <div class="flex items-center justify-between mb-3">
                             <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <span class="text-blue-600">Step 2.</span> 메뉴 템플릿 생성기 입력
+                                <span class="text-blue-600">Step 2.</span> 「🖼 메뉴 이미지 받기」에서 날짜 고르기
                             </h3>
                             <input type="checkbox" class="w-6 h-6 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer step-checkbox" data-target="card-2">
                         </div>
-                        <ul class="list-disc list-inside text-slate-600 mb-4 space-y-2 step-content">
-                            <li>메뉴 템플릿 생성기에 접속합니다.</li>
-                            <li>왼쪽 <strong>'빠른 텍스트 붙여넣기'</strong> 입력창에 복사한 식단표를 그대로 붙여넣기(<kbd class="bg-slate-100 px-1 py-0.5 rounded border border-slate-300 text-sm">Ctrl</kbd>+<kbd class="bg-slate-100 px-1 py-0.5 rounded border border-slate-300 text-sm">V</kbd>) 합니다.</li>
-                            <li>입력창 우측 상단의 ✨<strong>[마법 자동분류]</strong> 버튼을 클릭합니다.</li>
+                        <ul class="list-disc list-inside text-slate-600 mb-2 space-y-2 step-content">
+                            <li>📋 목록 아래 파란 <strong>[🖼 메뉴 이미지 받기 (상품 등록용)]</strong> 버튼을 누릅니다.</li>
+                            <li>그 달 날짜가 날짜순으로 나오고, <strong>오늘 이후 날짜</strong>가 미리 체크되어 있습니다. 휴무일은 나오지 않습니다.</li>
+                            <li>날짜를 누르면 오른쪽(휴대폰은 위)에 실제 이미지 미리보기가 나옵니다. [오늘 이후]·[전체]·[해제]로 한꺼번에 고를 수 있습니다.</li>
                         </ul>
-                        
-                        <!-- UI Mockup: 메뉴 템플릿 생성기 -->
-                        <div class="w-full border border-gray-200 rounded-xl shadow-sm bg-gray-50 flex flex-col md:flex-row overflow-hidden text-sm step-content font-sans">
-                            <!-- Left panel -->
-                            <div class="w-full md:w-3/5 p-5 bg-white border-r border-gray-100">
-                                <div class="flex justify-between items-center mb-3">
-                                    <span class="font-bold text-blue-600 flex items-center gap-1"><i class="ri-image-edit-line"></i> 메뉴 이미지 제작</span>
-                                </div>
-                                
-                                <div class="border border-blue-100 rounded-lg p-3 mb-4 bg-white relative">
-                                    <div class="flex justify-between items-center mb-2">
-                                        <span class="font-bold text-blue-500 text-xs flex items-center gap-1"><i class="ri-link"></i> 빠른 텍스트 붙여넣기</span>
-                                        <span class="text-[10px] bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-bold">마법 자동분류 ✨</span>
-                                    </div>
-                                    <div class="text-gray-400 h-16 text-xs bg-white">홈페이지 식단표 글씨를 드래그해서 여기에 통째로 붙여넣어보세요!</div>
-                                </div>
-                                
-                                <div class="grid grid-cols-2 gap-3 mb-3">
-                                    <div><label class="text-xs text-gray-500 block mb-1">날짜</label><div class="w-full border border-gray-200 rounded p-2 text-gray-700 bg-white">4/17 (금)</div></div>
-                                    <div><label class="text-xs text-gray-500 block mb-1">배송 정보</label><div class="w-full border border-gray-200 rounded p-2 text-gray-700 bg-white">4/18 (토) 도착</div></div>
-                                </div>
-                                <div class="mb-3"><label class="text-xs text-gray-500 block mb-1">메인</label><div class="w-full border border-gray-200 rounded p-2 text-gray-700 bg-white">중화비빔덮밥소스</div></div>
-                                <div class="mb-3"><label class="text-xs text-gray-500 block mb-1">국물</label><div class="w-full border border-gray-200 rounded p-2 text-gray-700 bg-white">우거지된장국</div></div>
-                                <div class="mb-3">
-                                    <label class="text-xs text-gray-500 block mb-1">반찬 (줄바꿈으로 구분)</label>
-                                    <div class="w-full border border-gray-200 rounded p-2 text-gray-700 bg-white h-24 overflow-hidden text-xs leading-relaxed">만두탕수<br>꽃맛살오이무침<br>해파리냉채<br>쑥갓무침</div>
-                                </div>
-                                <div><label class="text-xs text-gray-500 block mb-1">하단 메뉴 (샐러드 등)</label><div class="w-full border border-gray-200 rounded p-2 text-gray-700 bg-white">에그마요샐러드 & 사우전드드레싱</div></div>
-                            </div>
-                            <!-- Right panel (Preview) -->
-                            <div class="w-full md:w-2/5 p-5 flex flex-col items-center justify-center bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+PHBhdGggZD0iTTEgMWgydjExem0xMCAwaDJ2MmgtMnoiIGZpbGw9IiNmM2Y0ZjYiIGZpbGwtb3BhY2l0eT0iMC40Ii8+PC9zdmc+')] relative">
-                                <div class="text-[11px] text-gray-500 mb-3 absolute top-6 flex items-center gap-1"><i class="ri-sparkling-fill text-yellow-400"></i> 미리보기</div>
-                                <div class="bg-white rounded-lg shadow-sm w-[220px] p-4 mt-8 border border-gray-100 pointer-events-none">
-                                    <div class="font-bold border-b border-gray-100 pb-3 mb-3 flex justify-between items-center text-sm">4/17 (금) <span class="text-[10px] text-orange-600 bg-orange-50 px-1.5 py-1 rounded flex items-center gap-1"><i class="ri-truck-line"></i> 4/18 (토) 도착</span></div>
-                                    <div class="text-[13px] font-bold mb-3 flex items-start gap-2"><span class="bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap mt-0.5">메인</span> 중화비빔덮밥소스</div>
-                                    <div class="text-[13px] font-bold mb-3 flex items-start gap-2 border-b border-dashed border-gray-200 pb-3"><span class="bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap mt-0.5">국물</span> 우거지된장국</div>
-                                    <div class="text-[13px] text-gray-600 flex items-start gap-2">
-                                        <span class="bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap mt-0.5">반찬</span>
-                                        <ul class="space-y-1 text-xs"><li>· 만두탕수</li><li>· 꽃맛살오이무침</li><li>· 해파리냉채</li><li>· 쑥갓무침</li></ul>
-                                    </div>
-                                    <div class="mt-4 bg-green-50 text-green-700 p-2 rounded text-[11px] font-bold flex items-center gap-1"><span class="bg-green-100 text-green-700 px-1 rounded text-[10px]">샐러드</span> 에그마요샐러드...</div>
-                                </div>
-                                <div class="mt-4 bg-[#2563eb] text-white rounded-full px-5 py-2 text-[13px] font-bold flex items-center gap-1 shadow-sm"><i class="ri-download-2-line"></i> 심플 이미지 다운로드</div>
-                            </div>
-                        </div>
                     </div>
                 </article>
 
@@ -180,8 +113,9 @@
                             <input type="checkbox" class="w-6 h-6 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer step-checkbox" data-target="card-3">
                         </div>
                         <ul class="list-disc list-inside text-slate-600 mb-4 space-y-2 step-content">
-                            <li>오른쪽 미리보기 화면에 메뉴가 예쁘게 잘 분류되어 들어갔는지 확인합니다.</li>
-                            <li>이상이 없다면 하단의 파란색 <strong>[심플 이미지 다운로드]</strong> 버튼을 클릭하여 이미지를 PC에 저장합니다.</li>
+                            <li>아래 주황색 <strong>[선택한 N개 받기]</strong>를 누르면 고른 날짜가 한 장씩 저장됩니다(1200×1200 PNG, 이름은 <code>메뉴_01_127월.png</code> 처럼).</li>
+                            <li>한 장만 필요하면 그 날짜 옆 <strong>[받기]</strong>를 누릅니다.</li>
+                            <li>휴대폰에서 <strong>[📱 사진으로 저장]</strong>이 보이면, 눌러서 「이미지 저장」을 고르면 고른 날짜가 한 번에 사진첩에 들어갑니다.</li>
                         </ul>
                         
                         <!-- Warning Box -->
@@ -228,7 +162,7 @@
                             </div>
                             
                             <div class="mt-8 bg-[#2563eb] text-white rounded-full px-8 py-3 text-[14px] font-bold flex items-center gap-2 shadow-md">
-                                <i class="ri-download-2-line text-lg"></i> 심플 이미지 다운로드
+                                <i class="ri-download-2-line text-lg"></i> 선택한 날짜 받기
                             </div>
                         </div>
                     </div>
