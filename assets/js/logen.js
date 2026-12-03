@@ -272,6 +272,38 @@ async function inquireSingleLogenSlipNo(customerId, shipDate){
   }
 }
 
+// 「로젠 연결 확인」 결과 문구. 로젠은 등록된 고정 IP 에서 온 요청만 받으므로
+// 서버가 나가는 IP 와 로젠 응답을 같이 보여 준다.
+function logenCheckMessage(data){
+  const d = data || {};
+  const ip = d.egressIp || '알 수 없음';
+  const expected = d.expectedIp || '';
+  const lines = [];
+  if(d.ipMatches && d.logenOk){
+    lines.push('✅ 로젠 연결 정상');
+    lines.push(`나가는 IP: ${ip} (로젠에 등록된 IP와 같음)`);
+  }else{
+    lines.push('⚠ 로젠 연결에 문제가 있습니다');
+    lines.push(d.ipMatches
+      ? `나가는 IP: ${ip} (등록된 IP와 같음)`
+      : `나가는 IP: ${ip} — 로젠에 등록된 IP(${expected})와 다릅니다`);
+    if(d.ipError) lines.push(`IP 확인 실패: ${d.ipError}`);
+    if(!d.logenOk) lines.push(`로젠 응답: ${d.logenError || [d.sttsCd, d.sttsMsg].filter(Boolean).join(' ') || '실패'}`);
+    lines.push('이 상태에서는 로젠 전송·송장 조회가 안 될 수 있습니다.');
+  }
+  if(d.env) lines.push(`로젠 환경: ${d.env}`);
+  return lines.join('\n');
+}
+
+async function checkLogenConnection(){
+  try{
+    const data = await postLogenApi('/api/logen/check', {});
+    alert(logenCheckMessage(data));
+  }catch(e){
+    alert('로젠 연결 확인 실패: '+(e.message||e));
+  }
+}
+
 async function ackLogenChange(customerId, shipDate){
   const c = custs.find(x => x.id === customerId);
   if(!c) return;

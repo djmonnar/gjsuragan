@@ -328,8 +328,12 @@ exports.api = onRequest({
   region: 'asia-northeast3',
   invoker: 'public',
   secrets: [logenSecretKey, logenHealthToken],
-  vpcConnector: 'projects/gjsuragan-60505/locations/asia-northeast3/connectors/gjsuragan-seoul-connector',
-  vpcConnectorEgressSettings: 'ALL_TRAFFIC'
+  // 로젠은 고정 IP(LOGEN_EGRESS_IP)에서 온 요청만 받는다. 함수가 VPC 로 바로 나가고(Direct VPC),
+  // VPC 의 Cloud NAT 가 그 고정 IP 를 붙인다. 예전에는 서버리스 VPC 커넥터를 거쳤는데,
+  // 커넥터는 쓰든 안 쓰든 서버 2대가 늘 켜져 있어 그 값이 서버비 대부분이었다.
+  // 커넥터와 같이 쓸 수 없다. 값을 바꾸면 .github/workflows/logen-egress.yml 도 같이 바꾼다(테스트가 대조).
+  networkInterface: { network: 'default', subnetwork: 'default' },
+  vpcEgress: 'ALL_TRAFFIC'
 }, async (req, res) => {
   setCorsHeaders(res);
   const pathname = new URL(req.url, 'https://gjsuragan.local').pathname;
@@ -370,6 +374,11 @@ exports.api = onRequest({
     const user = pathname === '/api/route/optimize' || pathname === '/route/optimize'
       ? await verifyRouteRequest(req)
       : await verifyAdminRequest(req);
+    if (pathname === '/api/logen/check' || pathname === '/logen/check') {
+      const result = await handleLogenConnectionCheck();
+      sendJson(res, 200, { ok: true, ...result });
+      return;
+    }
     if (pathname === '/api/logen/register-orders' || pathname === '/logen/register-orders') {
       const result = await handleLogenRegister(req.body || {}, user);
       sendJson(res, 200, { ok: true, ...result });
@@ -447,6 +456,38 @@ function sendJson(res, status, body) {
   res.status(status).json(body);
 }
 
+// 로젠 화이트리스트에 등록된 IP. Cloud NAT 에 묶인 고정 IP(gjs-logen-nat-ip)와 같다.
+// 이 IP 를 반납하거나 바꾸면 로젠에 다시 등록해야 한다.
+const LOGEN_EGRESS_IP = '34.50.34.252';
+
+async function currentEgressIp() {
+  const ipResponse = await fetch('https://api.ipify.org?format=json');
+  if (!ipResponse.ok) throw new Error(`Egress IP check failed: HTTP ${ipResponse.status}`);
+  const { ip = '' } = await ipResponse.json();
+  return String(ip || '');
+}
+
+// 관리자 화면 「로젠 연결 확인」. 함수가 어떤 IP 로 나가는지와 로젠이 그 IP 를 받아 주는지
+// (계약 운임 조회, 읽기만 한다)를 함께 본다. 실패해도 오류로 끊지 않고 무엇이 틀렸는지 돌려준다.
+async function handleLogenConnectionCheck() {
+  let egressIp = '';
+  let ipError = '';
+  try {
+    egressIp = await currentEgressIp();
+  } catch (error) {
+    ipError = String(error.message || error).slice(0, 200);
+  }
+  const result = { egressIp, expectedIp: LOGEN_EGRESS_IP, ipMatches: egressIp === LOGEN_EGRESS_IP, ipError };
+  try {
+    const fares = await logenClient.contractFares();
+    return { ...result, logenOk: fares.ok === true, env: fares.env || '', sttsCd: fares.sttsCd || '', sttsMsg: String(fares.sttsMsg || '').slice(0, 200), logenError: '' };
+  } catch (error) {
+    const cause = error.cause || {};
+    const causeText = [cause.code, cause.message].filter(Boolean).join(' ');
+    return { ...result, logenOk: false, env: '', sttsCd: '', sttsMsg: '', logenError: `${error.message || error}${causeText ? ` (${causeText})` : ''}`.slice(0, 300) };
+  }
+}
+
 async function handleLogenHealth(req) {
   const expected = String(process.env.LOGEN_HEALTH_TOKEN || '').trim();
   const given = String(req.get('x-logen-health-token') || req.body?.token || '').trim();
@@ -455,9 +496,7 @@ async function handleLogenHealth(req) {
     error.status = 403;
     throw error;
   }
-  const ipResponse = await fetch('https://api.ipify.org?format=json');
-  if (!ipResponse.ok) throw new Error(`Egress IP check failed: HTTP ${ipResponse.status}`);
-  const { ip: egressIp = '' } = await ipResponse.json();
+  const egressIp = await currentEgressIp();
   try {
     const result = await logenClient.contractFares();
     return { egressIp, ...result };

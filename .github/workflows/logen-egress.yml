@@ -1,0 +1,67 @@
+name: Logen Egress
+
+# 로젠 고정 IP 통로(api 함수 → Cloud NAT 34.50.34.252)를 보고 바꾼다.
+# Actions 탭 → 왼쪽 "Logen Egress" → 오른쪽 "Run workflow" → mode 고르고 초록 "Run workflow".
+#   status            지금 상태만 본다. 아무것도 바꾸지 않는다.
+#   switch            api 함수를 서버리스 VPC 커넥터에서 Direct VPC 로 옮긴다(고정 IP 그대로).
+#   rollback          커넥터로 되돌린다. 커넥터를 지우기 전에만 된다.
+#   delete-connector  관리자 화면 「로젠 연결 확인」이 정상이면 옛 커넥터를 지운다.
+# 자세한 순서: docs/logen-egress.md
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'status = 상태만, switch = 새 통로로 옮기기, rollback = 되돌리기, delete-connector = 옛 커넥터 지우기'
+        required: true
+        default: 'status'
+        type: choice
+        options:
+          - status
+          - switch
+          - rollback
+          - delete-connector
+
+permissions:
+  contents: read
+
+# Deploy Functions 와 같은 그룹이라 api 배포와 겹쳐 돌지 않는다.
+concurrency:
+  group: deploy-functions
+  cancel-in-progress: false
+
+env:
+  FIREBASE_PROJECT_ID: gjsuragan-60505
+
+jobs:
+  egress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Write service account key
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT 시크릿이 없습니다."
+            exit 1
+          fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/service-account.json"
+
+      # 이 저장소는 공개라 로그도 공개된다. 토큰은 가리고 출력하지 않는다.
+      - name: Run
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/service-account.json"
+          gcloud config set project "$FIREBASE_PROJECT_ID"
+          GCP_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+          echo "::add-mask::$GCP_ACCESS_TOKEN"
+          export GCP_ACCESS_TOKEN
+          python3 scripts/logen-egress.py "$MODE"
+
+      - name: Remove service account key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/service-account.json"
