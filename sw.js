@@ -1,4 +1,4 @@
-const CACHE = 'gjsuragan-v117-gemini-proxy';
+const CACHE = 'gjsuragan-v118-weekly-menu';
 const PRECACHE = [
   './customer.html',
   './admin.html',

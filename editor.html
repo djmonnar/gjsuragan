@@ -122,6 +122,7 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .ai-big-btn{padding:14px 16px;border:none;border-radius:12px;background:#EA580C;color:#fff;font-family:inherit;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 8px 20px rgba(234,88,12,.22);}
 .ai-big-btn:hover{background:#C2410C;}
 .ai-advanced{display:block;border-bottom:1px solid #F3F4F6;background:#fff;}
+.ai-advanced[hidden]{display:none;}
 .ai-advanced summary{list-style:none;padding:12px 16px;cursor:pointer;font-size:12px;font-weight:900;color:#9A3412;display:flex;justify-content:space-between;align-items:center;}
 .ai-advanced summary::-webkit-details-marker{display:none;}
 .ai-advanced summary:after{content:'열기';font-size:10px;color:#9CA3AF;}
@@ -157,7 +158,26 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 /* 홈페이지에 반영: 누를 때만 홈페이지(아임웹) 식단표가 바뀐다 */
 .publish-box{margin:0 16px 16px;display:flex;flex-direction:column;gap:8px;}
 /* 메뉴 이미지 받기 */
-.menu-image-btn{margin:10px 16px 0;padding:10px;width:calc(100% - 32px);background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;color:#1D4ED8;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;}
+/* 목록 탭 도구 묶음: 이미지 만들기(메뉴 이미지·주간 식단표) · 홈페이지 */
+.tool-sec{margin:14px 16px 0;}
+.tool-ttl{font-size:11px;font-weight:900;color:#9CA3AF;letter-spacing:.02em;margin:0 0 6px 2px;}
+.tool-ttl.publish-ttl{margin:4px 18px 6px;}
+.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.tool-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:10px;font-family:inherit;text-align:left;cursor:pointer;transition:all .15s;}
+.tool-btn b{font-size:13px;font-weight:800;}
+.tool-btn small{font-size:11px;font-weight:600;opacity:.75;}
+.menu-image-btn{background:#EFF6FF;border:1px solid #BFDBFE;color:#1D4ED8;}
+.menu-image-btn:hover{background:#DBEAFE;}
+.weekly-menu-btn{background:#FFFBEB;border:1px solid #FDE68A;color:#B45309;}
+.weekly-menu-btn:hover{background:#FEF3C7;}
+/* 주간 식단표 창: 미리보기는 실제로 그림을 만드는 iframe(860×1100)을 줄여서 보여 준다 */
+.wm-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.wm-tools select{flex:1;min-width:0;padding:9px 10px;border:1px solid #D1D5DB;border-radius:8px;font-family:inherit;font-size:13px;font-weight:700;background:#fff;}
+.wm-stage{position:relative;width:100%;max-width:440px;margin:0 auto;aspect-ratio:860/1100;overflow:hidden;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.08);background:#FAF8F5;}
+.wm-stage iframe{position:absolute;top:0;left:0;width:860px;height:1100px;border:0;transform-origin:0 0;pointer-events:none;}
+.wm-status{font-size:12px;color:#6B7280;text-align:center;margin-top:8px;line-height:1.55;}
+.wm-status.is-error{color:#DC2626;font-weight:700;}
+.wm-empty{padding:24px;text-align:center;color:#9CA3AF;font-size:13px;}
 .mi-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
 .mi-tools span{font-weight:800;margin-right:auto;}
 .mi-tools .btn-sec{padding:6px 10px;font-size:12px;}
@@ -273,8 +293,6 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .program-foot-note{margin-top:14px;background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;padding:11px 12px;color:#9A3412;font-size:12px;line-height:1.55;}
 @media(max-width:768px){.program-hero{grid-template-columns:1fr;text-align:center;}.program-mark{margin:0 auto;}.program-grid{grid-template-columns:1fr;}.program-card{grid-template-columns:44px 1fr auto;padding:12px;}}
 
-#proof-summary{font-size:13px;font-weight:700;color:#374151;margin-bottom:12px;}
-#proof-list{display:flex;flex-direction:column;gap:8px;}
 .proof-item{border:1px solid #E5E7EB;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.6;background:#fff;}
 .proof-item.error{border-color:#FECACA;background:#FEF2F2;color:#991B1B;}
 .proof-item.warn{border-color:#FDE68A;background:#FFFBEB;color:#92400E;}
@@ -409,6 +427,9 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
   .add-btn,.ghost-btn,.danger-btn{min-height:48px;font-size:14px;}
   .clean-btn{min-height:44px;font-size:13px;margin:10px 14px 12px;width:calc(100% - 28px);}
   .publish-box{margin:0 14px 16px;}
+  .tool-sec{margin:14px 14px 0;}
+  .tool-ttl.publish-ttl{margin:4px 16px 6px;}
+  .tool-btn{min-height:56px;}
   .menu-image-btn{margin:10px 14px 0;width:calc(100% - 28px);min-height:46px;font-size:14px;}
   .mi-body{grid-template-columns:1fr;}
   .mi-preview{order:-1;max-width:320px;margin:0 auto;width:100%;}
@@ -474,18 +495,13 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
         <div class="program-mark"></div>
         <div>
           <h2>오늘 작업할 프로그램을 바로 열어주세요</h2>
-          <p>상세페이지, 원산지, 배송관리, 월식도시락, 식단표 전송, 일회주문 이미지 제작까지 자주 쓰는 도구를 한 곳에 모았습니다.</p>
+          <p>원산지, 배송관리, 월식도시락까지 자주 쓰는 화면을 모았습니다. 메뉴 이미지·주간 식단표는 이 편집기 「📋 메뉴 목록」에서 바로 만듭니다.</p>
         </div>
       </div>
       <div class="program-grid">
         <a class="program-card feature" href="https://djmonnar.github.io/gjsuragan/links.html" target="_blank" rel="noopener">
           <div class="program-icon">링</div>
           <div><b>전체 업무 링크 모음</b><span>고객 공유용, 운영 관리, 제작 도구, 매뉴얼 링크를 한 화면에서 확인</span></div>
-          <div class="program-arrow">›</div>
-        </a>
-        <a class="program-card" href="https://djmonnar.github.io/gjsuragan/menu.html" target="_blank" rel="noopener">
-          <div class="program-icon">상</div>
-          <div><b>상세페이지 만들기</b><span>반찬배송·상품 상세페이지 제작</span></div>
           <div class="program-arrow">›</div>
         </a>
         <a class="program-card" href="https://www.notion.so/2fec43094c8980818b2de393419e56a9" target="_blank" rel="noopener">
@@ -508,22 +524,10 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
           <div><b>월식도시락 고객앱</b><span>고객 주문·확인용 화면</span></div>
           <div class="program-arrow">›</div>
         </a>
-        <a class="program-card" href="https://djmonnar.github.io/gjsuraganmenu/" target="_blank" rel="noopener">
-          <div class="program-icon">식</div>
-          <div><b>식단표 원산지 자동보내기</b><span>식단표와 원산지 전송 업무</span></div>
-          <div class="program-arrow">›</div>
-        </a>
-        <a class="program-card" href="https://djmonnar.github.io/gjsuragan/%ED%85%9C%ED%94%8C%EB%A6%BF.html" target="_blank" rel="noopener">
-          <div class="program-icon">일</div>
-          <div><b>일회주문 이미지제작</b><span>일회 주문 안내 이미지 제작</span></div>
-          <div class="program-arrow">›</div>
-        </a>
       </div>
-      <div class="program-foot-note">닫은 뒤에도 오른쪽 상단의 업무 링크 버튼으로 다시 열 수 있습니다.</div>
     </div>
     <div class="mfoot">
-      <button class="btn-sec" onclick="hideProgramLinksToday()">오늘 다시 보지 않기</button>
-      <button class="btn-pri" onclick="closeProgramLinksPopup()">편집 시작하기</button>
+      <button class="btn-pri" onclick="closeProgramLinksPopup()">닫기</button>
     </div>
   </div>
 </div>
@@ -531,7 +535,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
 <div id="sidebar">
   <div id="sidebar-header">
     <div class="hdr-row"><h1>🍲 <span class="hdr-full">궁중수라간 멀티월 </span>식단표 편집기</h1><button type="button" id="cloud-chip" class="cloud-chip is-off" onclick="saveToCloudNowManual()" disabled>☁ 로그인 전</button></div>
-    <p>월 추가·삭제 / 선택한 월 편집 / 스크린샷 인식 / 오타 검수 · 고치면 Firebase 에 저절로 저장되고, 「홈페이지에 반영」을 눌러야 홈페이지에 보입니다</p>
+    <p>고치면 Firebase 에 저절로 저장되고, 「홈페이지에 반영」을 눌러야 홈페이지에 보입니다</p>
     <div id="firebase-user-badge" class="firebase-user-badge">Firebase 로그인 확인 중</div>
   </div>
 
@@ -561,16 +565,21 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <span id="day-count">0개</span>
       <div class="right-tools">
         <span id="month-badge" style="font-size:13px;font-weight:700;color:#EA580C;"></span>
-        <button class="ibtn" title="오타 검수" onclick="openProofModal()">🔍</button>
       </div>
     </div>
     <div id="day-list"></div>
     <div class="action-row">
       <button class="add-btn" onclick="openEntryModal(null)">+ 새 날짜 추가</button>
-      <button class="ghost-btn" onclick="openProofModal()">오타 검수</button>
     </div>
-    <button type="button" class="menu-image-btn" onclick="openMenuImageModal()">🖼 메뉴 이미지 받기 (상품 등록용)</button>
+    <div class="tool-sec">
+      <div class="tool-ttl">이미지 만들기</div>
+      <div class="tool-grid">
+        <button type="button" class="tool-btn menu-image-btn" onclick="openMenuImageModal()"><b>🖼 메뉴 이미지</b><small>상품 등록용 · 하루 한 장</small></button>
+        <button type="button" class="tool-btn weekly-menu-btn" onclick="openWeeklyMenuModal()"><b>🗓 주간 식단표</b><small>상세페이지용 · 월~금</small></button>
+      </div>
+    </div>
     <button class="clean-btn" onclick="cleanupPastEntries()">🗑 선택 월의 지나간 날짜 자동 삭제</button>
+    <div class="tool-ttl publish-ttl">홈페이지</div>
     <div class="publish-box">
       <button type="button" id="publish-btn" class="publish-btn" onclick="publishToHomepage()">🌐 홈페이지에 반영</button>
       <div id="publish-status" class="publish-status is-off">Firebase 에 로그인하면 홈페이지 반영 상태를 보여 줍니다.</div>
@@ -634,7 +643,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       </div>
     </div>
 
-    <details class="ai-advanced">
+    <details class="ai-advanced" hidden>
       <summary>고급 AI 설정</summary>
     <div class="imp-sec">
       <h3>🤖 AI 월간 식단 생성</h3>
@@ -721,7 +730,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <div id="ai-warnings" style="margin-top:10px;"></div>
     </div>
 
-    <details class="ai-advanced">
+    <details class="ai-advanced" hidden>
       <summary>문제 확인용 JSON</summary>
       <div class="imp-sec">
         <h3>🧾 전체 결과 JSON</h3>
@@ -767,8 +776,6 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <div id="firebase-status" class="firebase-status-box warn">로그인 전입니다.</div>
       <div id="firebase-realtime-status" class="firebase-status-box warn">Firebase 에 로그인하면 식단표를 불러옵니다.</div>
       <div class="ai-result-actions">
-        <button class="btn-pri" onclick="saveToCloudNowManual()">지금 저장</button>
-        <button class="btn-sec" onclick="reloadFromCloud()">Firebase 에서 다시 불러오기</button>
         <button class="btn-sec" onclick="firebaseLogout()">로그아웃</button>
       </div>
     </div>
@@ -779,9 +786,8 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
   <div id="prev-bar">
     <h2>실시간 미리보기</h2>
   <div class="preview-actions">
-      <button class="copy-btn alt" onclick="showProgramLinksPopup(true)">업무 링크</button>
+      <button class="copy-btn alt" onclick="showProgramLinksPopup()">업무 링크</button>
       <button class="copy-btn" onclick="openAiCreateModal()">AI 식단 만들기</button>
-      <button class="copy-btn alt" onclick="openProofModal()">오타 검수</button>
       <button type="button" class="copy-btn" id="publish-btn-top" onclick="publishToHomepage()">🌐 홈페이지에 반영</button>
     </div>
   </div>
@@ -981,25 +987,23 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
   </div>
 </div>
 
-<div class="modal-bg" id="proof-modal" onclick="if(event.target===this)closeProofModal()">
-  <div class="modal" style="width:min(640px,94vw);">
+<div class="modal-bg" id="weekly-menu-modal" onclick="if(event.target===this)closeWeeklyMenuModal()">
+  <div class="modal" style="width:min(560px,94vw);">
     <div class="mh">
-      <h3>오타 / 형식 검수</h3>
-      <button class="mx" onclick="closeProofModal()">✕</button>
+      <h3>🗓 주간 식단표 받기</h3>
+      <button class="mx" onclick="closeWeeklyMenuModal()">✕</button>
     </div>
     <div class="mb">
-      <div style="font-size:11px;color:#9CA3AF;line-height:1.65;margin-bottom:12px;">기본 검수는 형식/빈칸/날짜를 확인합니다. AI 검수를 누르면 Gemini 가 메뉴명 오타, 띄어쓰기, 표기 통일까지 검수하고 수정안도 반영할 수 있습니다.</div>
-      <div id="proof-summary"></div>
-      <div id="proof-list"></div>
-    </div>
-    <div class="mfoot" style="gap:8px;flex-wrap:wrap;justify-content:space-between;">
-      <button class="btn-sec" onclick="runProofread()">기본 검사</button>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-        <button class="btn-sec" onclick="runAiProofread()">Gemini AI 검수</button>
-        <button class="btn-pri" onclick="applyAiProofread()">AI 수정 반영</button>
-        <button class="btn-sec" onclick="applySafeAutofix()">안전한 자동 정리</button>
-        <button class="btn-sec" onclick="closeProofModal()">닫기</button>
+      <div class="mini-help" style="margin:0 0 10px;">상세페이지에 넣는 「주간 수라상 식단표」 그림(1720×2200)을 이 편집기 식단 그대로 만듭니다. 이미지를 올리거나 다시 칠 필요가 없습니다. 휴무일은 휴무 카드, 식단이 없는 날은 「공란」으로 나옵니다.</div>
+      <div class="wm-tools">
+        <select id="wm-week" onchange="renderWeeklyMenuPreview()" aria-label="주 고르기"></select>
       </div>
+      <div id="wm-stage" class="wm-stage"><iframe id="wm-frame" title="주간 식단표 미리보기"></iframe></div>
+      <div id="wm-status" class="wm-status"></div>
+    </div>
+    <div class="mfoot" style="gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+      <button type="button" class="btn-sec" id="wm-share" onclick="shareWeeklyMenu()" hidden>📱 사진으로 저장</button>
+      <button type="button" class="btn-pri" id="wm-download" onclick="downloadWeeklyMenu()">PNG 받기</button>
     </div>
   </div>
 </div>
@@ -1049,6 +1053,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="./assets/js/gemini-proxy.js?v=20261202-gemini"></script>
 <script src="./assets/js/menu-image.js?v=20261203-editor"></script>
+<script src="./assets/js/weekly-menu.js?v=20261203-weekly"></script>
 <script>
 const IC = {
   truck:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
@@ -1067,8 +1072,6 @@ const FIREBASE_ADMIN_EMAIL = 'sun1562@naver.com';
 const FIREBASE_EDITOR_DOC_ID = 'current';
 // Firebase 에 아직 못 올린 변경만 이 기기에 잠시 둔다. 올리면 지운다. 화면은 늘 Firebase 것을 본다.
 const UNSAVED_KEY = 'ksura_editor_unsaved_v1';
-const PROGRAM_LINKS_SEEN_KEY = 'ksura_program_links_seen_session_v1';
-const PROGRAM_LINKS_HIDE_TODAY_KEY = 'ksura_program_links_hide_today_v1';
 const FIREBASE_CLIENT_ID = (() => {
   let id = sessionStorage.getItem('ksura_firebase_client_id');
   if(!id){
@@ -1222,8 +1225,6 @@ function normalizeLoadedState(parsed){
 let state = buildDefaultState();
 let activeEntryId = null;
 let activeEntryMonthId = null;
-let proofIssuesCache = [];
-let aiProofResultCache = null;
 let aiMonthlyResultCache = null;
 
 // 예전에는 식단표를 이 기기(localStorage)에 두었다. 지금은 Firebase 가 원본이고, 예전 것은 처음 열 때 한 번만 확인한다.
@@ -1585,15 +1586,6 @@ function loadFromCloud(force){
   return cloudLoadPromise;
 }
 
-function reloadFromCloud(){
-  if((cloudDirty || cloudSaving) && !confirm('아직 Firebase 에 저장하지 못한 변경이 있습니다.\n버리고 Firebase 에 저장된 식단표를 다시 불러올까요?')) return;
-  cloudDirty = false;
-  clearTimeout(cloudSaveTimer);
-  cloudSaveTimer = null;
-  localStorage.removeItem(UNSAVED_KEY);
-  loadFromCloud(true);
-}
-
 function startCloudListener(){
   if(firebaseRealtimeUnsub || !cloudReady || !fbDb || !fbUser || fbUser.email !== FIREBASE_ADMIN_EMAIL) return;
   startPublishedListener();
@@ -1757,38 +1749,18 @@ function showFirebaseAuthScreen(){
   if(screen) screen.classList.add('on');
 }
 
-function getTodayKey(){
-  const now = new Date();
-  return now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
-}
-function showProgramLinksPopup(force){
-  const modal = document.getElementById('program-links-modal');
-  const authScreen = document.getElementById('firebase-auth-screen');
-  if(!modal) return;
-  if(authScreen?.classList.contains('on') && !force) return;
-  if(!force){
-    if(sessionStorage.getItem(PROGRAM_LINKS_SEEN_KEY) === '1') return;
-    if(localStorage.getItem(PROGRAM_LINKS_HIDE_TODAY_KEY) === getTodayKey()) return;
-    sessionStorage.setItem(PROGRAM_LINKS_SEEN_KEY, '1');
-  }
-  modal.classList.add('on');
+// 업무 링크 창은 오른쪽 위 「업무 링크」를 누를 때만 연다(예전처럼 열 때마다 뜨지 않는다).
+function showProgramLinksPopup(){
+  document.getElementById('program-links-modal')?.classList.add('on');
 }
 function closeProgramLinksPopup(){
   document.getElementById('program-links-modal')?.classList.remove('on');
-}
-function hideProgramLinksToday(){
-  localStorage.setItem(PROGRAM_LINKS_HIDE_TODAY_KEY, getTodayKey());
-  closeProgramLinksPopup();
-}
-function queueProgramLinksPopup(){
-  setTimeout(()=>showProgramLinksPopup(false), 220);
 }
 
 function hideFirebaseAuthScreen(){
   fbAuthScreenDismissed = true;
   const screen = document.getElementById('firebase-auth-screen');
   if(screen) screen.classList.remove('on');
-  queueProgramLinksPopup();
 }
 
 function updateFirebaseAuthUI(){
@@ -3505,292 +3477,6 @@ async function analyzeImage(b64, mime){
   toast('AI 분석 실패: ' + (lastErr?.message || '알 수 없는 오류'));
 }
 
-function buildAiProofPrompt(monthObj){
-  const payload = monthObj.menuData.map((entry, idx)=>(
-    {
-      no: idx + 1,
-      date: entry.date || '',
-      arrival: entry.arrival || '',
-      main: entry.main || '',
-      soup: entry.soup || '',
-      sides: Array.isArray(entry.sides) ? entry.sides.slice(0,4) : [],
-      salad: entry.salad || ''
-    }
-  ));
-  return [
-    '너는 한국어 반찬 식단표 전문 교정자다.',
-    '역할: 식단표의 메뉴명 오타, 띄어쓰기, 표기 통일, 어색한 OCR 결과만 자연스럽게 교정한다.',
-    '중요 규칙:',
-    '1) 날짜(date)와 배송도착(arrival)는 의미를 바꾸지 말 것. 날짜가 이미 정상이라면 그대로 유지.',
-    '2) 메뉴 구성 자체를 새로 창작하지 말 것. 확실한 오타/띄어쓰기/표기 통일만 수정.',
-    '3) sides는 최대 4개 유지.',
-    '4) 불확실하면 원문 유지.',
-    '5) 한국어 식당 메뉴 표기로 자연스럽게 다듬되 과도한 윤문 금지.',
-    '6) 출력은 반드시 JSON 스키마에 맞춰 반환.',
-    '',
-    '검수 대상 월: ' + monthObj.year + '년 ' + monthObj.month + '월',
-    JSON.stringify(payload, null, 2)
-  ] .join('\n');
-}
-
-function compareAiEntries(originalEntries, correctedEntries){
-  const issues = [];
-  correctedEntries.forEach((fixed, idx)=>{
-    const src = originalEntries[idx] || {};
-    const tag = src.date || fixed.date || ('항목 ' + (idx + 1));
-    const pushChange = (label, before, after)=>{
-      const b = normalizeSpaces(before || '');
-      const a = normalizeSpaces(after || '');
-      if(b === a) return;
-      issues.push({type:'fix', text:tag + ': ' + label + ' → "' + b + '" → "' + a + '"'});
-    };
-    pushChange('날짜', src.date, fixed.date);
-    pushChange('도착일', src.arrival, fixed.arrival);
-    pushChange('메인 요리', src.main, fixed.main);
-    pushChange('국', src.soup, fixed.soup);
-    pushChange('샐러드', src.salad, fixed.salad);
-    const maxLen = Math.max((src.sides || []).length, (fixed.sides || []).length);
-    for(let i=0;i<maxLen;i++){
-      pushChange('반찬 ' + (i+1), (src.sides || [])[i] || '', (fixed.sides || [])[i] || '');
-    }
-  });
-  if(!issues.length) issues.push({type:'good', text:'Gemini가 확실한 오타나 표기 불일치를 찾지 못해 원문을 유지했습니다.'});
-  return issues;
-}
-
-function sanitizeAiCorrectedEntries(monthObj, aiEntries){
-  return monthObj.menuData.map((entry, idx)=>{
-    const ai = aiEntries[idx] || {};
-    const originalDate = parseDateParts(entry.date, monthObj.year, monthObj.month);
-    const originalArrival = entry.arrival ? parseDateParts(entry.arrival, monthObj.year, monthObj.month) : null;
-    const candidateDate = normalizeSpaces(ai.date || entry.date);
-    const candidateArrival = normalizeSpaces(ai.arrival || entry.arrival);
-    const parsedCandidateDate = candidateDate ? parseDateParts(candidateDate, monthObj.year, monthObj.month) : null;
-    const parsedCandidateArrival = candidateArrival ? parseDateParts(candidateArrival, monthObj.year, monthObj.month) : null;
-
-    const safe = normalizeEntry({
-      id: entry.id,
-      date: (()=>{
-        if(!candidateDate) return entry.date;
-        if(!originalDate) return candidateDate;
-        if(parsedCandidateDate && parsedCandidateDate.year === originalDate.year && parsedCandidateDate.month === originalDate.month && parsedCandidateDate.day === originalDate.day){
-          return candidateDate;
-        }
-        return entry.date;
-      })(),
-      arrival: (()=>{
-        if(!candidateArrival) return entry.arrival;
-        if(!originalArrival) return candidateArrival;
-        if(parsedCandidateArrival && parsedCandidateArrival.year === originalArrival.year && parsedCandidateArrival.month === originalArrival.month && parsedCandidateArrival.day === originalArrival.day){
-          return candidateArrival;
-        }
-        return entry.arrival;
-      })(),
-      main: normalizeSpaces(ai.main || entry.main),
-      soup: normalizeSpaces(ai.soup || entry.soup),
-      sides: Array.isArray(ai.sides) ? ai.sides : entry.sides,
-      salad: normalizeSpaces(ai.salad || entry.salad)
-    }, monthObj.year, monthObj.month);
-
-    if(!safe.arrival && safe.date){
-      safe.arrival = nextDay(safe.date, monthObj.year, monthObj.month);
-    }
-    return safe;
-  });
-}
-
-async function requestGeminiProofread(monthObj){
-  const schema = {
-    type:'OBJECT',
-    properties:{
-      summary:{type:'STRING'},
-      notes:{type:'ARRAY', items:{type:'STRING'}},
-      entries:{
-        type:'ARRAY',
-        items:{
-          type:'OBJECT',
-          properties:{
-            date:{type:'STRING'},
-            arrival:{type:'STRING'},
-            main:{type:'STRING'},
-            soup:{type:'STRING'},
-            sides:{type:'ARRAY', items:{type:'STRING'}},
-            salad:{type:'STRING'}
-          },
-          required:['date','arrival','main','soup','sides','salad']
-        }
-      }
-    },
-    required:['summary','entries']
-  };
-
-  const prompt = buildAiProofPrompt(monthObj);
-  const models = ['gemini-2.5-flash','gemini-2.0-flash','gemini-1.5-flash'];
-  let lastErr;
-  for(const model of models){
-    try{
-      const res = await geminiFetch(model, {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({
-          contents:[{role:'user', parts:[{text: prompt}]}],
-          generationConfig:{responseMimeType:'application/json', responseSchema:schema}
-        })
-      });
-      if(res.status === 404) continue;
-      if(!res.ok){
-        const er = await res.json().catch(()=>({}));
-        throw new Error(er?.error?.message || ('오류 ' + res.status));
-      }
-      const result = await res.json();
-      const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
-      if(!text) throw new Error('응답 없음');
-      const parsed = JSON.parse(text);
-      if(!parsed || !Array.isArray(parsed.entries)) throw new Error('검수 결과 형식 오류');
-      if(parsed.entries.length !== monthObj.menuData.length) throw new Error('검수 결과 개수가 원본과 다릅니다');
-      return parsed;
-    }catch(err){
-      lastErr = err;
-      console.warn(model, err.message);
-    }
-  }
-  throw lastErr || new Error('Gemini 호출 실패');
-}
-
-function renderAiProofResult(cache, applied){
-  const month = getSelectedMonth();
-  const summary = document.getElementById('proof-summary');
-  const list = document.getElementById('proof-list');
-  const fixCount = (cache.issues || []).filter(item=>item.type === 'fix').length;
-  const noteItems = (cache.notes || []).map(text=>({type:'warn', text}));
-  const items = noteItems.concat(cache.issues || []);
-  summary.textContent = month.title + ' Gemini AI 검수 결과 · 수정 ' + fixCount + '건' + (applied ? ' 반영 완료' : ' 감지');
-  list.innerHTML = ([cache.summary ? {type:'good', text:cache.summary} : null].concat(items).filter(Boolean))
-    .map(item=>'<div class="proof-item ' + item.type + '">' + escapeHtml(item.text) + '</div>').join('');
-}
-
-async function runAiProofread(applyAfter){
-  const month = getSelectedMonth();
-  if(!month.menuData.length){ toast('검수할 메뉴가 없습니다'); return; }
-
-  showLoad('Gemini가 메뉴명을 검수 중입니다...','오타, 띄어쓰기, 표기 통일을 확인하고 있습니다');
-  try{
-    const parsed = await requestGeminiProofread(month);
-    const correctedEntries = sanitizeAiCorrectedEntries(month, parsed.entries || []);
-    const issues = compareAiEntries(month.menuData, correctedEntries);
-    aiProofResultCache = {
-      monthId: month.id,
-      summary: normalizeSpaces(parsed.summary || ''),
-      notes: Array.isArray(parsed.notes) ? parsed.notes.map(v=>normalizeSpaces(v)).filter(Boolean) : [],
-      correctedEntries,
-      issues
-    };
-    hideLoad();
-    renderAiProofResult(aiProofResultCache, false);
-    if(applyAfter){
-      applyAiProofread(true);
-    } else {
-      toast('Gemini AI 검수가 완료되었습니다 ✓');
-    }
-  }catch(err){
-    hideLoad();
-    toast('Gemini AI 검수 실패: ' + (err?.message || '알 수 없는 오류'));
-  }
-}
-
-function applyAiProofread(fromAuto){
-  const month = getSelectedMonth();
-  if(!aiProofResultCache || aiProofResultCache.monthId !== month.id || !Array.isArray(aiProofResultCache.correctedEntries)){
-    if(fromAuto) return;
-    runAiProofread(true);
-    return;
-  }
-  month.menuData = aiProofResultCache.correctedEntries.map(entry=>normalizeEntry(entry, month.year, month.month));
-  sortMonthData(month);
-  persist();
-  renderList();
-  renderPreview();
-  renderAiProofResult(aiProofResultCache, true);
-  toast('Gemini AI 수정 내용을 반영했습니다 ✓');
-}
-
-function collectProofIssues(monthObj){
-  const issues = [];
-  const dateSeen = new Map();
-
-  if(!monthObj.menuData.length){
-    issues.push({type:'good', text:'검사할 메뉴가 아직 없습니다.'});
-    return issues;
-  }
-
-  monthObj.menuData.forEach((entry, idx)=>{
-    const tag = entry.date || ('항목 ' + (idx+1));
-    const parsedDate = parseDateParts(entry.date, monthObj.year, monthObj.month);
-    const parsedArrival = entry.arrival ? parseDateParts(entry.arrival, monthObj.year, monthObj.month) : null;
-
-    if(!parsedDate){
-      issues.push({type:'error', text:tag + ': 날짜 형식을 인식하지 못했습니다.'});
-    } else {
-      const normalized = formatDateObj(parsedDate.date);
-      if(normalizeSpaces(entry.date) !== normalized){
-        issues.push({type:'fix', text:tag + ': 날짜 표기를 "' + normalized + '"로 정리할 수 있습니다.'});
-      }
-      if(parsedDate.year !== monthObj.year || parsedDate.month !== monthObj.month){
-        issues.push({type:'warn', text:tag + ': 현재 선택 월(' + monthObj.year + '년 ' + monthObj.month + '월)과 다른 날짜입니다.'});
-      }
-      const key = parsedDate.year + '-' + parsedDate.month + '-' + parsedDate.day;
-      dateSeen.set(key, (dateSeen.get(key)||0) + 1);
-    }
-
-    if(entry.arrival && parsedArrival){
-      const normalizedArrival = formatDateObj(parsedArrival.date);
-      if(normalizeSpaces(entry.arrival) !== normalizedArrival){
-        issues.push({type:'fix', text:tag + ': 배송 도착 표기를 "' + normalizedArrival + '"로 정리할 수 있습니다.'});
-      }
-    }
-    if(entry.arrival && !parsedArrival){
-      issues.push({type:'warn', text:tag + ': 배송 도착 날짜 형식을 인식하지 못했습니다.'});
-    }
-    if(!normalizeSpaces(entry.main)) issues.push({type:'error', text:tag + ': 메인 요리가 비어 있습니다.'});
-    if(!normalizeSpaces(entry.soup)) issues.push({type:'warn', text:tag + ': 국 항목이 비어 있습니다.'});
-    if(!normalizeSpaces(entry.salad)) issues.push({type:'warn', text:tag + ': 샐러드 항목이 비어 있습니다.'});
-    if(!Array.isArray(entry.sides) || entry.sides.filter(Boolean).length === 0){
-      issues.push({type:'warn', text:tag + ': 반찬이 비어 있습니다.'});
-    }
-    if((entry.sides || []).length > 4){
-      issues.push({type:'warn', text:tag + ': 반찬은 최대 4개까지만 권장됩니다.'});
-    }
-
-    [['메인 요리', entry.main], ['국', entry.soup], ['샐러드', entry.salad], ...((entry.sides||[]).map((s,i)=>['반찬'+(i+1), s]))].forEach(([label, value])=>{
-      if(!value) return;
-      if(/^\s|\s$|\s{2,}/.test(String(value))){
-        issues.push({type:'fix', text:tag + ': ' + label + '의 앞뒤/중복 공백을 정리할 수 있습니다.'});
-      }
-    });
-  });
-
-  dateSeen.forEach((count, key)=>{
-    if(count > 1){
-      issues.push({type:'warn', text:key.replace(/-/g,'/') + ': 같은 날짜가 ' + count + '번 중복되어 있습니다.'});
-    }
-  });
-
-  if(!issues.length){
-    issues.push({type:'good', text:'눈에 띄는 날짜/공백/빈칸 문제를 찾지 못했습니다.'});
-  }
-  return issues;
-}
-
-function renderProofModal(){
-  const month = getSelectedMonth();
-  aiProofResultCache = null;
-  proofIssuesCache = collectProofIssues(month);
-  const summary = document.getElementById('proof-summary');
-  const list = document.getElementById('proof-list');
-  const counts = proofIssuesCache.reduce((acc, item)=>{ acc[item.type] = (acc[item.type]||0) + 1; return acc; }, {});
-  summary.textContent = month.title + ' 검사 결과 · 오류 ' + (counts.error||0) + ' / 주의 ' + (counts.warn||0) + ' / 자동정리 가능 ' + (counts.fix||0);
-  list.innerHTML = proofIssuesCache.map(item=>'<div class="proof-item ' + item.type + '">' + escapeHtml(item.text) + '</div>').join('');
-}
 // ── 메뉴 이미지 받기 ─────────────────────────────────────────────────────
 // 예전에는 홈페이지 식단표를 긁어 메뉴 템플릿 생성기(템플릿.html)에 붙여넣고 날짜마다 받았다.
 // 이제 편집기 식단 그대로 같은 그림(assets/js/menu-image.js)을 그려 바로 받는다.
@@ -3912,44 +3598,141 @@ async function shareMenuImages(){
   }
 }
 
-function openProofModal(){
-  renderProofModal();
-  document.getElementById('proof-modal').classList.add('on');
-}
-function closeProofModal(){
-  document.getElementById('proof-modal').classList.remove('on');
-}
-function runProofread(){
-  renderProofModal();
-  toast('검수를 다시 실행했습니다');
-}
-
-function applySafeAutofix(){
-  const month = getSelectedMonth();
-  aiProofResultCache = null;
-  month.menuData = month.menuData.map(entry=>{
-    const fixed = clone(entry);
-    fixed.main = normalizeSpaces(fixed.main);
-    fixed.soup = normalizeSpaces(fixed.soup);
-    fixed.salad = normalizeSpaces(fixed.salad);
-    fixed.sides = (fixed.sides || []).map(v=>normalizeSpaces(v)).filter(Boolean).slice(0,4);
-    const parsedDate = parseDateParts(fixed.date, month.year, month.month);
-    if(parsedDate) fixed.date = formatDateObj(parsedDate.date);
-    if(fixed.arrival){
-      const parsedArrival = parseDateParts(fixed.arrival, month.year, month.month);
-      if(parsedArrival) fixed.arrival = formatDateObj(parsedArrival.date);
-      else fixed.arrival = normalizeSpaces(fixed.arrival);
-    } else if(parsedDate){
-      fixed.arrival = nextDay(fixed.date, month.year, month.month);
-    }
-    return fixed;
+// ── 주간 식단표 받기 (상세페이지용) ──────────────────────────────────────
+// 예전에는 menu.html 에 카톡 식단표 캡처를 올려 AI 로 읽고 손으로 고친 뒤 PNG 를 받았다.
+// 이제 편집기 모든 달의 식단으로 월~금을 채워 같은 그림(assets/js/weekly-menu.js)을 받는다.
+let weeklyMenuWeeks = [];
+let weeklyMenuRenderSeq = 0;
+let weeklyMenuReady = false;
+function weeklyMenuItems(){
+  const items = [];
+  state.months.forEach(month=>{
+    (month.menuData || []).forEach(entry=>{
+      const parsed = parseDateParts(entry.date, month.year, month.month);
+      if(parsed) items.push({date:parsed.date, entry});
+    });
   });
-  sortMonthData(month);
-  persist();
-  renderAll();
-  renderProofModal();
-  toast('안전한 자동 정리를 적용했습니다 ✓');
+  return items;
 }
+function buildWeeklyMenuWeeks(){
+  return GjsWeeklyMenu.buildWeeks(weeklyMenuItems(), {
+    closedName: dt=>isBusinessClosedDate(dt) ? getBusinessClosedName(dt) : '',
+    looksLikeHoliday: looksLikeHolidayEntry,
+    holidayLabel: holidayLabelFor
+  });
+}
+function fitWeeklyMenuStage(){
+  const stage = document.getElementById('wm-stage');
+  const frame = document.getElementById('wm-frame');
+  if(!stage || !frame || !stage.clientWidth) return;
+  frame.style.transform = 'scale(' + (stage.clientWidth / GjsWeeklyMenu.WIDTH) + ')';
+}
+function setWeeklyMenuBusy(busy){
+  document.getElementById('wm-download').disabled = busy || !weeklyMenuReady;
+  document.getElementById('wm-share').disabled = busy || !weeklyMenuReady;
+}
+function setWeeklyMenuStatus(text, isError){
+  const box = document.getElementById('wm-status');
+  box.textContent = text;
+  box.classList.toggle('is-error', !!isError);
+}
+function openWeeklyMenuModal(){
+  weeklyMenuWeeks = buildWeeklyMenuWeeks();
+  const select = document.getElementById('wm-week');
+  const today = new Date();
+  select.innerHTML = weeklyMenuWeeks.map((week, index)=>{
+    const rel = GjsWeeklyMenu.relativeLabel(week, today);
+    return '<option value="' + index + '">' + escapeHtml(week.label + (rel ? ' · ' + rel : '')) + '</option>';
+  }).join('');
+  const shareBtn = document.getElementById('wm-share');
+  shareBtn.hidden = !(navigator.canShare && navigator.share);
+  document.getElementById('weekly-menu-modal').classList.add('on');
+  const stage = document.getElementById('wm-stage');
+  if(!weeklyMenuWeeks.length){
+    select.hidden = true;
+    stage.hidden = true;
+    weeklyMenuReady = false;
+    setWeeklyMenuBusy(false);
+    setWeeklyMenuStatus('편집기에 식단이 없습니다. 「+ 새 날짜 추가」나 가져오기로 먼저 넣어 주세요.');
+    return;
+  }
+  select.hidden = false;
+  stage.hidden = false;
+  select.value = String(GjsWeeklyMenu.defaultWeekIndex(weeklyMenuWeeks, today));
+  fitWeeklyMenuStage();
+  renderWeeklyMenuPreview();
+}
+function closeWeeklyMenuModal(){
+  weeklyMenuRenderSeq++;
+  document.getElementById('weekly-menu-modal').classList.remove('on');
+}
+function selectedWeeklyMenuWeek(){
+  return weeklyMenuWeeks[Number(document.getElementById('wm-week').value)] || null;
+}
+function weeklyMenuSummary(week){
+  const empty = week.days.filter(day=>day.isEmpty).map(day=>day.date);
+  const holiday = week.days.filter(day=>day.isHoliday).map(day=>day.date);
+  const parts = ['식단 ' + week.days.filter(day=>!day.isEmpty && !day.isHoliday).length + '일'];
+  if(holiday.length) parts.push('휴무 ' + holiday.join(', '));
+  if(empty.length) parts.push('공란 ' + empty.join(', ') + ' (편집기에 식단 없음)');
+  return parts.join(' · ');
+}
+async function renderWeeklyMenuPreview(){
+  const week = selectedWeeklyMenuWeek();
+  if(!week) return;
+  const seq = ++weeklyMenuRenderSeq;
+  weeklyMenuReady = false;
+  setWeeklyMenuBusy(true);
+  setWeeklyMenuStatus('그리는 중…');
+  fitWeeklyMenuStage();
+  try{
+    await GjsWeeklyMenu.mount(document.getElementById('wm-frame'), week.days);
+    if(seq !== weeklyMenuRenderSeq) return;
+    weeklyMenuReady = true;
+    setWeeklyMenuStatus(weeklyMenuSummary(week));
+  }catch(err){
+    if(seq !== weeklyMenuRenderSeq) return;
+    console.error(err);
+    setWeeklyMenuStatus(err.message || '미리보기를 그리지 못했습니다.', true);
+  }finally{
+    if(seq === weeklyMenuRenderSeq) setWeeklyMenuBusy(false);
+  }
+}
+async function downloadWeeklyMenu(){
+  const week = selectedWeeklyMenuWeek();
+  if(!week || !weeklyMenuReady) return;
+  setWeeklyMenuBusy(true);
+  try{
+    await GjsWeeklyMenu.download(document.getElementById('wm-frame'), GjsWeeklyMenu.fileName(week));
+    toast('주간 식단표를 받았습니다 ✓');
+  }catch(err){
+    console.error(err);
+    toast('그림을 만들지 못했습니다: ' + (err.message || err));
+  }finally{
+    setWeeklyMenuBusy(false);
+  }
+}
+async function shareWeeklyMenu(){
+  const week = selectedWeeklyMenuWeek();
+  if(!week || !weeklyMenuReady) return;
+  setWeeklyMenuBusy(true);
+  try{
+    const blob = await GjsWeeklyMenu.toBlob(document.getElementById('wm-frame'));
+    const file = new File([blob], GjsWeeklyMenu.fileName(week), {type:'image/png'});
+    if(navigator.canShare && !navigator.canShare({files:[file]})) throw new Error('이 기기는 사진 공유를 지원하지 않습니다. PNG 받기를 눌러 주세요.');
+    await navigator.share({files:[file], title:'주간 식단표'});
+  }catch(err){
+    if(err?.name !== 'AbortError'){
+      console.error(err);
+      toast('공유하지 못했습니다: ' + (err.message || err));
+    }
+  }finally{
+    setWeeklyMenuBusy(false);
+  }
+}
+window.addEventListener('resize', ()=>{
+  if(document.getElementById('weekly-menu-modal')?.classList.contains('on')) fitWeeklyMenuStage();
+});
 
 function normalizeLunchboxResult(parsed){
   if(!parsed || !parsed.year || !parsed.month) return null;

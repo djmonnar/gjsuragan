@@ -91,12 +91,12 @@
                     <div class="flex-1">
                         <div class="flex items-center justify-between mb-3">
                             <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                <span class="text-blue-600">Step 2.</span> 「🖼 메뉴 이미지 받기」에서 날짜 고르기
+                                <span class="text-blue-600">Step 2.</span> 「🖼 메뉴 이미지」에서 날짜 고르기
                             </h3>
                             <input type="checkbox" class="w-6 h-6 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer step-checkbox" data-target="card-2">
                         </div>
                         <ul class="list-disc list-inside text-slate-600 mb-2 space-y-2 step-content">
-                            <li>📋 목록 아래 파란 <strong>[🖼 메뉴 이미지 받기 (상품 등록용)]</strong> 버튼을 누릅니다.</li>
+                            <li>📋 메뉴 목록 → <strong>이미지 만들기</strong>의 파란 <strong>[🖼 메뉴 이미지]</strong>(상품 등록용 · 하루 한 장) 버튼을 누릅니다.</li>
                             <li>그 달 날짜가 날짜순으로 나오고, <strong>오늘 이후 날짜</strong>가 미리 체크되어 있습니다. 휴무일은 나오지 않습니다.</li>
                             <li>날짜를 누르면 오른쪽(휴대폰은 위)에 실제 이미지 미리보기가 나옵니다. [오늘 이후]·[전체]·[해제]로 한꺼번에 고를 수 있습니다.</li>
                         </ul>
@@ -167,6 +167,17 @@
                         </div>
                     </div>
                 </article>
+
+                <!-- 상세페이지용 주간 식단표 (체크 칸 없음) -->
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-5 flex gap-3 items-start" id="weekly-menu-guide">
+                    <i class="ri-calendar-2-fill text-2xl text-amber-600 mt-0.5"></i>
+                    <div class="text-slate-700 text-sm space-y-1.5">
+                        <h4 class="font-bold text-amber-800 text-base">상세페이지용 「주간 수라상 식단표」도 편집기에서 받습니다</h4>
+                        <p>📋 메뉴 목록 → <strong>이미지 만들기</strong>의 노란 <strong>[🗓 주간 식단표]</strong> → 위에서 <strong>주(월~금)</strong>를 고르고 → <strong>[PNG 받기]</strong> (1720×2200, 이름은 <code>궁중수라간_주간식단표_2026-12-07.png</code> 처럼 그 주 월요일 날짜).</p>
+                        <p>처음에는 이번 주가 골라져 있습니다(토·일요일이면 다음 주, 앞으로 식단이 없으면 마지막 주). 휴무일은 <strong>휴무 카드</strong>, 편집기에 식단이 없는 날은 <strong>「공란」</strong>으로 나오고, 미리보기 아래에 어느 날이 공란인지 적힙니다. 공란이 있으면 편집기에 그날 식단을 먼저 넣으세요.</p>
+                        <p>예전 「상세페이지 만들기」(menu.html)처럼 캡처를 올리거나 다시 칠 필요가 없습니다. 그 주소는 이제 편집기로 안내만 합니다.</p>
+                    </div>
+                </div>
             </div>
         </div>
 
