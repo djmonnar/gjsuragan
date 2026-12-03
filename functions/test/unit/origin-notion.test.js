@@ -532,3 +532,14 @@ test('노션 블록 옮기기: 노션 안쪽 링크(/로 시작)는 글자만 �
   assert.deepEqual(inner, { type: 'text', text: { content: '안쪽' } });
   assert.deepEqual(outer.text.link, { url: 'https://gjsuragan.co.kr' });
 });
+
+test('월별 정리: 노션에서 지운 날은 「그대로 둠」 목록에서 빠진다', async () => {
+  const notion = fakeNotion([month('2026-09', [day('2026-09-30', { id: 'in' })]), day('2026-09-30', { id: 'dup' })]);
+  const { svc, db, clock } = service({ notion, nowMs: Date.UTC(2026, 9, 1, 3) });
+  await svc.runWorker();
+  assert.deepEqual(db.store.get('originNotionLocks/organize').skipped.map(x => x.id), ['dup']);
+  await notion.deleteBlock('dup');   // 사장님이 중복을 지움
+  clock.now += O.ORGANIZE_EVERY_MS;
+  await svc.runWorker();
+  assert.deepEqual(db.store.get('originNotionLocks/organize').skipped, []);
+});

@@ -347,8 +347,10 @@ function createOriginNotionService({ db, timestamp, geminiJson, notion, now = ()
   // 달 밖에 남은 날짜 토글을 오래된 날부터 그달 토글 안으로 옮긴다. 시간이 다 되면 다음 정리(10분 뒤)가 잇는다.
   async function organize(layout, deadline) {
     const state = await organizeState();
-    const skipped = new Map(state.skipped.map(item => [item.id, item]));
-    const failures = new Map(state.failures.map(item => [item.id, item]));
+    // 노션에서 이미 없어진 날(직접 지운 중복 등)은 「그대로 둠」·실패 목록에서 뺀다.
+    const looseIds = new Set(layout.loose.map(day => day.id));
+    const skipped = new Map(state.skipped.filter(item => looseIds.has(item.id)).map(item => [item.id, item]));
+    const failures = new Map(state.failures.filter(item => looseIds.has(item.id)).map(item => [item.id, item]));
     const queue = layout.loose.filter(day => !skipped.has(day.id)).sort((a, b) => a.dateKey.localeCompare(b.dateKey));
     let moved = 0;
     let lastError = '';
