@@ -173,7 +173,7 @@ test('로그인 없이는 상품 정보를 못 본다: 임시 상품 요약(/sna
 test('index.js: imwebAppApi 는 IMWEB_APP_CLIENT_SECRET 만 묶고, 주소는 개발자센터에 적은 값과 같다', () => {
   const index = fs.readFileSync(path.join(__dirname, '../../index.js'), 'utf8');
   assert.match(index, /const imwebAppClientSecret = defineSecret\('IMWEB_APP_CLIENT_SECRET'\);/);
-  assert.match(index, /exports\.imwebAppApi = onRequest\(\{ region: 'asia-northeast3', invoker: 'public', maxInstances: 2, secrets: \[imwebAppClientSecret\] \}/);
+  assert.match(index, /exports\.imwebAppApi = onRequest\(\{ region: 'asia-northeast3', invoker: 'public', maxInstances: 2, timeoutSeconds: 120, secrets: \[imwebAppClientSecret\] \}/);
   assert.equal(A.FUNCTION_URL, 'https://asia-northeast3-gjsuragan-60505.cloudfunctions.net/imwebAppApi');
   const doc = fs.readFileSync(path.join(__dirname, '../../../docs/imweb-app.md'), 'utf8');
   assert.ok(doc.includes(`${A.FUNCTION_URL}/connect`) && doc.includes(A.REDIRECT_URI) && doc.includes(A.CLIENT_ID));

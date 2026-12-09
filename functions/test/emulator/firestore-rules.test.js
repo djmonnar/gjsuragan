@@ -131,7 +131,7 @@ test('reservation board data and its share key are API-only for every client', a
   const collections=['reservationBoardItems','reservationBoardNaverNotes','reservationBoardNotices','reservationBoardConfig',
     'reservationLedgerAccounts','reservationLedgerEntries','reservationLedgerLog','reservationLedgerPhotos','reservationLedgerConfig',
     // 아임웹 Open API 앱 토큰(docs/imweb-app.md)
-    'imwebAppTokens','imwebAppConfig'];
+    'imwebAppTokens','imwebAppConfig','imwebAppProducts'];
   await env.withSecurityRulesDisabled(async context => {
     for (const collection of collections) await setDoc(doc(context.firestore(),`${collection}/test`),{ name:'가상 손님',token:'secret',revision:1 });
   });
