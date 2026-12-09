@@ -10,6 +10,7 @@
 
 const crypto = require('node:crypto');
 const M = require('./reservationBoardModel');
+const OV = require('./reservationBoardOwnerVista');
 const { createLedgerService, LEDGER_ACTIONS } = require('./reservationBoardLedger');
 
 const ITEMS = 'reservationBoardItems';
@@ -61,7 +62,7 @@ function memo(load, ttl, now) {
 }
 const settle = promise => promise.then(value => ({ value }), err => ({ error: err?.status ? err.message : '' }));
 
-function createReservationBoardService({ db, timestamp, naver, now = () => Date.now(), fetchImpl = fetch, readPhoto = null, logError = () => {} }) {
+function createReservationBoardService({ db, timestamp, naver, ownervista = null, now = () => Date.now(), fetchImpl = fetch, readPhoto = null, logError = () => {} }) {
   const items = () => db.collection(ITEMS);
   const shareRef = () => db.collection(CONFIG).doc(SHARE_DOC);
   let share = { at: 0, hash: '' };
@@ -121,6 +122,47 @@ function createReservationBoardService({ db, timestamp, naver, now = () => Date.
       days: M.monthView(body.month, manualRows, naverState === 'calendar' ? calendar.value : null) };
   }
 
+  // 직접 받은 예약을 오너비스타 「직접 등록」 예약으로 따라 넣고·고치고·지운다(reservationBoardOwnerVista.js).
+  // 예약장이 원본이라 실패해도 저장은 그대로 두고 까닭만 남긴다. 다음 저장 때 다시 넣는다.
+  // 보낼 때 문서를 다시 읽어, 두 직원이 잇달아 고쳐도 마지막 내용이 가게 한다.
+  async function syncOwnerVista(ref, { notify = false } = {}) {
+    if (!ownervista) return null;
+    let data = null;
+    try {
+      const snapshot = await ref.get();
+      if (!snapshot.exists) return null;
+      data = snapshot.data() || {};
+      const linked = String(data.ownervista?.bookingId || '');
+      if (data.deleted === true || !OV.syncable(data)) {
+        if (!linked) return null;
+        await ownervista.remove(linked);
+        await ref.set({ ownervista: { bookingId: '', removedBookingId: linked, error: '', syncedAt: timestamp() } }, { merge: true });
+        return { linked: false };
+      }
+      if (linked) {
+        await ownervista.update(linked, data);
+        await ref.set({ ownervista: { error: '', syncedAt: timestamp() } }, { merge: true });
+        return { linked: true };
+      }
+      const created = await ownervista.create(ref.id, data, notify);
+      if (!created.bookingId) throw M.error(502, '오너비스타가 예약 번호를 주지 않았습니다.');
+      await ref.set({ ownervista: { bookingId: created.bookingId, error: '', syncedAt: timestamp(),
+        ...(created.alimtalk ? { alimtalk: { sent: created.alimtalk.sent, message: created.alimtalk.message.slice(0, 300), at: timestamp() } } : {}) } }, { merge: true });
+      return { linked: true, alimtalk: created.alimtalk };
+    } catch (err) {
+      const message = String(err?.message || '오너비스타에 넣지 못했습니다.').slice(0, 200);
+      logError('Reservation board OwnerVista sync failed', { id: ref.id, status: err?.status || 0, message });
+      if (data) await ref.set({ ownervista: { error: message, failedAt: timestamp() } }, { merge: true }).catch(() => {});
+      return { error: message };
+    }
+  }
+  async function itemAfterSync(ref, item, notify) {
+    const sync = await syncOwnerVista(ref, { notify });
+    if (!sync) return { item };
+    const snapshot = await ref.get();
+    return { item: snapshot.exists ? M.manualItem(ref.id, { ...snapshot.data(), updatedAt: item.updatedAt }) : item, ownervista: sync };
+  }
+
   // 같은 예약을 두 직원이 동시에 고치면 나중 사람의 저장을 막는다(revision). 덮어쓰면
   // 먼저 고친 사람의 인원·시간이 소리 없이 사라진다.
   async function save(body) {
@@ -130,7 +172,7 @@ function createReservationBoardService({ db, timestamp, naver, now = () => Date.
     const at = new Date(now()).toISOString();
     if (body.id === undefined || body.id === null || body.id === '') {
       const ref = items().doc(`r_${M.requireRequestId(body.requestId).replace(/-/g, '')}`);
-      return db.runTransaction(async tx => {
+      const saved = await db.runTransaction(async tx => {
         const snapshot = await tx.get(ref);
         // 응답이 늦어 같은 등록을 다시 누른 경우: 새로 만들지 않고 처음 결과를 돌려준다.
         if (snapshot.exists) return { item: M.manualItem(ref.id, snapshot.data()) };
@@ -138,10 +180,12 @@ function createReservationBoardService({ db, timestamp, naver, now = () => Date.
         tx.create(ref, data);
         return { item: M.manualItem(ref.id, { ...data, updatedAt: at }) };
       });
+      // 확정 알림톡은 등록할 때 직원이 고른 경우에만(같은 예약에는 오너비스타가 한 번만 보낸다).
+      return itemAfterSync(ref, saved.item, body.notify === true);
     }
     const ref = items().doc(M.requireId(body.id));
     const expected = M.requireRevision(body.revision);
-    return db.runTransaction(async tx => {
+    const saved = await db.runTransaction(async tx => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists || snapshot.get('deleted') === true) throw M.error(404, '이미 삭제된 예약입니다. 새로고침해 주세요.');
       const revision = Number(snapshot.get('revision')) || 0;
@@ -150,6 +194,7 @@ function createReservationBoardService({ db, timestamp, naver, now = () => Date.
       tx.update(ref, data);
       return { item: M.manualItem(ref.id, { ...snapshot.data(), ...data, updatedAt: at }) };
     });
+    return itemAfterSync(ref, saved.item, false);
   }
   // 삭제는 숨김이다. 링크를 가진 누구나 지울 수 있으니, 실수로 지운 예약을 관리자가 되살릴 수 있게 남긴다.
   async function remove(body) {
@@ -157,7 +202,7 @@ function createReservationBoardService({ db, timestamp, naver, now = () => Date.
     const ref = items().doc(M.requireId(body.id));
     const expected = M.requireRevision(body.revision);
     const by = M.actorName(body.by);
-    return db.runTransaction(async tx => {
+    const result = await db.runTransaction(async tx => {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists || snapshot.get('deleted') === true) return { id: ref.id, deleted: true };
       const revision = Number(snapshot.get('revision')) || 0;
@@ -165,6 +210,9 @@ function createReservationBoardService({ db, timestamp, naver, now = () => Date.
       tx.update(ref, { deleted: true, deletedAt: timestamp(), deletedBy: by, revision: revision + 1, updatedAt: timestamp(), updatedBy: by });
       return { id: ref.id, deleted: true };
     });
+    // 오너비스타 예약도 지운다(이미 지운 예약을 다시 눌러도 남은 것을 마저 지운다).
+    const sync = await syncOwnerVista(ref);
+    return sync ? { ...result, ownervista: sync } : result;
   }
   // 네이버 예약은 네이버가 원본이라 고치지 않는다. 직원은 룸·비고만 덧붙인다.
   async function saveNaverNote(body) {

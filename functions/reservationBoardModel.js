@@ -71,6 +71,16 @@ function people(value) {
   return number;
 }
 
+// 연락처: 010 을 빼고 적어도(「1234-5678」) 010 을 붙여 둔다. 전화로 받으며 뒷자리만 적는 일이 많다.
+// 번호만 적은 칸만 고친다(「010-1234-5678 남편」처럼 말이 섞이면 그대로 둔다). 휴대폰 번호는 010-0000-0000 모양으로.
+function phoneText(value) {
+  if (!/^[0-9\-\s.]+$/.test(value)) return value;
+  let digits = value.replace(/\D/g, '');
+  if (/^[1-9]\d{7}$/.test(digits)) digits = `010${digits}`;
+  else if (/^10\d{8}$/.test(digits)) digits = `0${digits}`;
+  return /^01[016789]\d{7,8}$/.test(digits) ? `${digits.slice(0, 3)}-${digits.slice(3, -4)}-${digits.slice(-4)}` : value;
+}
+
 function reservationInput(input, now) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw error(400, '예약 내용을 확인해 주세요.');
   const date = requireDate(input.date, '예약 날짜를 확인해 주세요.');
@@ -86,7 +96,7 @@ function reservationInput(input, now) {
     date, time,
     meal: input.meal === 'lunch' || input.meal === 'dinner' ? input.meal : mealOf(time),
     name: text(input.name, LIMITS.name, '예약자명', { required: true }),
-    phone: text(input.phone, LIMITS.phone, '연락처'),
+    phone: phoneText(text(input.phone, LIMITS.phone, '연락처')),
     people: people(input.people),
     menu: text(input.menu, LIMITS.menu, '메뉴'),
     room: text(input.room, LIMITS.room, '룸'),
@@ -139,7 +149,18 @@ function manualItem(id, data) {
     route: ROUTES.includes(data.route) ? data.route : '', staff: String(data.staff || ''),
     status, statusLabel: STATUS_LABELS[status], active: status !== 'cancelled',
     source: data.source === 'sheet' ? 'sheet' : 'board', revision: whole(data.revision),
-    updatedAt: iso(data.updatedAt), updatedBy: String(data.updatedBy || '') };
+    updatedAt: iso(data.updatedAt), updatedBy: String(data.updatedBy || ''), ownervista: ownervistaView(data.ownervista) };
+}
+// 오너비스타로 넘긴 결과(예약 번호는 내보내지 않는다): 넘겼는지, 확정 알림톡을 보냈는지, 못 넘긴 까닭.
+function ownervistaView(value) {
+  const linked = typeof value?.bookingId === 'string' && value.bookingId !== '';
+  const alimtalk = value?.alimtalk && typeof value.alimtalk.sent === 'boolean'
+    ? { sent: value.alimtalk.sent, message: String(value.alimtalk.message || '') } : null;
+  return { linked, alimtalk, error: linked ? '' : String(value?.error || '') };
+}
+// 오너비스타로 넘긴 예약의 오너비스타 번호. 날짜 목록·달력에서 같은 예약을 두 번 세지 않게 쓴다(지운 예약도 포함).
+function linkedBookingIds(manualRows) {
+  return new Set(manualRows.map(row => row.data.ownervista?.bookingId).filter(id => typeof id === 'string' && id !== ''));
 }
 function naverItem(row, date, note, cancelledAt) {
   const menu = row.menuItems?.length ? row.menuItems.map(item => `${item.name} ${item.count}`).join(', ') : String(row.itemName || '');
@@ -177,8 +198,10 @@ function summarize(items) {
 function dayView(date, manualRows, naver, notes = {}, cancelledAt = {}) {
   const items = manualRows.filter(row => row.data.date === date && row.data.deleted !== true).map(row => manualItem(row.id, row.data));
   const feed = naver?.value;
+  // 예약장이 오너비스타로 넘긴 예약은 오너비스타 목록에도 「직접 등록」으로 돌아온다. 예약장 줄 하나만 보인다.
+  const linked = linkedBookingIds(manualRows);
   if (feed && Array.isArray(feed.bookings)) {
-    items.push(...feed.bookings.map(row => naverItem(row, date, notes[row.id], cancelledAt[row.id])));
+    items.push(...feed.bookings.filter(row => !(row.origin === 'manual' && linked.has(row.id))).map(row => naverItem(row, date, notes[row.id], cancelledAt[row.id])));
   }
   // 시트 시절에는 네이버 예약도 손으로 옮겨 적었다(예약경로 「네이버」). 같은 날 같은 이름의 네이버 예약이
   // 있으면 두 번 세고 있을 수 있으니 표시한다. 지우는 것은 직원이 판단한다.
@@ -201,7 +224,8 @@ function monthView(month, manualRows, calendar) {
     const target = byDate.get(row.data.date);
     if (!target || row.data.deleted === true) continue;
     const item = manualItem(row.id, row.data);
-    if (!item.active) continue;
+    // 오너비스타로 넘긴 예약은 오너비스타 날짜별 합계에 이미 들어 있다. 여기서 또 세지 않는다.
+    if (!item.active || item.ownervista.linked) continue;
     target.manualTeams += 1; target.teams += 1; target.people += item.people || 0;
     if (!item.people) target.unknownPeople += 1;
   }
@@ -329,5 +353,5 @@ function shareHash(token) {
 
 module.exports = { KST_OFFSET_MS, LUNCH_UNTIL, ROUTES, STATUS_LABELS, NAVER_LABELS, MAX_RANGE_DAYS, LIMITS, SHEET_COLUMNS,
   error, kstDate, isDate, requireDate, addDays, requireRange, requireMonth, mealOf, reservationInput, actorName,
-  requireId, requireRevision, requireRequestId, noteInput, noticeInput, manualItem, naverItem, summarize, dayView,
+  requireId, requireRevision, requireRequestId, noteInput, noticeInput, manualItem, naverItem, summarize, dayView, phoneText, ownervistaView, linkedBookingIds,
   monthView, cancellationItems, sheetSource, parseGviz, sheetDate, sheetTime, sheetRows, shareHash };

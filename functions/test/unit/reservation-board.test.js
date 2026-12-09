@@ -15,7 +15,8 @@ const feed = bookings => ({ value: { state: 'ready', date: '2026-11-21', storeNa
 test('reservation input keeps the sheet columns, trims text and rejects what would break the day list', () => {
   const value = M.reservationInput({ date: '2026-11-23', time: '12:00', name: '  가상   단체 ', phone: '1234-5678', people: '34',
     menu: '차돌쌈밥', room: '2층', route: '전화', memo: '22명 6T\r\n\r\n\r\n12명 3T  ', staff: '홍길동', extra: 'ignored' }, now);
-  assert.deepEqual(value, { date: '2026-11-23', time: '12:00', meal: 'lunch', name: '가상 단체', phone: '1234-5678', people: 34,
+  // 010 을 빼고 적은 번호는 010 을 붙여 둔다(오너비스타·알림톡에도 그대로 간다).
+  assert.deepEqual(value, { date: '2026-11-23', time: '12:00', meal: 'lunch', name: '가상 단체', phone: '010-1234-5678', people: 34,
     menu: '차돌쌈밥', room: '2층', route: '전화', status: 'booked', memo: '22명 6T\n\n12명 3T', staff: '홍길동' });
   // 시간이 없으면 밤으로, 인원을 모르면 비워 둔다.
   assert.equal(M.reservationInput({ date: '2026-11-23', name: '가상' }, now).meal, 'dinner');
