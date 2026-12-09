@@ -198,16 +198,18 @@
     if (item.status === 'requested') return `<span class="rb-status rb-status-wait">${t('확정 대기')}</span>`;
     return '';
   }
-  // 오너비스타로 넘긴 직접 예약: 확정 알림톡을 보냈으면 표시, 못 넘겼으면 경고(다시 저장하면 다시 넣는다).
+  // 오너비스타로 넘긴 직접 예약: 오너비스타에 못 갔으면(넣기·고치기·취소) 경고가 먼저, 아니면 확정 알림톡 표시.
+  // 다시 저장하면 다시 보낸다.
   function ovBadge(item) {
     const ov = item.kind === 'manual' ? item.ownervista : null;
+    if (ov?.error) return `<span class="rb-badge rb-badge-route">${t('⚠ 오너비스타 안 됨')}</span>`;
     if (ov?.alimtalk?.sent) return `<span class="rb-badge rb-badge-ov">${t('💬 알림톡')}</span>`;
-    if (ov && !ov.linked && ov.error) return `<span class="rb-badge rb-badge-route">${t('⚠ 오너비스타 안 됨')}</span>`;
     return '';
   }
   function ovStatus(ov) {
     if (!ov) return '';
-    const parts = [ov.linked ? t('오너비스타에 넣음') : ov.error ? t('오너비스타에 못 넣음 · {why}', { why: ov.error }) : ''];
+    const parts = [ov.linked && ov.error ? t('오너비스타에 반영 못 함 · {why}', { why: ov.error })
+      : ov.linked ? t('오너비스타에 넣음') : ov.error ? t('오너비스타에 못 넣음 · {why}', { why: ov.error }) : ''];
     if (ov.alimtalk) parts.push(ov.alimtalk.sent ? t('확정 알림톡 보냄') : t('알림톡 못 보냄 · {why}', { why: ov.alimtalk.message }));
     return parts.filter(Boolean).join(' · ');
   }
@@ -515,7 +517,7 @@
           : { requestId: S.sheet.requestId, item, by: S.me, notify: data.notify === 'on' && item.route !== '네이버' });
         if (!S.me && data.staff) { S.me = String(data.staff).trim().slice(0, 20); store.set('rb-name', S.me); }
         const ov = result.ownervista;
-        const after = ov?.error ? ` ${t('· 오너비스타에 못 넣었습니다. 다시 저장하면 다시 넣습니다')}`
+        const after = ov?.error ? ` ${editing && ov.linked !== false ? t('· 오너비스타에는 반영하지 못했습니다. 다시 저장하면 다시 보냅니다') : t('· 오너비스타에 못 넣었습니다. 다시 저장하면 다시 넣습니다')}`
           : ov?.alimtalk ? ` ${ov.alimtalk.sent ? t('· 확정 알림톡을 보냈습니다') : t('· 알림톡 못 보냄: {why}', { why: ov.alimtalk.message })}` : '';
         toast((editing ? t('저장했습니다') : t('{date} 예약을 등록했습니다', { date: mdw(result.item.date) })) + after);
         closeSheet();
@@ -621,8 +623,10 @@
     const item = S.sheet?.item;
     if (!item || !window.confirm(t('{what} 예약을 삭제할까요?\n손님이 취소한 것이면 삭제 말고 예약상태를 「취소」로 바꿔 주세요.', { what: `${mdw(item.date)} ${item.time || ''} ${nameText(item.name)}` }))) return;
     try {
-      await api('delete', { id: item.id, revision: item.revision, by: S.me });
-      toast(t('삭제했습니다')); closeSheet(); render(); load();
+      const result = await api('delete', { id: item.id, revision: item.revision, by: S.me });
+      // 오너비스타에서 못 지웠으면 알린다(예약장에서는 이미 지워져 다시 누를 곳이 없다).
+      toast(result.ownervista?.error ? t('삭제했습니다. 오너비스타에서는 아직 안 지워졌으니 오너비스타에서 지워 주세요') : t('삭제했습니다'));
+      closeSheet(); render(); load();
     } catch (err) {
       const box = layer.querySelector('.rb-form-error'); if (box) box.textContent = err.message;
       if (err.status === 409) load();

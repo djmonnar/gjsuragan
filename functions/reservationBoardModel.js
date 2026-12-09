@@ -151,12 +151,13 @@ function manualItem(id, data) {
     source: data.source === 'sheet' ? 'sheet' : 'board', revision: whole(data.revision),
     updatedAt: iso(data.updatedAt), updatedBy: String(data.updatedBy || ''), ownervista: ownervistaView(data.ownervista) };
 }
-// 오너비스타로 넘긴 결과(예약 번호는 내보내지 않는다): 넘겼는지, 확정 알림톡을 보냈는지, 못 넘긴 까닭.
+// 오너비스타로 넘긴 결과(예약 번호는 내보내지 않는다): 넘겼는지, 확정 알림톡을 보냈는지, 마지막으로 못 보낸 까닭.
+// 넘긴 뒤 고치기·취소가 오너비스타에 못 갔을 때도 까닭을 보인다(다음 저장이 성공하면 지워진다).
 function ownervistaView(value) {
   const linked = typeof value?.bookingId === 'string' && value.bookingId !== '';
   const alimtalk = value?.alimtalk && typeof value.alimtalk.sent === 'boolean'
     ? { sent: value.alimtalk.sent, message: String(value.alimtalk.message || '') } : null;
-  return { linked, alimtalk, error: linked ? '' : String(value?.error || '') };
+  return { linked, alimtalk, error: String(value?.error || '') };
 }
 // 오너비스타로 넘긴 예약의 오너비스타 번호. 날짜 목록·달력에서 같은 예약을 두 번 세지 않게 쓴다(지운 예약도 포함).
 function linkedBookingIds(manualRows) {

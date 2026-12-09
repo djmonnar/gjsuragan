@@ -137,3 +137,20 @@ test('오너비스타 창구 호출: 열쇠·주소·본문, 지울 때 이미 �
   await assert.rejects(client.update('m_0123456789abcdef01234567', item), /예약장에서 만든 예약만/);
   await assert.rejects(OV.createOwnerVistaBoard({ token: () => '' }).create('r_1111111111114111811111111111111a', item, false), /열쇠가 없습니다/);
 });
+
+test('취소가 오너비스타에 못 가면 예약에 까닭이 남아 화면에 보이고, 다시 저장하면 지워진다', async () => {
+  const { db, svc, calls } = setup();
+  const saved = await svc.save({ token: 'a'.repeat(64), requestId, item, by: '홍길동' });
+  let down = true;
+  const update = async (id, data) => { calls.push(['update', id, data.status]); if (down) throw Object.assign(new Error('오너비스타 응답 503'), { status: 503 }); };
+  const flaky = createReservationBoardService({ db, timestamp: () => 'ts', now: () => Date.parse('2026-12-09T08:00:00Z'),
+    naver: { day: async () => ({}), calendar: async () => ({}), cancellations: async () => ({}) },
+    ownervista: { create: async () => { throw new Error('다시 만들면 안 된다'); }, update, remove: async () => {} } });
+  const cancelled = await flaky.save({ token: 'a'.repeat(64), id: saved.item.id, revision: 1, item: { ...item, status: 'cancelled' }, by: '홍길동' });
+  assert.equal(cancelled.item.status, 'cancelled', '예약장에서는 취소된다');
+  assert.deepEqual(cancelled.item.ownervista, { linked: true, alimtalk: null, error: '오너비스타 응답 503' });
+  down = false;
+  const again = await flaky.save({ token: 'a'.repeat(64), id: saved.item.id, revision: 2, item: { ...item, status: 'cancelled' }, by: '홍길동' });
+  assert.deepEqual(again.item.ownervista, { linked: true, alimtalk: null, error: '' });
+  assert.deepEqual(calls.slice(1), [['update', 'm_0123456789abcdef01234567', 'cancelled'], ['update', 'm_0123456789abcdef01234567', 'cancelled']]);
+});
