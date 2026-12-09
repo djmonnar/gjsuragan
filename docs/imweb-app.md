@@ -24,14 +24,18 @@
 ## 연결 순서 (처음 한 번)
 
 1. Secret Manager 에 `IMWEB_APP_CLIENT_SECRET`(개발자센터의 클라이언트 Secret)을 만든다.
-2. Deploy Functions → `functions:imwebAppApi`. 배포가 이 시크릿의 읽기 권한을 함수 계정에 붙인다.
-3. 개발자센터 → 앱 → **[앱 테스트]** → 궁중수라간 사이트 → **[동의]**.
-4. 아임웹이 `/connect?siteCode=S…` 로 보내면 서버가 인가 화면(`/oauth2/authorize`)으로 넘긴다(state 를 만들어 10분 보관).
-5. 아임웹이 `/callback?code=…&state=…` 로 돌려보내면 서버가
+2. 그 시크릿 → **권한** 탭 → **액세스 권한 부여** → 새 주 구성원 `1009198450175-compute@developer.gserviceaccount.com`,
+   역할 **Secret Manager 보안 비밀 접근자**. 배포용 계정에는 권한을 붙일 권한이 없어서 손으로 준다. 빠뜨리면 배포가
+   `setIamPolicy` 403 으로 멈추고, 같이 배포한 다른 함수도 올라가지 않는다(2026-12-09 실제로 겪음). `docs/gemini.md` 2단계와 같다.
+3. Deploy Functions → `functions:imwebAppApi`.
+4. 개발자센터 → 앱 → **[앱 테스트]** → 궁중수라간 사이트 → **[동의]**. 이미 「연동 완료」로 보이면 **[바로가기]** 를 누른다
+   (서비스 URL 로 다시 보내 준다). 우리 서버가 토큰을 받기 전에는 아임웹 화면이 「연동 완료」여도 상품 API 를 쓸 수 없다.
+5. 아임웹이 `/connect?siteCode=S…` 로 보내면 서버가 인가 화면(`/oauth2/authorize`)으로 넘긴다(state 를 만들어 10분 보관).
+6. 아임웹이 `/callback?code=…&state=…` 로 돌려보내면 서버가
    - code 로 토큰을 받고(`POST /oauth2/token`, `application/x-www-form-urlencoded`),
    - **연동완료 처리**(`PATCH /site-info/integration-complete`)를 한다. 이걸 하기 전(「연동중」)에는 아임웹이 다른 API 를 막는다.
    - 사이트 정보(`GET /site-info`)로 유닛 코드를 받아 둔다(상품 등록에 쓴다).
-6. 「✅ 아임웹 연결 완료」 화면이 뜨면 끝. 실패하면 이유와 아임웹 오류 코드가 뜬다. [앱 테스트]부터 다시 하면 된다.
+7. 「✅ 아임웹 연결 완료」 화면이 뜨면 끝. 실패하면 이유와 아임웹 오류 코드가 뜬다. [앱 테스트]부터 다시 하면 된다.
 
 ## 토큰
 

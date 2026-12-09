@@ -52,7 +52,7 @@ npm run test:emulator  # 규칙·서비스 (firebase-tools 필요)
 | `functions/index.js` 의 `api` 경로 | Deploy Functions → `functions:api` |
 | `functions/attendance*.js` | Deploy Functions → `functions:attendanceApi` |
 | `functions/imweb*.js` (`imwebApp.js` 빼고) | Deploy Functions → `functions:syncImwebOrders` |
-| `functions/imwebApp.js` | Deploy Functions → `functions:imwebAppApi` (처음엔 Secret Manager `IMWEB_APP_CLIENT_SECRET` 먼저, `docs/imweb-app.md`) |
+| `functions/imwebApp.js` | Deploy Functions → `functions:imwebAppApi` (처음엔 Secret Manager `IMWEB_APP_CLIENT_SECRET` 과 그 접근 권한 먼저, `docs/imweb-app.md`) |
 | `functions/reservationBoard*.js` | Deploy Functions → `functions:reservationBoardApi` |
 | `functions/attendanceBookings.js` | Deploy Functions → `functions:attendanceBookingsApi` 와 `functions:reservationBoardApi` (둘이 같이 쓴다) |
 | `functions/gemini.js` | Deploy Functions → `functions:geminiApi` (처음엔 Secret Manager `GEMINI_API_KEY` 먼저, `docs/gemini.md`) |
