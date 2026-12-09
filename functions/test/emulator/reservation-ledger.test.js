@@ -128,6 +128,22 @@ test('month view: this month on the list card, a whole month with account names,
   await assert.rejects(call('ledgerMonth', { month: '2026-13' }), { status: 400 });
 });
 
+test('외상 적기 연락처: 새 이름이면 같이 등록, 있는 업체면 번호가 바뀔 때만 고치고 기록에 남긴다', async () => {
+  const fresh = await call('ledgerEntry', { requestId: rid(), newAccount: { name: '김영자님' }, phone: '010-1111-2222', entry: { type: 'credit_add', amount: 30000, date: '2026-12-07', memo: '' } });
+  assert.equal((await db.collection(ACCOUNTS).doc(fresh.accountId).get()).get('phone'), '010-1111-2222');
+  const park = await register('박사장님');
+  await entry(park, { type: 'credit_add', amount: 45000 }, { phone: '010-3333-4444' });
+  let account = (await db.collection(ACCOUNTS).doc(park).get()).data();
+  assert.deepEqual([account.phone, account.revision, account.updatedBy], ['010-3333-4444', 2, '김실장']);
+  await entry(park, { type: 'credit_add', amount: 5000 }, { phone: '010-3333-4444' });
+  account = (await db.collection(ACCOUNTS).doc(park).get()).data();
+  assert.equal(account.revision, 2, '같은 번호면 업체를 건드리지 않는다');
+  assert.equal(account.summary.credit, 50000);
+  const logs = (await call('ledgerLog', {})).logs.filter(row => row.kind === 'account');
+  assert.deepEqual(logs.map(row => row.changes), [[{ field: 'phone', from: '', to: '010-3333-4444' }]]);
+  await assert.rejects(entry(park, { type: 'credit_add', amount: 1000 }, { phone: 'x'.repeat(41) }), /연락처 칸은 40자/);
+});
+
 test('names stay unique, retries never write twice, writes need a name, account edits are logged', async () => {
   const requestId = rid();
   const first = await call('ledgerAccountSave', { requestId, account: { name: '가온 상사' } });

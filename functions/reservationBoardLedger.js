@@ -163,17 +163,19 @@ function createLedgerService({ db, timestamp, now, authorize, readPhoto = null, 
     const hex = newId(body.requestId);
     const mainRef = entries().doc(`e_${hex}`);
     const photoId = body.photoId ? M.requireId(body.photoId, '사진을 다시 읽어 주세요.') : '';
-    const fresh = body.newAccount ? L.accountInput(body.newAccount) : null;
+    // 외상 적기 창의 연락처: 새 이름이면 등록할 때 같이, 이미 있는 업체면 바뀐 경우에만 고친다(업체 정보 기록에 남김).
+    const phone = body.phone === undefined || body.phone === null ? '' : L.textField(body.phone, L.LIMITS.phone, '연락처');
+    const fresh = body.newAccount ? L.accountInput({ ...body.newAccount, phone: phone || body.newAccount.phone }) : null;
     return db.runTransaction(async tx => {
       const existing = await tx.get(mainRef);
       if (existing.exists) return { accountId: String(existing.get('accountId') || ''), duplicate: true };
-      let accountRef, accountName, list;
+      let accountRef, accountName, list, accountData = null;
       if (fresh) {
         await assertNewName(tx, fresh.nameKey);
         accountRef = accounts().doc(`a_${hex}`); accountName = fresh.name; list = [];
       } else {
         const loaded = await loadAccount(tx, body.accountId);
-        accountRef = loaded.ref; accountName = String(loaded.data.name || ''); list = loaded.list;
+        accountRef = loaded.ref; accountName = String(loaded.data.name || ''); list = loaded.list; accountData = loaded.data;
       }
       const before = L.summarize(list);
       // 화면에 보인 남은 금액과 지금 금액이 다르면(그사이 다른 직원이 적음) 미리보기가 틀린 것이라 막는다.
@@ -192,6 +194,9 @@ function createLedgerService({ db, timestamp, now, authorize, readPhoto = null, 
       if (fresh) {
         tx.create(accountRef, newAccountDoc(fresh, by, after));
         addLog(tx, { kind: 'account_new', by, accountId: accountRef.id, accountName, changes: [], before: { deposit: 0, credit: 0 }, after: { deposit: 0, credit: 0 } });
+      } else if (phone && phone !== String(accountData.phone || '')) {
+        tx.update(accountRef, { summary: after, ledgerAt: timestamp(), phone, revision: (Number(accountData.revision) || 0) + 1, updatedAt: timestamp(), updatedBy: by });
+        addLog(tx, { kind: 'account', by, accountId: accountRef.id, accountName, changes: [{ field: 'phone', from: String(accountData.phone || ''), to: phone }], before: pick(L.cleanSummary(accountData.summary)), after: pick(after) });
       } else tx.update(accountRef, { summary: after, ledgerAt: timestamp() });
       created.forEach(([id, doc]) => tx.create(entries().doc(id), doc));
       return { accountId: accountRef.id, accountName, ids: created.map(([id]) => id), summary: after,

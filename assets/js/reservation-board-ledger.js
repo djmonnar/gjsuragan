@@ -429,7 +429,8 @@
       const all = type === 'credit_pay' ? `<button type="button" class="is-all" data-lg="all" data-n="${int(s.credit)}">${t('남은 외상 전부')}</button>` : '';
       return `${head(esc(titles[type]), esc(subs[type]))}
         <form class="rb-form lg-form" data-form="lg-entry" data-type="${type}" novalidate>
-          ${picker}${whenBlock(type === 'deposit_use' || type === 'credit_add' ? t('언제 오셨나요?') : t('언제 받았나요?'))}
+          ${picker}${type === 'credit_add' && (!account || !account.phone) ? `<label class="rb-field"><span>${t('연락처')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="phone" maxlength="40" inputmode="tel" autocomplete="off" placeholder="010-0000-0000"></label>` : ''}
+          ${whenBlock(type === 'deposit_use' || type === 'credit_add' ? t('언제 오셨나요?') : t('언제 받았나요?'))}
           ${moneyBlock(label, type === 'deposit_in' ? QUICK.big : QUICK.small, all)}
           ${first}${NEEDS_METHOD.includes(type) ? methodBlock(t('어떻게 받았나요?')) : ''}${over}
           <div class="lg-calc" data-lg-calc role="status"></div>
@@ -634,7 +635,7 @@
       if (sheet.accountId) return { id: sheet.accountId, name: findAccount(sheet.accountId)?.name || '', summary: summaryOf(sheet.accountId) };
       const typed = String(form.elements.who?.value || '').trim();
       const found = accounts().find(a => nameKey(a.name) === nameKey(typed));
-      return found ? { id: found.id, name: found.name, summary: found.summary } : { id: '', name: typed, summary: { deposit: 0, credit: 0 } };
+      return found ? { id: found.id, name: found.name, phone: found.phone || '', summary: found.summary } : { id: '', name: typed, phone: '', summary: { deposit: 0, credit: 0 } };
     }
     function preview(form) {
       const sheet = ctx.sheet();
@@ -647,7 +648,9 @@
       if (other) other.hidden = form.querySelector('[name="when"]:checked')?.value !== 'other';
       const a = formAccount(form, sheet), s = a.summary;
       const hint = form.querySelector('[data-lg-whohint]');
-      if (hint) hint.textContent = !a.name ? '' : a.id ? t('장부에 있는 이름입니다 · 지금 외상 {n}', { n: won(s.credit) }) : t('처음 보는 이름이라 새로 등록하고 적습니다.');
+      if (hint) hint.textContent = !a.name ? '' : a.id ? `${t('장부에 있는 이름입니다 · 지금 외상 {n}', { n: won(s.credit) })}${a.phone ? ` · ${a.phone}` : ''}` : t('처음 보는 이름이라 새로 등록하고 적습니다.');
+      // 이미 연락처가 있는 업체를 고르면 연락처 칸에 그 번호를 흐리게 보여 준다(새로 적으면 업체 연락처가 바뀐다).
+      if (form.elements.phone && !sheet.accountId) form.elements.phone.placeholder = a.phone || '010-0000-0000';
       let html = '', cls = 'is-ok';
       if (type === 'deposit_use') {
         const box = form.querySelector('.lg-over');
@@ -702,7 +705,8 @@
           if (NEEDS_METHOD.includes(type)) { entry.method = form.querySelector('[name="method"]:checked')?.value || ''; if (!entry.method) throw new Error(t('어떻게 받았는지 골라 주세요.')); }
           if (type === 'deposit_use') { const how = form.querySelector('[name="overflow"]:checked')?.value; if (how && !form.querySelector('.lg-over').hidden) entry.overflow = how; }
           if (type === 'deposit_in' && a.summary.credit > 0) { const first = form.querySelector('[name="payFirst"]:checked')?.value; if (!first) throw new Error(t('외상부터 받을지 골라 주세요.')); entry.payCreditFirst = first === 'yes'; }
-          const result = await call('ledgerEntry', { requestId: sheet.requestId, by: ctx.me(), entry,
+          const phone = String(form.elements.phone?.value || '').trim();
+          const result = await call('ledgerEntry', { requestId: sheet.requestId, by: ctx.me(), entry, ...(phone ? { phone } : {}),
             ...(a.id ? { accountId: a.id, expected: { deposit: a.summary.deposit, credit: a.summary.credit } } : { newAccount: { name: a.name } }) });
           ctx.toast(t('저장했습니다'));
           ctx.closeSheet();
