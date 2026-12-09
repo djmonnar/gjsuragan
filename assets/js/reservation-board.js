@@ -15,7 +15,7 @@
   const STATUS = [['booked', '예약'], ['changed', '변경'], ['cancelled', '취소']];
   // 화면 안 사용법. 실제 동작을 적는다 — 동작을 바꾸면 이것도 같이 고친다(테스트가 대조한다).
   const HELP = [
-    ['예약 보기', ['맨 위 「하루 · 일주일 · 달력」으로 보는 방식을 고릅니다. 고른 방식은 이 휴대폰에 기억됩니다.',
+    ['예약 보기', ['맨 위 「하루 · 일주일 · 달력」으로 보는 방식을 고릅니다. 고른 방식은 이 휴대폰에 기억됩니다. 선수금·외상은 「💰 장부」 탭에 있습니다.',
       '「📖 직원 매뉴얼」 탭에는 고객 응대(고기·소스 순서), 홀·주방 근무수칙, 계산·정산이 정리돼 있습니다.',
       '하루: 날짜 띠를 옆으로 밀어 날짜를 고르고, ‹ › 로 하루씩 넘깁니다. 낮(16시 전)과 밤(16시부터)으로 나뉩니다.',
       '일주일: 월요일부터 일요일까지 한 화면에 보입니다. 날짜 제목을 누르면 그날 하루 보기로 갑니다.',
@@ -35,6 +35,17 @@
       '손님이 네이버 예약에 요청사항을 남겼으면 카드에 「💬 요청 · 창가 자리 부탁드려요」처럼 보입니다(길면 두 줄까지, 일주일 보기는 💬 표시). 카드를 누르면 전체 내용이 나옵니다. 손님 개인 사정이 적혀 있을 수 있으니 링크는 직원끼리만 나눠 주세요.',
       '네이버 예약의 날짜·인원 변경과 취소는 네이버(스마트플레이스)나 오너비스타에서 합니다. 여기서는 룸과 비고만 적을 수 있습니다.',
       '네이버 예약이 취소되면, 취소된 그날에만 이 화면을 열 때 경고 창이 뜹니다. 「오늘 그만 보기」를 누르면 이 휴대폰에서는 오늘 더 뜨지 않습니다(새로 취소된 예약은 다시 뜹니다).']],
+    ['💰 장부 (선수금 · 외상)', ['맨 위 「💰 장부」 탭에서 업체마다 남은 선수금과 남은 외상을 봅니다. 위의 두 칸(선수금 · 외상)을 눌러 오갑니다. 예약장을 쓰는 직원은 누구나 보고 적을 수 있습니다.',
+      '처음 오는 업체는 「＋ 새 업체 등록」을 누릅니다. 이름만 적어도 되고, 「지금 받은 선수금도 같이 적기」를 켜면 첫 입금까지 한 번에 적습니다. 한 번 등록한 업체는 선수금과 외상에 같이 씁니다.',
+      '업체를 누르고, 방문해서 쓴 날은 「－ 사용 기록」, 돈을 받은 날은 「＋ 입금」을 누릅니다. 날짜는 오늘이 먼저 골라져 있고, 금액은 +1만·+5만·+10만 버튼(입금은 +10만·+50만·+100만)으로도 넣습니다. 저장하기 전에 남을 금액을 먼저 보여 줍니다.',
+      '남은 선수금보다 많이 나오면 모자란 금액을 알려 줍니다. 그 자리에서 받았으면 카드·현금·이체·기타 중 받은 방법을, 못 받았으면 「외상」을 고릅니다. 외상을 고르면 그 금액이 외상 칸으로 넘어갑니다.',
+      '외상이 남은 업체가 선수금을 넣으면 「이 돈으로 외상부터 받을까요?」를 묻습니다. 「외상부터 받기」를 고르면 외상을 먼저 받은 것으로 적고, 남는 돈만 선수금으로 넣습니다.',
+      '외상 칸은 오래된 외상이 위에 오고 며칠 지났는지 나옵니다. 3주가 넘으면 「3주 넘음」이 붙습니다. 선수금 칸에서는 남은 돈이 10만 원보다 적으면 「곧 다 씀」, 0원이면 「다 씀」이 붙습니다.',
+      '선수금 없이 먹고 나중에 내기로 한 손님은 외상 칸의 「＋ 외상 적기」로 적습니다(처음 보는 이름이면 그 자리에서 등록). 받은 날은 업체를 누르고 「외상 받기」. 다 받았으면 「남은 외상 전부」를 누르면 되고, 나눠 받아도 됩니다.',
+      '기록을 누르면 고치거나 취소할 수 있습니다. 누구나 할 수 있지만, 누가·언제·무엇을 바꿨는지와 취소 이유가 「🕘 고친·취소 기록」에 지울 수 없게 남습니다. 취소한 기록은 줄이 그어진 채 남고 계산에서만 빠집니다. 잘못 취소했으면 그 기록을 눌러 「되살리기」를 누르세요.',
+      '외상으로 넘긴 돈처럼 함께 나뉘어 적힌 기록은 금액·날짜를 고칠 수 없습니다. 취소하면 같이 취소되니 다시 적으세요. 남은 선수금이나 남은 외상이 0원 아래로 내려가는 저장·취소는 막힙니다.',
+      '「📷 종이 사진으로 넣기」: 종이 장부를 찍으면 날짜·업체·금액을 읽어 칸을 채웁니다. 손글씨는 다 맞게 읽지 못하니 노란 줄은 「고치기」로 확인하고, 맞는 줄만 체크해서 넣으세요. 넣은 기록에는 사진이 붙어 남습니다. 하루 60번까지 읽습니다.',
+      '장부에는 적은 사람 이름이 남습니다. 오른쪽 위 👤 내 이름이 비어 있으면 먼저 적어 주세요. 남은 금액은 저장할 때마다 그 업체의 기록을 처음부터 다시 더하고 빼서 냅니다.']],
     ['공지 · 내 이름 · 언어', ['맨 위 공지에서 「＋ 공지 쓰기」로 모두에게 알릴 내용을 적습니다. 공지를 누르면 고치거나 지울 수 있고, 「맨 위 고정」을 켜면 가장 위에 보입니다.',
       '오른쪽 위 이름 버튼에 내 이름을 적어 두면 등록할 때 「받은 직원」에 자동으로 들어가고, 누가 고쳤는지 기록됩니다.',
       '오른쪽 위 🇻🇳 버튼(Tiếng Việt, 휴대폰에서는 VI)을 누르면 화면과 직원 매뉴얼이 베트남어로 바뀝니다. 이름·메뉴·비고·공지처럼 직원과 손님이 적은 글은 그대로이고, 메뉴에는 뜻이 옆에 붙습니다. 🇰🇷 버튼(한국어, 휴대폰에서는 KO)을 누르면 돌아오고, 고른 말은 이 휴대폰에 기억됩니다.',
@@ -110,14 +121,14 @@
   }
 
   const NO_LINK = '관리자에게 받은 예약장 링크로 열어 주세요. 링크 끝의 #token=… 까지 모두 있어야 합니다.';
-  const VIEWS = ['day', 'week', 'month', 'guide'];
+  const VIEWS = ['day', 'week', 'month', 'ledger', 'guide'];
   const S = { view: VIEWS.includes(store.get('rb-view')) ? store.get('rb-view') : 'day', today: kstToday(), date: kstToday(),
     me: store.get('rb-name') || '', range: null, months: {}, notices: [], cancellations: null, menuOptions: [], storeName: '돌담명가',
     loading: false, error: '', fatal: token ? '' : NO_LINK,
     sheet: null, allNotices: false, pollMs: 120000, lastLoaded: 0, seenCancels: new Set() };
 
-  async function api(action, body = {}) {
-    const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 20000);
+  async function api(action, body = {}, { timeoutMs = 20000 } = {}) {
+    const abort = new AbortController(), timer = setTimeout(() => abort.abort(), timeoutMs);
     try {
       const response = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', referrerPolicy: 'no-referrer',
         body: JSON.stringify({ action, token, ...body }), signal: abort.signal });
@@ -142,6 +153,8 @@
   let sequence = 0;
   async function load() {
     if (!token) { render(); return; }
+    // 💰 장부는 따로 불러온다(reservation-board-ledger.js). 예약·네이버는 읽지 않는다.
+    if (S.view === 'ledger') { ++sequence; if (ledger) await ledger.load(); return; }
     const mine = ++sequence;
     const from = S.view === 'week' ? weekStart(S.date) : S.date;
     const to = S.view === 'week' ? addDays(from, 6) : S.date;
@@ -303,13 +316,16 @@
       root.innerHTML = `${header()}<main class="rb-main"><div class="rb-fatal" role="alert"><h2>${t('예약장을 열 수 없습니다')}</h2><p>${esc(S.fatal === NO_LINK ? t(NO_LINK) : S.fatal)}</p></div></main>`;
       return;
     }
-    const guide = S.view === 'guide';
-    const body = S.view === 'week' ? weekView() : S.view === 'month' ? monthView() : guide ? guideView() : dayView();
-    root.innerHTML = `${header()}<main class="rb-main">${S.error ? `<p class="rb-error" role="alert">${esc(S.error)}</p>` : ''}${guide ? '' : notices()}
-      <nav class="rb-tabs" aria-label="${t('보기 방식')}">${[['day', t('하루')], ['week', t('일주일')], ['month', t('달력')], ['guide', t('📖 직원 매뉴얼')]].map(([key, label]) => `<button data-view="${key}" aria-pressed="${S.view === key}">${label}</button>`).join('')}</nav>
+    const guide = S.view === 'guide', book = S.view === 'ledger';
+    const body = S.view === 'week' ? weekView() : S.view === 'month' ? monthView() : guide ? guideView()
+      : book ? (ledger ? ledger.view() : `<div class="rb-empty">${t('장부를 불러오지 못했습니다. 새로고침해 주세요.')}</div>`) : dayView();
+    const tabs = [['day', t('하루')], ['week', t('일주일')], ['month', t('달력')], ['ledger', t('💰 장부')],
+      ['guide', `<span class="rb-tab-full">${t('📖 직원 매뉴얼')}</span><span class="rb-tab-short" aria-hidden="true">${t('📖 매뉴얼')}</span>`]];
+    root.innerHTML = `${header()}<main class="rb-main${book ? ' is-ledger' : ''}">${S.error && !book ? `<p class="rb-error" role="alert">${esc(S.error)}</p>` : ''}${guide || book ? '' : notices()}
+      <nav class="rb-tabs" aria-label="${t('보기 방식')}">${tabs.map(([key, label]) => `<button data-view="${key}" aria-pressed="${S.view === key}">${label}</button>`).join('')}</nav>
       ${body}
       <footer class="rb-footer"><span id="rb-status"></span><button class="rb-link" data-act="help">${t('사용법')}</button></footer></main>
-      ${guide ? '' : `<button class="rb-fab" data-act="add">${t('＋ 예약 등록')}</button>`}`;
+      ${guide || book ? '' : `<button class="rb-fab" data-act="add">${t('＋ 예약 등록')}</button>`}`;
     renderStatus();
     // 다시 그릴 때마다 날짜 띠를 고른 날짜가 가운데 오게 맞춘다(화면 위아래는 움직이지 않는다).
     const stripEl = root.querySelector('.rb-strip'), chip = stripEl?.querySelector('.rb-chip.is-selected');
@@ -337,6 +353,7 @@
     layer.hidden = false;
     document.documentElement.classList.add('rb-locked');
     (layer.querySelector('[autofocus]') || layer.querySelector('.rb-sheet h2'))?.focus?.();
+    if (isLedger(sheet.type)) ledger?.opened();
   }
   function closeSheet({ silent = false } = {}) {
     if (!S.sheet) return;
@@ -359,6 +376,7 @@
     return [...new Set([...[...counts].sort((a, b) => b[1] - a[1]).map(([value]) => value), ...extra])].filter(Boolean).slice(0, 10);
   }
   function sheetHtml(sheet) {
+    if (isLedger(sheet.type)) return ledger ? ledger.sheetHtml(sheet) : '';
     const head = (title, sub = '') => `<div class="rb-sheet-head"><div><h2 id="rb-sheet-title" tabindex="-1">${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button type="button" class="rb-icon" data-close aria-label="${t('닫기')}">✕</button></div>`;
     if (sheet.type === 'form') {
       const item = sheet.item;
@@ -419,7 +437,7 @@
       </form>`;
     }
     if (sheet.type === 'name') {
-      return `${head(t('내 이름'), t('이 휴대폰에만 저장됩니다'))}<form class="rb-form" data-form="name"><label class="rb-field"><span>${t('이름')}</span><input name="me" value="${esc(S.me)}" maxlength="20" autocomplete="name" autofocus placeholder="${esc(t('예: 김실장'))}"></label>
+      return `${head(t('내 이름'), t('이 휴대폰에만 저장됩니다'))}${sheet.note ? `<p class="rb-warn">${esc(sheet.note)}</p>` : ''}<form class="rb-form" data-form="name"><label class="rb-field"><span>${t('이름')}</span><input name="me" value="${esc(S.me)}" maxlength="20" autocomplete="name" autofocus placeholder="${esc(t('예: 김실장'))}"></label>
         <p class="rb-hint">${t('예약을 등록하면 「받은 직원」에 이 이름이 먼저 들어가고, 고친 사람으로 기록됩니다.')}</p><div class="rb-actions"><button type="button" data-close>${t('닫기')}</button><button type="submit" class="rb-primary">${t('저장')}</button></div></form>`;
     }
     if (sheet.type === 'help') {
@@ -602,6 +620,8 @@
   }
   root.addEventListener('click', event => {
     if (event.target.closest('a')) return;
+    const lg = event.target.closest('[data-lg]');
+    if (lg && ledger) { ledger.click(lg); return; }
     const target = event.target.closest('[data-act],[data-view],[data-pick],[data-goto],[data-open],[data-notice],[data-guide-jump]');
     if (!target) return;
     const { act, view, pick, goto, open, notice, guideJump } = target.dataset;
@@ -632,11 +652,17 @@
   root.addEventListener('keydown', event => {
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.rb-card[data-open]')) { event.preventDefault(); event.target.click(); }
   });
-  root.addEventListener('change', event => { if (event.target.matches('[data-date-input]') && event.target.value) go(event.target.value); });
+  root.addEventListener('change', event => {
+    if (event.target.matches('[data-lg-file]')) { ledger?.change(event); return; }
+    if (event.target.matches('[data-date-input]') && event.target.value) go(event.target.value);
+  });
+  root.addEventListener('input', event => { if (event.target.matches('[data-lg-search]')) ledger?.input(event); });
   layer.addEventListener('click', event => {
     const choice = event.target.closest('[data-missing]');
     if (choice) { closeMissing(choice.dataset.missing === 'ok'); return; }
     if (event.target.closest('.rb-missing')) return;
+    const lg = event.target.closest('[data-lg]');
+    if (lg && ledger) { ledger.click(lg); return; }
     const target = event.target.closest('[data-close],[data-act],[data-fill],[data-step],[data-goto]');
     if (!target) return;
     if (target.dataset.goto) { const date = target.dataset.goto; if (target.hasAttribute('data-close-after')) closeSheet(); go(date, 'day'); return; }
@@ -666,6 +692,7 @@
   });
   layer.addEventListener('input', event => {
     const form = event.target.form;
+    if (form && isLedger(form.dataset.form)) { ledger?.input(event); return; }
     if (!form || form.dataset.form !== 'reservation') return;
     if (event.target.name === 'meal') { form.dataset.mealTouched = '1'; return; }
     if (event.target.name === 'time' && !form.dataset.mealTouched && event.target.value) {
@@ -676,7 +703,10 @@
       form.querySelectorAll(`[data-fill="${event.target.name}"]`).forEach(button => button.setAttribute('aria-pressed', String(button.dataset.value === event.target.value)));
     }
   });
-  layer.addEventListener('change', event => { if (event.target.name === 'meal' && event.target.form) event.target.form.dataset.mealTouched = '1'; });
+  layer.addEventListener('change', event => {
+    if (event.target.form && isLedger(event.target.form.dataset.form)) { ledger?.change(event); return; }
+    if (event.target.name === 'meal' && event.target.form) event.target.form.dataset.mealTouched = '1';
+  });
   layer.addEventListener('paste', event => {
     if (event.target.id !== 'rb-quick-text') return;
     setTimeout(() => { if (event.target.form) quickFill(event.target.form); }, 0);
@@ -684,6 +714,7 @@
   layer.addEventListener('submit', event => {
     event.preventDefault();
     if (event.target.matches('[data-missing-form]')) closeMissing(true);
+    else if (isLedger(event.target.dataset.form)) ledger?.submit(event.target);
     else submit(event.target);
   });
   document.addEventListener('keydown', event => {
@@ -695,13 +726,15 @@
   let timer = null;
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(() => { if (!document.hidden && !S.sheet && !S.fatal) load(); schedule(); }, S.pollMs);
+    // 💰 장부는 2분마다 다시 읽지 않는다(열 때·↻·저장할 때만).
+    timer = setTimeout(() => { if (!document.hidden && !S.sheet && !S.fatal && S.view !== 'ledger') load(); schedule(); }, S.pollMs);
   }
   function wake() {
     if (document.hidden || S.fatal) return;
     const today = kstToday();
     if (today !== S.today && S.date === S.today) S.date = today;
-    if (Date.now() - S.lastLoaded > 30000 && !S.sheet) load();
+    const last = S.view === 'ledger' ? ledger?.lastLoaded() || 0 : S.lastLoaded;
+    if (Date.now() - last > 30000 && !S.sheet) load();
   }
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('online', wake);
@@ -709,6 +742,21 @@
     const next = new URLSearchParams(location.hash.slice(1)).get('token') || '';
     if (valid(next) && next !== token) { token = next; store.set('rb-token', next); S.fatal = ''; S.error = ''; load(); }
   });
+  // 💰 장부(reservation-board-ledger.js)에 넘기는 것: 서버 부르기, 말, 창 열고 닫기, 내 이름.
+  const isLedger = type => typeof type === 'string' && type.startsWith('lg-');
+  const ledger = window.ReservationLedger ? window.ReservationLedger.create({
+    api, t, esc, store, uuid, isVi, wdName, toast, layer, openSheet, closeSheet,
+    sheet: () => S.sheet, me: () => S.me, rerender: () => { if (S.view === 'ledger' && !S.fatal) render(); },
+    setLoading: value => { S.loading = value; renderStatus(); },
+    fatal: message => { if (store.get('rb-token') === token) store.remove('rb-token'); S.fatal = message; closeSheet({ silent: true }); render(); },
+    // 장부에는 누가 적었는지 남는다. 이름이 없으면 먼저 이름 창을 연다.
+    ensureName: () => {
+      if (S.me) return true;
+      if (S.sheet) closeSheet({ silent: true });
+      openSheet({ type: 'name', note: t('장부에는 누가 적었는지 남습니다. 내 이름을 먼저 적어 주세요.') });
+      return false;
+    },
+  }) : null;
   render();
   load();
   schedule();

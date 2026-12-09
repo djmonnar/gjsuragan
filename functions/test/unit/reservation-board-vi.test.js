@@ -17,6 +17,8 @@ const quick = require('../../../assets/js/reservation-quick-entry.js');
 const model = require('../../reservationBoardModel');
 
 const page = read('assets/js/reservation-board.js');
+// 💰 장부 화면도 같은 사전(t)을 쓴다.
+const ledgerPage = read('assets/js/reservation-board-ledger.js');
 
 function extractFunction(source, signature) {
   const start = source.indexOf(signature);
@@ -35,7 +37,7 @@ function extractFunction(source, signature) {
 
 // 화면 코드의 t('…') 열쇠. 자바스크립트 글자 그대로 풀어서(\n 등) 사전 열쇠와 맞춘다.
 const literal = raw => vm.runInNewContext(`'${raw}'`);
-const usedKeys = new Set([...page.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(match => literal(match[1])));
+const usedKeys = new Set([page, ledgerPage].flatMap(source => [...source.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)].map(match => literal(match[1]))));
 // 변수로 넘기는 열쇠: 링크 없음 안내, 오늘·내일·모레(relativeDay 가 돌려주는 말).
 usedKeys.add(literal(/const NO_LINK = '((?:[^'\\]|\\.)*)';/.exec(page)[1]));
 for (const word of ['오늘', '내일', '모레']) usedKeys.add(word);
@@ -164,16 +166,18 @@ test('직원 매뉴얼에 원본의 핵심 수칙이 있고 레시피는 없다'
 });
 
 test('예약장이 매뉴얼 탭과 말 바꾸기를 싣는다', () => {
-  assert.match(page, /const VIEWS = \['day', 'week', 'month', 'guide'\];/);
-  assert.match(page, /\['guide', t\('📖 직원 매뉴얼'\)\]/);
+  assert.match(page, /const VIEWS = \['day', 'week', 'month', 'ledger', 'guide'\];/);
+  assert.match(page, /\['guide', `<span class="rb-tab-full">\$\{t\('📖 직원 매뉴얼'\)\}<\/span><span class="rb-tab-short" aria-hidden="true">\$\{t\('📖 매뉴얼'\)\}<\/span>`\]/);
+  assert.match(page, /\['ledger', t\('💰 장부'\)\]/);
   assert.match(page, /data-act="lang"/);
   assert.match(page, /store\.set\('rb-lang', LANG\)/);
   assert.match(page, /data-guide-jump/);
   const html = read('reservations.html');
-  const order = ['reservation-quick-entry.js', 'reservation-board-i18n.js', 'reservation-guide.js', 'reservation-board.js'].map(name => html.indexOf(`assets/js/${name}?v=`));
+  // 장부(reservation-board-ledger.js)는 예약장이 시작할 때 window.ReservationLedger 를 찾으므로 앞에 싣는다.
+  const order = ['reservation-quick-entry.js', 'reservation-board-i18n.js', 'reservation-guide.js', 'reservation-board-ledger.js', 'reservation-board.js'].map(name => html.indexOf(`assets/js/${name}?v=`));
   assert.ok(order.every(index => index > 0) && order.every((index, i) => i === 0 || index > order[i - 1]), '스크립트 순서');
   const sw = read('sw.js');
-  for (const name of ['reservation-board-i18n.js', 'reservation-guide.js']) {
+  for (const name of ['reservation-board-i18n.js', 'reservation-guide.js', 'reservation-board-ledger.js', 'reservation-board.js']) {
     const version = new RegExp(`assets/js/${name.replace('.', '\\.')}\\?v=([\\w-]+)`).exec(html)[1];
     assert.ok(sw.includes(`./assets/js/${name}?v=${version}`), `sw.js 에 ${name}`);
   }

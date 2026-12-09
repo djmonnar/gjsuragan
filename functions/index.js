@@ -52,19 +52,23 @@ exports.attendanceBookingsApi = onRequest({ region: 'asia-northeast3', invoker: 
   readBookings: createBookingReader({ token: () => ownervistaBookingsToken.value() }),
   createBooking: createBookingWriter({ token: () => ownervistaBookingsToken.value() })
 }));
+// 사장님 Gemini API 키(Secret Manager GEMINI_API_KEY). 키는 서버 함수에만 묶고 브라우저로 내보내지 않는다.
+const geminiApiKey = defineSecret('GEMINI_API_KEY');
 // 돌담명가 직원 공용 예약장(reservations.html). 링크 열쇠로 열고, 네이버 예약은 같은 오너비스타 연결키로 읽는다.
+// 💰 장부(선수금·외상)의 「종이 사진으로 넣기」는 같은 Gemini 키로 사진 속 글씨를 읽는다(사진 한 장에 최대 90초).
 const { createReservationBoardService, createReservationBoardHandler } = require('./reservationBoard');
+const { createPhotoReader } = require('./reservationBoardLedger');
 const boardBookings = createBookingReader({ token: () => ownervistaBookingsToken.value() });
-exports.reservationBoardApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 3,
-  secrets: [ownervistaBookingsToken] }, createReservationBoardHandler({
+exports.reservationBoardApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 3, timeoutSeconds: 120,
+  secrets: [ownervistaBookingsToken, geminiApiKey] }, createReservationBoardHandler({
   service: createReservationBoardService({ db, timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-    naver: { day: date => boardBookings(date), calendar: month => boardBookings.calendar(month), cancellations: () => boardBookings.cancellations() } }),
+    naver: { day: date => boardBookings(date), calendar: month => boardBookings.calendar(month), cancellations: () => boardBookings.cancellations() },
+    readPhoto: createPhotoReader({ apiKey: () => geminiApiKey.value() }),
+    logError: (message, detail) => logger.error(message, detail) }),
   authorizeAdmin: req => verifyAdminRequest(req),
   logError: (message, detail) => logger.error(message, detail)
 }));
-// 사장님 Gemini API 키(Secret Manager GEMINI_API_KEY)로 Gemini 를 부른다. 식단표 편집기·관리자 페이지·상세페이지 만들기가
-// 관리자 로그인 토큰을 붙여 부른다. 키는 이 함수에만 묶고 브라우저로 내보내지 않는다.
-const geminiApiKey = defineSecret('GEMINI_API_KEY');
+// 식단표 편집기·관리자 페이지가 관리자 로그인 토큰을 붙여 Gemini 를 부른다.
 const { createGeminiHandler } = require('./gemini');
 exports.geminiApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 3, timeoutSeconds: 300, memory: '512MiB',
   secrets: [geminiApiKey] }, createGeminiHandler({

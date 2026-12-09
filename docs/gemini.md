@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | 식단표 편집기 `editor.html` | 스크린샷 인식, AI 식단 만들기·부분 다시 만들기 | 관리자(원래 있음) |
 | 관리자 페이지 `admin.html` | 메뉴 → 식단표 이미지 AI 가져오기 「Gemini로 읽기」 | 관리자(원래 있음) |
+| 돌담명가 예약장 `reservations.html` | 💰 장부 「📷 종이 사진으로 넣기」(손글씨 장부 읽기). `geminiApi` 가 아니라 `reservationBoardApi` 가 같은 키로 직접 부른다(하루 60번) | 예약장 링크 열쇠 |
 
 ```
 화면 ── GjsGemini.fetch(model, init, 관리자 토큰) ──▶ geminiApi ── x-goog-api-key ──▶ Gemini

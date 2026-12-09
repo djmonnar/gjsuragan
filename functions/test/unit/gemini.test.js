@@ -173,9 +173,11 @@ test('키는 geminiApi 에만 묶는다', () => {
   const index = fs.readFileSync(path.join(__dirname, '../../index.js'), 'utf8');
   assert.match(index, /const geminiApiKey = defineSecret\('GEMINI_API_KEY'\);/);
   assert.match(index, /exports\.geminiApi = onRequest\(\{[^}]*secrets: \[geminiApiKey\] \}/);
-  // 키를 묶는 곳은 geminiApi 와 원산지→노션(같은 사장님 키) 두 군데뿐
+  // 키를 묶는 곳은 예약장(💰 장부 종이 사진 읽기), geminiApi, 원산지→노션(같은 사장님 키) 세 군데뿐
   const bound = [...index.matchAll(/secrets: \[([^\]]*)\]/g)].map(m => m[1]).filter(list => /geminiApiKey/.test(list));
-  assert.deepEqual(bound, ['geminiApiKey', 'geminiApiKey, notionToken']);
+  assert.deepEqual(bound, ['ownervistaBookingsToken, geminiApiKey', 'geminiApiKey', 'geminiApiKey, notionToken']);
+  // 예약장은 관리자 로그인이 없다(링크 열쇠). 키는 사진 읽기 함수에만 넘기고 화면으로는 내보내지 않는다.
+  assert.match(index, /readPhoto: createPhotoReader\(\{ apiKey: \(\) => geminiApiKey\.value\(\) \}\)/);
   assert.match(index, /authorize: req => verifyAdminRequest\(req\)/);
 });
 

@@ -10,6 +10,7 @@
 
 const crypto = require('node:crypto');
 const M = require('./reservationBoardModel');
+const { createLedgerService, LEDGER_ACTIONS } = require('./reservationBoardLedger');
 
 const ITEMS = 'reservationBoardItems';
 const NOTES = 'reservationBoardNaverNotes';
@@ -60,7 +61,7 @@ function memo(load, ttl, now) {
 }
 const settle = promise => promise.then(value => ({ value }), err => ({ error: err?.status ? err.message : '' }));
 
-function createReservationBoardService({ db, timestamp, naver, now = () => Date.now(), fetchImpl = fetch }) {
+function createReservationBoardService({ db, timestamp, naver, now = () => Date.now(), fetchImpl = fetch, readPhoto = null, logError = () => {} }) {
   const items = () => db.collection(ITEMS);
   const shareRef = () => db.collection(CONFIG).doc(SHARE_DOC);
   let share = { at: 0, hash: '' };
@@ -254,12 +255,15 @@ function createReservationBoardService({ db, timestamp, naver, now = () => Date.
       rows: rows.slice(0, 300).map(row => ({ ...row.value, id: row.id, exists: existing.has(row.id) })) };
   }
 
-  return { read, month, save, remove, saveNaverNote, saveNotice, deleteNotice, shareStatus, rotateShare, importSheet };
+  // 💰 장부(선수금·외상). 같은 링크 열쇠로 연다(reservationBoardLedger.js).
+  const ledger = createLedgerService({ db, timestamp, now, authorize, readPhoto, logError });
+
+  return { read, month, save, remove, saveNaverNote, saveNotice, deleteNotice, shareStatus, rotateShare, importSheet, ...ledger };
 }
 
 function createReservationBoardHandler({ service, authorizeAdmin, logError = () => {} }) {
   const shared = { read: 'read', month: 'month', save: 'save', delete: 'remove', naverNote: 'saveNaverNote',
-    noticeSave: 'saveNotice', noticeDelete: 'deleteNotice' };
+    noticeSave: 'saveNotice', noticeDelete: 'deleteNotice', ...Object.fromEntries(LEDGER_ACTIONS.map(action => [action, action])) };
   return async (req, res) => {
     res.set('Access-Control-Allow-Origin', '*');
     res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -280,7 +284,7 @@ function createReservationBoardHandler({ service, authorizeAdmin, logError = () 
       } else throw M.error(400, '지원하지 않는 요청입니다.');
       return res.status(200).json({ ok: true, ...result });
     } catch (err) {
-      // 링크 열쇠·손님 이름·전화번호가 든 요청 본문은 기록하지 않는다.
+      // 링크 열쇠·손님 이름·전화번호·장부 금액·사진이 든 요청 본문은 기록하지 않는다.
       if (!err.status || err.status >= 500) logError('Reservation board request failed', { action: String(body.action || '').slice(0, 30), message: String(err?.message || '').slice(0, 200) });
       return res.status(err.status || 500).json({ ok: false, error: err.status ? err.message : '예약장을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
     }
