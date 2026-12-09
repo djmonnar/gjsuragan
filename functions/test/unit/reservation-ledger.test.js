@@ -156,9 +156,10 @@ test('사용법·직원 매뉴얼의 숫자가 코드와 같다', () => {
   const I = require('../../../assets/js/reservation-board-i18n.js');
   const vi = I.HELP_VI.find(([title]) => title.startsWith('💰'))[1].join('\n');
   const man = n => `${n / 10000}만`;
-  // 「곧 다 씀」 기준, 「3주 넘음」, 사진 하루 횟수, 금액 버튼
-  assert.equal(L.LOW_DEPOSIT, 100000);
-  assert.ok(ko.includes(`${man(L.LOW_DEPOSIT)} 원보다 적으면 「곧 다 씀」`) && vi.includes(`dưới ${man(L.LOW_DEPOSIT)} 원`));
+  // 「3주 넘음」, 사진 하루 횟수, 금액 버튼. 「곧 다 씀」은 2026-12-09 에 뺐다.
+  assert.ok(!ko.includes('곧 다 씀') && !vi.includes('Sắp hết'));
+  // 정렬 버튼(화면의 글자와 같은 이름)
+  for (const label of ['「최근 순」', '「오래된 순」', '「금액 많은 순 ↓」', '「금액 적은 순 ↑」', '「이름순」']) assert.ok(ko.includes(label), label);
   assert.equal(L.OLD_CREDIT_DAYS % 7, 0);
   assert.ok(ko.includes(`${L.OLD_CREDIT_DAYS / 7}주가 넘으면 「${L.OLD_CREDIT_DAYS / 7}주 넘음」`) && vi.includes(`Quá ${L.OLD_CREDIT_DAYS / 7} tuần`));
   assert.ok(ko.includes(`하루 ${L.OCR_DAILY_LIMIT}번까지`) && vi.includes(`tối đa ${L.OCR_DAILY_LIMIT} lần`));
@@ -167,18 +168,40 @@ test('사용법·직원 매뉴얼의 숫자가 코드와 같다', () => {
   assert.ok(vi.includes(`${buttons(ledgerUi.QUICK.small)} (nhận tiền là ${buttons(ledgerUi.QUICK.big)})`));
   // 화면 뱃지가 서버 기준을 쓴다
   const ui = read('assets/js/reservation-board-ledger.js');
-  assert.match(ui, /s\.deposit < limits\(\)\.lowDeposit/);
+  assert.doesNotMatch(ui, /곧 다 씀|lowDeposit/);
+  for (const label of ['최근 순', '오래된 순', '금액 많은 순 ↓', '금액 적은 순 ↑', '이름순']) assert.ok(ui.includes(`t('${label}')`), label);
   assert.match(ui, /days >= limits\(\)\.oldCreditDays/);
-  assert.deepEqual(L.listView([]).limits, { lowDeposit: L.LOW_DEPOSIT, oldCreditDays: L.OLD_CREDIT_DAYS, ocrDailyLimit: L.OCR_DAILY_LIMIT, futureDays: L.FUTURE_DAYS });
+  assert.deepEqual(L.listView([]).limits, { oldCreditDays: L.OLD_CREDIT_DAYS, ocrDailyLimit: L.OCR_DAILY_LIMIT, futureDays: L.FUTURE_DAYS });
   // 직원 매뉴얼(매장 관리 → 매뉴얼 → 돌담명가 예약)
   const manual = read('assets/js/staff-manual.js');
-  assert.ok(manual.includes(`<b>${man(L.LOW_DEPOSIT)} 원</b>보다 적으면 <b>곧 다 씀</b>`));
+  assert.ok(!manual.includes('곧 다 씀'));
+  assert.ok(manual.includes('<b>최근 순</b>(외상은 <b>오래된 순</b>) · <b>금액 많은 순</b>(한 번 더 누르면 적은 순) · <b>이름순</b>'));
   assert.ok(manual.includes(`<b>${L.OLD_CREDIT_DAYS / 7}주</b> 넘게 남으면 <b>${L.OLD_CREDIT_DAYS / 7}주 넘음</b>`));
   assert.ok(manual.includes(`하루 ${L.OCR_DAILY_LIMIT}번까지`));
   // 문서
   const doc = read('docs/reservation-board.md');
   assert.ok(doc.includes(`하루 ${L.OCR_DAILY_LIMIT}번(\`OCR_DAILY_LIMIT\``));
   assert.ok(read('docs/gemini.md').includes(`(하루 ${L.OCR_DAILY_LIMIT}번)`));
+});
+
+test('업체 이름·담당자·메모 칸은 한국어 칸이라고 알린다(lang="ko")', () => {
+  const ui = read('assets/js/reservation-board-ledger.js');
+  for (const name of ['who', 'name', 'contact', 'memo']) {
+    const inputs = [...ui.matchAll(new RegExp(`<input name="${name}"[^>]*>`, 'g'))].map(m => m[0]);
+    assert.ok(inputs.length, name);
+    for (const input of inputs) assert.match(input, / lang="ko"/, input.slice(0, 60));
+  }
+  assert.doesNotMatch(ui, /<input name="(phone|amount)"[^>]*lang="ko"/, '전화번호·금액 칸은 숫자 자판');
+});
+
+test('한/영을 안 바꾸고 친 글자는 한글을 권하고, 원래 영문 이름은 건드리지 않는다', () => {
+  const pairs = { gksqlcrjstjf: '한빛건설', qkrtkwkdsla: '박사장님', dkssudgktpdy: '안녕하세요', dkfmaekdns: '아름다운', rkqtdl: '값이', 'gksqlc건설': '한빛건설', 'ehdgotntks 2층': '동해수산 2층' };
+  for (const [typed, want] of Object.entries(pairs)) assert.equal(ledgerUi.hangulSuggestion(typed), want, typed);
+  for (const name of ['LG', 'CJ', 'Samsung', 'KT&G', '한빛건설', '', '12345']) assert.equal(ledgerUi.hangulSuggestion(name), '', name);
+  assert.equal(ledgerUi.toHangul('rkqt'), '값', '겹받침');
+  assert.equal(ledgerUi.toHangul('rkqtdl'), '값이', '겹받침이 다음 글자로 넘어간다');
+  const help = read('assets/js/reservation-board.js');
+  assert.ok(help.includes('영문으로 쳤으면(예: gksqlc) 칸 아래에 「혹시 「한빛」?」이 떠서') && ledgerUi.hangulSuggestion('gksqlc') === '한빛', '사용법의 예');
 });
 
 test('장부는 예약장 앞에 싣고, 바뀐 파일만 캐시 번호를 올린다', () => {

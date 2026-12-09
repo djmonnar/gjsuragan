@@ -8,10 +8,66 @@
   const BOOK_KEY = 'rb-ledger-book';
   const KST = 9 * 3600000;
 
+  // ── 한/영을 안 바꾸고 친 글자 → 한글 (두벌식) ──
+  // 「gksqlcrjstjf」 → 「한빛건설」. 컴퓨터에서는 웹페이지가 한/영 상태를 바꿀 수 없어서, 영문으로 친 것을
+  // 알아보고 칸 아래에 「혹시 「한빛건설」?」을 띄운다. 자동으로 바꾸지 않는다(LG·CJ 같은 영문 이름이 있다).
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+  const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  const KEYS = { r: 'ㄱ', R: 'ㄲ', s: 'ㄴ', e: 'ㄷ', E: 'ㄸ', f: 'ㄹ', a: 'ㅁ', q: 'ㅂ', Q: 'ㅃ', t: 'ㅅ', T: 'ㅆ', d: 'ㅇ', w: 'ㅈ', W: 'ㅉ',
+    c: 'ㅊ', z: 'ㅋ', x: 'ㅌ', v: 'ㅍ', g: 'ㅎ', k: 'ㅏ', o: 'ㅐ', i: 'ㅑ', O: 'ㅒ', j: 'ㅓ', p: 'ㅔ', u: 'ㅕ', P: 'ㅖ', h: 'ㅗ', y: 'ㅛ',
+    n: 'ㅜ', b: 'ㅠ', m: 'ㅡ', l: 'ㅣ' };
+  const VOWEL_PAIRS = { ㅗㅏ: 'ㅘ', ㅗㅐ: 'ㅙ', ㅗㅣ: 'ㅚ', ㅜㅓ: 'ㅝ', ㅜㅔ: 'ㅞ', ㅜㅣ: 'ㅟ', ㅡㅣ: 'ㅢ' };
+  const FINAL_PAIRS = { ㄱㅅ: 'ㄳ', ㄴㅈ: 'ㄵ', ㄴㅎ: 'ㄶ', ㄹㄱ: 'ㄺ', ㄹㅁ: 'ㄻ', ㄹㅂ: 'ㄼ', ㄹㅅ: 'ㄽ', ㄹㅌ: 'ㄾ', ㄹㅍ: 'ㄿ', ㄹㅎ: 'ㅀ', ㅂㅅ: 'ㅄ' };
+  const SPLIT_FINAL = Object.fromEntries(Object.entries(FINAL_PAIRS).map(([pair, joined]) => [joined, [pair[0], pair[1]]]));
+  function toHangul(text) {
+    let out = '', cho = '', jung = '', jong = '';
+    const flush = () => {
+      if (cho && jung) out += String.fromCharCode(0xac00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(jung)) * 28 + JONG.indexOf(jong));
+      else out += cho + jung + jong;
+      cho = ''; jung = ''; jong = '';
+    };
+    for (const ch of String(text)) {
+      const jamo = KEYS[ch] || KEYS[ch.toLowerCase()];
+      if (!jamo) { flush(); out += ch; continue; }
+      if (JUNG.includes(jamo)) {
+        if (jong) {
+          // 받침이 다음 글자의 첫소리로 넘어간다(「갃+ㅏ」 → 「각사」)
+          const [keep, move] = SPLIT_FINAL[jong] || ['', jong];
+          jong = keep; flush(); cho = move; jung = jamo;
+        } else if (jung && VOWEL_PAIRS[jung + jamo]) jung = VOWEL_PAIRS[jung + jamo];
+        else if (cho && !jung) jung = jamo;
+        else { flush(); jung = jamo; }
+      } else if (cho && jung && !jong && JONG.includes(jamo)) jong = jamo;
+      else if (jong && FINAL_PAIRS[jong + jamo]) jong = FINAL_PAIRS[jong + jamo];
+      else { flush(); cho = jamo; }
+    }
+    flush();
+    return out;
+  }
+  // 영문으로 친 부분이 두 글자 넘는 한글 낱자 없이 바뀌면 그 한글을 권한다. 아니면 ''(LG → ㅣㅎ 같은 것은 권하지 않는다).
+  function hangulSuggestion(value) {
+    const text = String(value || '');
+    const runs = text.match(/[A-Za-z]+/g);
+    if (!runs) return '';
+    let syllables = 0;
+    for (const run of runs) {
+      const converted = toHangul(run);
+      if (/[ㄱ-ㅣ]/.test(converted)) return '';
+      syllables += converted.length;
+    }
+    if (syllables < 2) return '';
+    return text.replace(/[A-Za-z]+/g, run => toHangul(run));
+  }
+
+  // 업체 이름·담당자·메모 칸은 lang="ko" 로 한국어 칸이라고 알린다. 안드로이드 크롬은 이 값을 자판에 넘겨서
+  // 자판이 따르면 한글로 시작한다(아이폰 자판은 따르지 않는다. 마지막에 쓴 언어로 열린다).
   function create(ctx) {
     const { t, esc } = ctx;
     const LS = { book: ctx.store.get(BOOK_KEY) === 'credit' ? 'credit' : 'deposit', screen: 'list', list: null, today: '', error: '',
-      query: '', showDone: false, accountId: '', account: null, log: null, logFilter: 'all', photo: null, busy: false, lastLoaded: 0,
+      query: '', showDone: false,
+      // 목록 정렬(장부마다 따로, 이 휴대폰에 기억): base(선수금 최근 순 · 외상 오래된 순) · amount-desc · amount-asc · name
+      sort: { deposit: ctx.store.get('rb-ledger-sort-deposit') || 'base', credit: ctx.store.get('rb-ledger-sort-credit') || 'base' }, accountId: '', account: null, log: null, logFilter: 'all', photo: null, busy: false, lastLoaded: 0,
       // 📅 장부 내역(달력 창): 보는 달, 받은 내역, 달력/목록, 고른 날짜, 목록 거르기
       month: { month: '', data: null, mode: 'cal', day: '', filter: 'all', loading: false, error: '' } };
 
@@ -48,7 +104,7 @@
     const accounts = () => LS.list?.accounts || [];
     const findAccount = id => accounts().find(row => row.id === id) || (LS.account?.account?.id === id ? LS.account.account : null);
     const summaryOf = id => (LS.account?.account?.id === id ? LS.account.account.summary : findAccount(id)?.summary) || { deposit: 0, credit: 0 };
-    const limits = () => LS.list?.limits || { lowDeposit: 100000, oldCreditDays: 21, ocrDailyLimit: 60, futureDays: 7 };
+    const limits = () => LS.list?.limits || { oldCreditDays: 21, ocrDailyLimit: 60, futureDays: 7 };
 
     // ── 불러오기 ──
     async function call(action, body, options) {
@@ -98,9 +154,9 @@
     function badge(text, kind) { return `<span class="lg-badge lg-badge-${kind}">${esc(text)}</span>`; }
     function depositRow(a) {
       const s = a.summary;
-      const tag = s.deposit > 0 && s.deposit < limits().lowDeposit ? badge(t('곧 다 씀'), 'low') : s.hasDeposit && s.deposit === 0 ? badge(t('다 씀'), 'zero') : '';
+      const tag = s.hasDeposit && s.deposit === 0 ? badge(t('다 씀'), 'zero') : '';
       const last = s.lastDepositDate ? t('최근 {date} {what}', { date: short(s.lastDepositDate), what: TYPE()[s.lastDepositType] || '' }) : t('선수금 없음');
-      return `<button type="button" class="lg-row${s.deposit > 0 ? '' : ' is-zero'}${tag && s.deposit > 0 ? ' is-low' : ''}" data-lg="open" data-id="${esc(a.id)}">
+      return `<button type="button" class="lg-row${s.deposit > 0 ? '' : ' is-zero'}" data-lg="open" data-id="${esc(a.id)}">
         <span class="lg-row-main"><strong>${esc(a.name)}</strong>${tag}<small>${esc(last)}</small></span>
         <span class="lg-row-bal"><small>${t('남은 돈')}</small><b>${esc(won(s.deposit))}</b></span></button>`;
     }
@@ -120,23 +176,31 @@
       if (!LS.list) return `${LS.error ? `<p class="rb-error" role="alert">${esc(LS.error)}</p>` : ''}<div class="rb-empty">${t('장부를 불러오는 중…')}</div>`;
       const q = nameKey(LS.query);
       const match = a => !q || nameKey(a.name).includes(q);
+      const sort = LS.sort[LS.book], key = LS.book === 'credit' ? 'credit' : 'deposit';
+      const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
+      // 금액순·이름순을 고르면 그 순서만 따른다. 같은 금액이면 이름순.
+      const pick = base => (sort === 'amount-desc' ? (a, b) => b.summary[key] - a.summary[key] || byName(a, b)
+        : sort === 'amount-asc' ? (a, b) => a.summary[key] - b.summary[key] || byName(a, b) : sort === 'name' ? byName : base);
+      const sortBar = `<div class="lg-sortbar" role="group" aria-label="${esc(t('정렬'))}">${[['base', LS.book === 'credit' ? t('오래된 순') : t('최근 순')],
+        ['amount', sort === 'amount-asc' ? t('금액 적은 순 ↑') : t('금액 많은 순 ↓')], ['name', t('이름순')]]
+        .map(([value, label]) => `<button type="button" data-lg="sort" data-s="${value}" aria-pressed="${value === 'amount' ? sort.startsWith('amount') : sort === value}">${label}</button>`).join('')}</div>`;
       let body;
       if (LS.book === 'deposit') {
         const rank = a => (a.summary.deposit > 0 ? 0 : a.summary.hasDeposit ? 1 : 2);
-        const rows = accounts().filter(match).sort((a, b) => rank(a) - rank(b) || (b.summary.lastDepositDate || '').localeCompare(a.summary.lastDepositDate || '') || a.name.localeCompare(b.name, 'ko'));
+        const rows = accounts().filter(match).sort(pick((a, b) => rank(a) - rank(b) || (b.summary.lastDepositDate || '').localeCompare(a.summary.lastDepositDate || '') || byName(a, b)));
         // 선수금을 한 번도 받지 않은 업체(외상만 있는 손님 등)는 찾을 때 말고는 접어 둔다.
         const shown = q ? rows : rows.filter(a => rank(a) < 2), none = q ? [] : rows.filter(a => rank(a) === 2);
         body = `${shown.length ? shown.map(depositRow).join('') : `<div class="rb-empty">${q ? t('찾는 업체가 없습니다.') : t('아직 적은 업체가 없습니다.<br>아래 ＋ 새 업체 등록으로 시작하세요.')}</div>`}
           ${none.length ? `<button type="button" class="lg-more" data-lg="show-done" aria-expanded="${LS.showDone}">${esc(LS.showDone ? t('선수금 없는 업체 접기') : t('선수금 없는 업체 보기 ({n}곳) ›', { n: none.length }))}</button>${LS.showDone ? none.map(depositRow).join('') : ''}` : ''}`;
       } else {
-        const open = accounts().filter(a => a.summary.credit > 0 && match(a)).sort((a, b) => (a.summary.creditSince || '9').localeCompare(b.summary.creditSince || '9') || a.name.localeCompare(b.name, 'ko'));
-        const done = accounts().filter(a => a.summary.hasCredit && a.summary.credit <= 0 && match(a)).sort((a, b) => (b.summary.lastCreditDate || '').localeCompare(a.summary.lastCreditDate || ''));
-        body = `<p class="lg-sort">${t('오래된 외상부터')}</p>${open.length ? open.map(creditRow).join('') : `<div class="rb-empty">${q ? t('찾는 업체가 없습니다.') : t('받을 외상이 없습니다.')}</div>`}
+        const open = accounts().filter(a => a.summary.credit > 0 && match(a)).sort(pick((a, b) => (a.summary.creditSince || '9').localeCompare(b.summary.creditSince || '9') || byName(a, b)));
+        const done = accounts().filter(a => a.summary.hasCredit && a.summary.credit <= 0 && match(a)).sort(sort === 'name' ? byName : (a, b) => (b.summary.lastCreditDate || '').localeCompare(a.summary.lastCreditDate || ''));
+        body = `${open.length ? open.map(creditRow).join('') : `<div class="rb-empty">${q ? t('찾는 업체가 없습니다.') : t('받을 외상이 없습니다.')}</div>`}
           ${done.length ? `<button type="button" class="lg-more" data-lg="show-done" aria-expanded="${LS.showDone}">${esc(LS.showDone ? t('다 받은 외상 접기') : t('다 받은 외상 보기 ({n}곳) ›', { n: done.length }))}</button>${LS.showDone ? done.map(creditRow).join('') : ''}` : ''}`;
       }
       return `${LS.error ? `<p class="rb-error" role="alert">${esc(LS.error)}</p>` : ''}${books()}
         <label class="lg-search"><span aria-hidden="true">🔍</span><input type="search" data-lg-search value="${esc(LS.query)}" placeholder="${esc(t('업체 이름으로 찾기'))}" autocomplete="off" enterkeyhint="search"></label>
-        ${body}
+        ${sortBar}${body}
         <button type="button" class="rb-fab lg-fab${LS.book === 'credit' ? ' is-owe' : ''}" data-lg="${LS.book === 'credit' ? 'new-credit' : 'new-account'}">${LS.book === 'credit' ? t('＋ 외상 적기') : t('＋ 새 업체 등록')}</button>`;
     }
 
@@ -357,7 +421,7 @@
       const subs = { deposit_use: t('지금 남은 선수금 {n}', { n: won(s.deposit) }), deposit_in: t('지금 남은 선수금 {n}', { n: won(s.deposit) }),
         credit_add: account ? t('지금 남은 외상 {n}', { n: won(s.credit) }) : t('먹고 나중에 내기로 한 돈'), credit_pay: t('지금 남은 외상 {n}', { n: won(s.credit) }) };
       const saves = { deposit_use: [t('사용 기록 저장'), ''], deposit_in: [t('입금 저장'), ' is-green'], credit_add: [t('외상 저장'), ' is-red'], credit_pay: [t('받은 돈 저장'), ' is-green'] };
-      const picker = !account ? `<label class="rb-field"><span>${t('누구 외상인가요?')}</span><input name="who" list="lg-names" autocomplete="off" maxlength="40" placeholder="${esc(t('업체·손님 이름'))}" autofocus></label>
+      const picker = !account ? `<label class="rb-field"><span>${t('누구 외상인가요?')}</span><input name="who" lang="ko" list="lg-names" autocomplete="off" maxlength="40" placeholder="${esc(t('업체·손님 이름'))}" autofocus></label>
         <datalist id="lg-names">${accounts().map(a => `<option value="${esc(a.name)}"></option>`).join('')}</datalist><p class="lg-hint" data-lg-whohint></p>` : '';
       const first = type === 'deposit_in' && s.credit > 0 ? `<fieldset class="rb-seg lg-first"><legend>${esc(t('외상 {n}이 남아 있습니다. 이 돈으로 외상부터 받을까요?', { n: won(s.credit) }))}</legend>${radios('payFirst', [['yes', t('외상부터 받기')], ['no', t('선수금으로 넣기')]], '')}</fieldset>` : '';
       const over = type === 'deposit_use' ? `<div class="lg-over" hidden><p class="lg-calc is-warn" data-lg-overmsg></p><fieldset class="rb-seg lg-overflow"><legend data-lg-overlegend></legend>${radios('overflow', Object.entries(OVERFLOW()), '', '')}</fieldset></div>` : '';
@@ -369,7 +433,7 @@
           ${moneyBlock(label, type === 'deposit_in' ? QUICK.big : QUICK.small, all)}
           ${first}${NEEDS_METHOD.includes(type) ? methodBlock(t('어떻게 받았나요?')) : ''}${over}
           <div class="lg-calc" data-lg-calc role="status"></div>
-          <label class="rb-field"><span>${t('메모')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="memo" maxlength="200" autocomplete="off" placeholder="${esc(type === 'deposit_use' || type === 'credit_add' ? t('예: 점심 회식 12명') : t('예: 송년회 예약금'))}"></label>
+          <label class="rb-field"><span>${t('메모')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="memo" lang="ko" maxlength="200" autocomplete="off" placeholder="${esc(type === 'deposit_use' || type === 'credit_add' ? t('예: 점심 회식 12명') : t('예: 송년회 예약금'))}"></label>
           ${who(t('적는 사람'))}<p class="rb-form-error" role="alert"></p>
           <div class="rb-actions lg-acts"><button type="button" data-close>${t('닫기')}</button><button type="submit" class="rb-primary${saves[type][1]}">${saves[type][0]}</button></div>
         </form>`;
@@ -378,8 +442,8 @@
       const a = sheet.account;
       return `${head(a ? t('업체 정보 고치기') : t('새 업체 등록'), a ? '' : t('이름만 적어도 돼요. 선수금도 외상도 이 이름으로 적어요.'))}
         <form class="rb-form lg-form" data-form="lg-account" novalidate>
-          <label class="rb-field"><span>${t('업체 이름')} <b>*</b></span><input name="name" value="${esc(a?.name || '')}" maxlength="40" autocomplete="off" required${a ? '' : ' autofocus'} placeholder="${esc(t('예: 한빛건설, 박사장님'))}"></label>
-          <label class="rb-field"><span>${t('업체 담당자')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="contact" value="${esc(a?.contact || '')}" maxlength="20" autocomplete="off" placeholder="${esc(t('예: 이부장'))}"></label>
+          <label class="rb-field"><span>${t('업체 이름')} <b>*</b></span><input name="name" lang="ko" value="${esc(a?.name || '')}" maxlength="40" autocomplete="off" required${a ? '' : ' autofocus'} placeholder="${esc(t('예: 한빛건설, 박사장님'))}"></label>
+          <label class="rb-field"><span>${t('업체 담당자')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="contact" lang="ko" value="${esc(a?.contact || '')}" maxlength="20" autocomplete="off" placeholder="${esc(t('예: 이부장'))}"></label>
           <label class="rb-field"><span>${t('연락처')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="phone" value="${esc(a?.phone || '')}" maxlength="40" inputmode="tel" autocomplete="off" placeholder="010-0000-0000"></label>
           ${a ? '' : `<label class="lg-toggle"><input type="checkbox" name="withDeposit"><span>${t('지금 받은 선수금도 같이 적기')}</span></label>
             <div class="lg-first-deposit" hidden>${moneyBlock(t('받은 금액'), QUICK.big)}${methodBlock(t('어떻게 받았나요?'))}</div>`}
@@ -413,7 +477,7 @@
             : `<label class="rb-field"><span>${t('날짜')}</span><input type="date" name="date" value="${esc(entry.date)}" max="${addDays(today(), limits().futureDays)}"></label>
             <div class="rb-field"><span>${t('금액')}</span><div class="lg-money"><input name="amount" inputmode="numeric" autocomplete="off" value="${esc(num(entry.amount))}" aria-label="${t('금액')}"><span>${t('원')}</span></div></div>`}
           ${NEEDS_METHOD.includes(entry.type) ? methodBlock(t('어떻게 받았나요?'), entry.method) : ''}
-          <label class="rb-field"><span>${t('메모')}</span><input name="memo" value="${esc(entry.memo)}" maxlength="200" autocomplete="off"></label>
+          <label class="rb-field"><span>${t('메모')}</span><input name="memo" lang="ko" value="${esc(entry.memo)}" maxlength="200" autocomplete="off"></label>
           <p class="lg-label">${t('이 기록을 바꾼 사람')}</p><div class="lg-hist">${historyLines(entry)}</div>${photo}
           ${who(t('고치는 사람'))}<p class="rb-form-error" role="alert"></p>
           <div class="rb-actions lg-acts"><button type="button" class="rb-danger" data-lg="cancel-ask">${t('이 기록 취소하기')}</button><button type="submit" class="rb-primary">${t('고친 내용 저장')}</button></div>
@@ -452,7 +516,7 @@
       return `${head(t('읽은 줄 고치기'), row.name || row.amountText ? esc(t('종이: {text}', { text: [row.name, row.amountText].filter(Boolean).join(' ') })) : '')}
         <form class="rb-form lg-form" data-form="lg-row" data-i="${sheet.index}" novalidate>
           <label class="rb-field"><span>${t('날짜')}</span><input type="date" name="date" value="${esc(row.date)}" max="${addDays(today(), limits().futureDays)}"></label>
-          <label class="rb-field"><span>${t('업체·손님 이름')}</span><input name="who" list="lg-names" value="${esc(account ? account.name : row.name)}" autocomplete="off" maxlength="40"></label>
+          <label class="rb-field"><span>${t('업체·손님 이름')}</span><input name="who" lang="ko" list="lg-names" value="${esc(account ? account.name : row.name)}" autocomplete="off" maxlength="40"></label>
           <datalist id="lg-names">${accounts().map(a => `<option value="${esc(a.name)}"></option>`).join('')}</datalist>
           ${candidates.length ? `<div class="rb-chips">${candidates.map(a => `<button type="button" data-lg="pick-name" data-name="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>` : ''}
           <p class="lg-hint" data-lg-whohint></p>
@@ -461,7 +525,7 @@
           ${methodBlock(t('어떻게 받았나요? (입금·외상 받음)'), row.method)}
           ${row.type === 'deposit_use' && account && row.amount > s.deposit ? `<fieldset class="rb-seg lg-overflow"><legend>${esc(t('모자란 {n}은 어떻게 했나요?', { n: won(row.amount - s.deposit) }))}</legend>${radios('overflow', Object.entries(OVERFLOW()), row.overflow)}</fieldset>` : ''}
           ${row.type === 'deposit_in' && s.credit > 0 ? `<fieldset class="rb-seg lg-first"><legend>${esc(t('외상 {n}이 남아 있습니다. 이 돈으로 외상부터 받을까요?', { n: won(s.credit) }))}</legend>${radios('payFirst', [['yes', t('외상부터 받기')], ['no', t('선수금으로 넣기')]], row.payCreditFirst === true ? 'yes' : row.payCreditFirst === false ? 'no' : '')}</fieldset>` : ''}
-          <label class="rb-field"><span>${t('메모')}</span><input name="memo" value="${esc(row.memo)}" maxlength="200" autocomplete="off"></label>
+          <label class="rb-field"><span>${t('메모')}</span><input name="memo" lang="ko" value="${esc(row.memo)}" maxlength="200" autocomplete="off"></label>
           <p class="rb-form-error" role="alert"></p>
           <div class="rb-actions lg-acts"><button type="button" data-lg="row-drop" data-i="${sheet.index}">${t('이 줄 빼기')}</button><button type="submit" class="rb-primary">${t('맞아요')}</button></div>
         </form>`;
@@ -734,6 +798,11 @@
         preview(form); return;
       }
       if (lg === 'pick-name') { form.elements.who.value = target.dataset.name; return; }
+      if (lg === 'hangul') {
+        const input = form?.elements[target.dataset.for];
+        if (input) { input.value = target.dataset.text; target.remove(); input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); }
+        return;
+      }
       if (lg === 'cancel-ask') { ctx.closeSheet(); ctx.openSheet({ type: 'lg-cancel', entry: sheet.entry }); return; }
       if (lg === 'cancel-back') { ctx.closeSheet(); ctx.openSheet({ type: 'lg-edit', entry: sheet.entry }); return; }
       if (lg === 'row-drop') { LS.photo.rows.splice(Number(target.dataset.i), 1); ctx.closeSheet(); ctx.rerender(); return; }
@@ -759,6 +828,12 @@
           await openAccount(target.dataset.account);
           const found = findEntry(target.dataset.entry);
           if (found) { LS.book = found.book; ctx.store.set(BOOK_KEY, found.book); ctx.rerender(); ctx.openSheet({ type: 'lg-edit', entry: found }); }
+        },
+        // 금액순은 한 번 더 누르면 반대(많은 순 ↔ 적은 순)
+        sort: () => {
+          const now = LS.sort[LS.book], s = target.dataset.s;
+          LS.sort[LS.book] = s === 'amount' ? (now === 'amount-desc' ? 'amount-asc' : 'amount-desc') : s;
+          ctx.store.set(`rb-ledger-sort-${LS.book}`, LS.sort[LS.book]); ctx.rerender();
         },
         book: () => { LS.book = target.dataset.book; ctx.store.set(BOOK_KEY, LS.book); ctx.rerender(); },
         photo: () => { if (ctx.ensureName()) go('photo', { photo: LS.photo?.stage === 'review' && LS.photo.rows.some(row => !row.done) ? LS.photo : { stage: 'pick' } }); },
@@ -799,7 +874,21 @@
         return;
       }
       if (el.name === 'amount') formatMoney(el);
+      if (el.lang === 'ko' && el.form) suggestHangul(el);
       if (el.form) preview(el.form);
+    }
+    function suggestHangul(el) {
+      const field = el.closest('.rb-field') || el;
+      let chip = el.form.querySelector(`[data-lg="hangul"][data-for="${el.name}"]`);
+      const text = hangulSuggestion(el.value);
+      if (!text) { chip?.remove(); return; }
+      if (!chip) {
+        chip = document.createElement('button');
+        chip.type = 'button'; chip.className = 'lg-hangul'; chip.dataset.lg = 'hangul'; chip.dataset.for = el.name;
+        field.insertAdjacentElement('afterend', chip);
+      }
+      chip.dataset.text = text;
+      chip.textContent = t('혹시 「{text}」? 누르면 바꿔요', { text });
     }
     function change(event) {
       const el = event.target;
@@ -813,7 +902,7 @@
     return { view, load, click, sheetHtml, submit, input, change, opened, lastLoaded: () => LS.lastLoaded };
   }
 
-  const api = { create, QUICK };
+  const api = { create, QUICK, toHangul, hangulSuggestion };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window === 'object') window.ReservationLedger = api;
 })();

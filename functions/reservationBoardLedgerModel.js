@@ -24,8 +24,7 @@ const NEEDS_METHOD = new Set(['deposit_in', 'credit_pay']);
 const OVERFLOW = { ...METHODS, credit: '외상' };
 const CANCEL_REASONS = ['잘못 적음', '두 번 적음', '손님이 취소', '기타'];
 const MAX_AMOUNT = 100000000;
-// 목록 표시: 남은 선수금이 이보다 적으면 「곧 다 씀」, 외상이 이 날수 넘게 남으면 「3주 넘음」.
-const LOW_DEPOSIT = 100000;
+// 목록 표시: 외상이 이 날수 넘게 남으면 「3주 넘음」.
 const OLD_CREDIT_DAYS = 21;
 // 날짜는 옛 종이 장부를 옮길 수 있게 넉넉히 뒤로, 앞으로는 잘못 누른 것만 막을 만큼.
 const PAST_DAYS = 5 * 366;
@@ -267,7 +266,7 @@ function listView(accounts) {
     accounts: live,
     totals: { deposit: sum('deposit', a => a.summary.deposit > 0), depositCount: live.filter(a => a.summary.deposit > 0).length,
       credit: sum('credit', a => a.summary.credit > 0), creditCount: live.filter(a => a.summary.credit > 0).length },
-    limits: { lowDeposit: LOW_DEPOSIT, oldCreditDays: OLD_CREDIT_DAYS, ocrDailyLimit: OCR_DAILY_LIMIT, futureDays: FUTURE_DAYS },
+    limits: { oldCreditDays: OLD_CREDIT_DAYS, ocrDailyLimit: OCR_DAILY_LIMIT, futureDays: FUTURE_DAYS },
   };
 }
 function logView(id, data) {
@@ -385,7 +384,7 @@ function photoInput(input) {
   return { mime, bytes, base64: data };
 }
 
-module.exports = { TYPES, METHODS, NEEDS_METHOD, OVERFLOW, CANCEL_REASONS, MAX_AMOUNT, LOW_DEPOSIT, OLD_CREDIT_DAYS, PAST_DAYS, FUTURE_DAYS,
+module.exports = { TYPES, METHODS, NEEDS_METHOD, OVERFLOW, CANCEL_REASONS, MAX_AMOUNT, OLD_CREDIT_DAYS, PAST_DAYS, FUTURE_DAYS,
   HISTORY_LIMIT, LIMITS, PHOTO_MAX_BYTES, PHOTO_TYPES, OCR_DAILY_LIMIT, OCR_ROW_LIMIT,
   won, parseWon, amount, ledgerDate, monthSummary, nameKey, requireActor, accountInput, textField, entryInput, summarize, cleanSummary, guardBalances,
   planEntry, isSplit, editInput, cancelReason, effect, entryView, bookRows, accountView, listView, logView, historyView,

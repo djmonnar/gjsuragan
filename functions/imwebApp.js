@@ -162,6 +162,17 @@ function createImwebAppHandler({ app, authorizeAdmin, logError = () => {} }) {
         return res.status(200).type('html').send(page('아임웹 연결 완료', [`사이트 ${result.siteCode}${units ? ` · ${units}` : ''}`,
           '궁중수라간 상품 자동등록 앱이 연결됐습니다. 이 창은 닫아도 됩니다.'], true));
       }
+      // 누구나: 연결됐는지만 본다(토큰·권한 값은 없다). /status?format=json 은 같은 내용을 JSON 으로.
+      if (req.method === 'GET' && route === '/status') {
+        const state = await app.status();
+        const view = { connected: state.connected === true, siteCode: state.siteCode || '', units: (state.units || []).map(unit => ({ unitCode: unit.unitCode, name: unit.name })),
+          refreshExpiresAt: state.connected ? state.refreshExpiresAt : '' };
+        if (req.query.format === 'json') return res.status(200).json({ ok: true, ...view });
+        const units = view.units.map(unit => `${unit.name || '이름 없음'}(${unit.unitCode})`).join(', ');
+        return res.status(200).type('html').send(view.connected
+          ? page('아임웹 연결됨', [`사이트 ${view.siteCode}${units ? ` · ${units}` : ''}`, `다시 연결해야 하는 날: ${view.refreshExpiresAt.slice(0, 10)} (상품을 등록할 때마다 미뤄집니다)`], true)
+          : page('아임웹 연결 안 됨', ['아임웹 개발자센터 → 앱 → [앱 테스트] → 궁중수라간 옆 [바로가기]를 눌러 연결해 주세요.'], false));
+      }
       // 관리자: 연결 상태 보기, 실제로 불러 보기
       if (req.method === 'OPTIONS') {
         res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
