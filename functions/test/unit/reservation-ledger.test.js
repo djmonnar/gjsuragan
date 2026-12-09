@@ -156,9 +156,10 @@ test('사용법·직원 매뉴얼의 숫자가 코드와 같다', () => {
   const I = require('../../../assets/js/reservation-board-i18n.js');
   const vi = I.HELP_VI.find(([title]) => title.startsWith('💰'))[1].join('\n');
   const man = n => `${n / 10000}만`;
-  // 「곧 다 씀」 기준, 「3주 넘음」, 사진 하루 횟수, 금액 버튼
-  assert.equal(L.LOW_DEPOSIT, 100000);
-  assert.ok(ko.includes(`${man(L.LOW_DEPOSIT)} 원보다 적으면 「곧 다 씀」`) && vi.includes(`dưới ${man(L.LOW_DEPOSIT)} 원`));
+  // 「3주 넘음」, 사진 하루 횟수, 금액 버튼. 「곧 다 씀」은 2026-12-09 에 뺐다.
+  assert.ok(!ko.includes('곧 다 씀') && !vi.includes('Sắp hết'));
+  // 정렬 버튼(화면의 글자와 같은 이름)
+  for (const label of ['「최근 순」', '「오래된 순」', '「금액 많은 순 ↓」', '「금액 적은 순 ↑」', '「이름순」']) assert.ok(ko.includes(label), label);
   assert.equal(L.OLD_CREDIT_DAYS % 7, 0);
   assert.ok(ko.includes(`${L.OLD_CREDIT_DAYS / 7}주가 넘으면 「${L.OLD_CREDIT_DAYS / 7}주 넘음」`) && vi.includes(`Quá ${L.OLD_CREDIT_DAYS / 7} tuần`));
   assert.ok(ko.includes(`하루 ${L.OCR_DAILY_LIMIT}번까지`) && vi.includes(`tối đa ${L.OCR_DAILY_LIMIT} lần`));
@@ -167,12 +168,14 @@ test('사용법·직원 매뉴얼의 숫자가 코드와 같다', () => {
   assert.ok(vi.includes(`${buttons(ledgerUi.QUICK.small)} (nhận tiền là ${buttons(ledgerUi.QUICK.big)})`));
   // 화면 뱃지가 서버 기준을 쓴다
   const ui = read('assets/js/reservation-board-ledger.js');
-  assert.match(ui, /s\.deposit < limits\(\)\.lowDeposit/);
+  assert.doesNotMatch(ui, /곧 다 씀|lowDeposit/);
+  for (const label of ['최근 순', '오래된 순', '금액 많은 순 ↓', '금액 적은 순 ↑', '이름순']) assert.ok(ui.includes(`t('${label}')`), label);
   assert.match(ui, /days >= limits\(\)\.oldCreditDays/);
-  assert.deepEqual(L.listView([]).limits, { lowDeposit: L.LOW_DEPOSIT, oldCreditDays: L.OLD_CREDIT_DAYS, ocrDailyLimit: L.OCR_DAILY_LIMIT, futureDays: L.FUTURE_DAYS });
+  assert.deepEqual(L.listView([]).limits, { oldCreditDays: L.OLD_CREDIT_DAYS, ocrDailyLimit: L.OCR_DAILY_LIMIT, futureDays: L.FUTURE_DAYS });
   // 직원 매뉴얼(매장 관리 → 매뉴얼 → 돌담명가 예약)
   const manual = read('assets/js/staff-manual.js');
-  assert.ok(manual.includes(`<b>${man(L.LOW_DEPOSIT)} 원</b>보다 적으면 <b>곧 다 씀</b>`));
+  assert.ok(!manual.includes('곧 다 씀'));
+  assert.ok(manual.includes('<b>최근 순</b>(외상은 <b>오래된 순</b>) · <b>금액 많은 순</b>(한 번 더 누르면 적은 순) · <b>이름순</b>'));
   assert.ok(manual.includes(`<b>${L.OLD_CREDIT_DAYS / 7}주</b> 넘게 남으면 <b>${L.OLD_CREDIT_DAYS / 7}주 넘음</b>`));
   assert.ok(manual.includes(`하루 ${L.OCR_DAILY_LIMIT}번까지`));
   // 문서

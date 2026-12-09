@@ -291,7 +291,9 @@ button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:tran
 .lg-tools button{min-height:46px;border:1px solid var(--rb-line);background:#fff;border-radius:13px;font-size:14px;font-weight:700;color:#4c403a;padding:0 6px}
 .lg-search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--rb-line);border-radius:14px;padding:0 14px;min-height:52px;margin-bottom:10px}
 .lg-search input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px;height:48px}
-.lg-sort{font-size:13px;color:var(--rb-sub);font-weight:700;margin:0 2px 7px}
+.lg-sortbar{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:6px;margin-bottom:10px}
+.lg-sortbar button{min-height:42px;border:1px solid var(--rb-line);background:#fff;border-radius:12px;font-size:14px;font-weight:700;color:#4c403a;padding:0 4px;white-space:nowrap}
+.lg-sortbar button[aria-pressed="true"]{background:var(--rb-ink);border-color:var(--rb-ink);color:#fff}
 .lg-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--rb-line);border-radius:16px;padding:13px 16px;margin-bottom:9px;min-height:72px}
 .lg-row:active{background:#fbf8f3}
 .lg-row-main{min-width:0}
@@ -300,11 +302,9 @@ button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:tran
 .lg-row-bal{text-align:right;flex-shrink:0}
 .lg-row-bal small{display:block;font-size:12px;color:var(--rb-sub);font-weight:600}
 .lg-row-bal b{font-size:21px;font-weight:800;letter-spacing:-.02em;color:var(--lg-green);font-variant-numeric:tabular-nums;white-space:nowrap}
-.lg-row.is-low .lg-row-bal b{color:var(--rb-amber)}
 .lg-row.is-zero .lg-row-bal b{color:#9a8f86}
 .lg-row-owe .lg-row-bal b{color:var(--lg-red)}
 .lg-badge{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:3px;white-space:nowrap}
-.lg-badge-low{background:var(--rb-amber-soft);color:var(--rb-amber)}
 .lg-badge-zero{background:#eee9e3;color:#7c7068}
 .lg-badge-old{background:var(--rb-red-soft);color:var(--lg-red)}
 .lg-more{display:block;margin:4px auto 10px;border:0;background:none;color:var(--rb-sub);font-weight:700;font-size:14px;min-height:44px}

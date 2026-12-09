@@ -11,7 +11,9 @@
   function create(ctx) {
     const { t, esc } = ctx;
     const LS = { book: ctx.store.get(BOOK_KEY) === 'credit' ? 'credit' : 'deposit', screen: 'list', list: null, today: '', error: '',
-      query: '', showDone: false, accountId: '', account: null, log: null, logFilter: 'all', photo: null, busy: false, lastLoaded: 0,
+      query: '', showDone: false,
+      // 목록 정렬(장부마다 따로, 이 휴대폰에 기억): base(선수금 최근 순 · 외상 오래된 순) · amount-desc · amount-asc · name
+      sort: { deposit: ctx.store.get('rb-ledger-sort-deposit') || 'base', credit: ctx.store.get('rb-ledger-sort-credit') || 'base' }, accountId: '', account: null, log: null, logFilter: 'all', photo: null, busy: false, lastLoaded: 0,
       // 📅 장부 내역(달력 창): 보는 달, 받은 내역, 달력/목록, 고른 날짜, 목록 거르기
       month: { month: '', data: null, mode: 'cal', day: '', filter: 'all', loading: false, error: '' } };
 
@@ -48,7 +50,7 @@
     const accounts = () => LS.list?.accounts || [];
     const findAccount = id => accounts().find(row => row.id === id) || (LS.account?.account?.id === id ? LS.account.account : null);
     const summaryOf = id => (LS.account?.account?.id === id ? LS.account.account.summary : findAccount(id)?.summary) || { deposit: 0, credit: 0 };
-    const limits = () => LS.list?.limits || { lowDeposit: 100000, oldCreditDays: 21, ocrDailyLimit: 60, futureDays: 7 };
+    const limits = () => LS.list?.limits || { oldCreditDays: 21, ocrDailyLimit: 60, futureDays: 7 };
 
     // ── 불러오기 ──
     async function call(action, body, options) {
@@ -98,9 +100,9 @@
     function badge(text, kind) { return `<span class="lg-badge lg-badge-${kind}">${esc(text)}</span>`; }
     function depositRow(a) {
       const s = a.summary;
-      const tag = s.deposit > 0 && s.deposit < limits().lowDeposit ? badge(t('곧 다 씀'), 'low') : s.hasDeposit && s.deposit === 0 ? badge(t('다 씀'), 'zero') : '';
+      const tag = s.hasDeposit && s.deposit === 0 ? badge(t('다 씀'), 'zero') : '';
       const last = s.lastDepositDate ? t('최근 {date} {what}', { date: short(s.lastDepositDate), what: TYPE()[s.lastDepositType] || '' }) : t('선수금 없음');
-      return `<button type="button" class="lg-row${s.deposit > 0 ? '' : ' is-zero'}${tag && s.deposit > 0 ? ' is-low' : ''}" data-lg="open" data-id="${esc(a.id)}">
+      return `<button type="button" class="lg-row${s.deposit > 0 ? '' : ' is-zero'}" data-lg="open" data-id="${esc(a.id)}">
         <span class="lg-row-main"><strong>${esc(a.name)}</strong>${tag}<small>${esc(last)}</small></span>
         <span class="lg-row-bal"><small>${t('남은 돈')}</small><b>${esc(won(s.deposit))}</b></span></button>`;
     }
@@ -120,23 +122,31 @@
       if (!LS.list) return `${LS.error ? `<p class="rb-error" role="alert">${esc(LS.error)}</p>` : ''}<div class="rb-empty">${t('장부를 불러오는 중…')}</div>`;
       const q = nameKey(LS.query);
       const match = a => !q || nameKey(a.name).includes(q);
+      const sort = LS.sort[LS.book], key = LS.book === 'credit' ? 'credit' : 'deposit';
+      const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
+      // 금액순·이름순을 고르면 그 순서만 따른다. 같은 금액이면 이름순.
+      const pick = base => (sort === 'amount-desc' ? (a, b) => b.summary[key] - a.summary[key] || byName(a, b)
+        : sort === 'amount-asc' ? (a, b) => a.summary[key] - b.summary[key] || byName(a, b) : sort === 'name' ? byName : base);
+      const sortBar = `<div class="lg-sortbar" role="group" aria-label="${esc(t('정렬'))}">${[['base', LS.book === 'credit' ? t('오래된 순') : t('최근 순')],
+        ['amount', sort === 'amount-asc' ? t('금액 적은 순 ↑') : t('금액 많은 순 ↓')], ['name', t('이름순')]]
+        .map(([value, label]) => `<button type="button" data-lg="sort" data-s="${value}" aria-pressed="${value === 'amount' ? sort.startsWith('amount') : sort === value}">${label}</button>`).join('')}</div>`;
       let body;
       if (LS.book === 'deposit') {
         const rank = a => (a.summary.deposit > 0 ? 0 : a.summary.hasDeposit ? 1 : 2);
-        const rows = accounts().filter(match).sort((a, b) => rank(a) - rank(b) || (b.summary.lastDepositDate || '').localeCompare(a.summary.lastDepositDate || '') || a.name.localeCompare(b.name, 'ko'));
+        const rows = accounts().filter(match).sort(pick((a, b) => rank(a) - rank(b) || (b.summary.lastDepositDate || '').localeCompare(a.summary.lastDepositDate || '') || byName(a, b)));
         // 선수금을 한 번도 받지 않은 업체(외상만 있는 손님 등)는 찾을 때 말고는 접어 둔다.
         const shown = q ? rows : rows.filter(a => rank(a) < 2), none = q ? [] : rows.filter(a => rank(a) === 2);
         body = `${shown.length ? shown.map(depositRow).join('') : `<div class="rb-empty">${q ? t('찾는 업체가 없습니다.') : t('아직 적은 업체가 없습니다.<br>아래 ＋ 새 업체 등록으로 시작하세요.')}</div>`}
           ${none.length ? `<button type="button" class="lg-more" data-lg="show-done" aria-expanded="${LS.showDone}">${esc(LS.showDone ? t('선수금 없는 업체 접기') : t('선수금 없는 업체 보기 ({n}곳) ›', { n: none.length }))}</button>${LS.showDone ? none.map(depositRow).join('') : ''}` : ''}`;
       } else {
-        const open = accounts().filter(a => a.summary.credit > 0 && match(a)).sort((a, b) => (a.summary.creditSince || '9').localeCompare(b.summary.creditSince || '9') || a.name.localeCompare(b.name, 'ko'));
-        const done = accounts().filter(a => a.summary.hasCredit && a.summary.credit <= 0 && match(a)).sort((a, b) => (b.summary.lastCreditDate || '').localeCompare(a.summary.lastCreditDate || ''));
-        body = `<p class="lg-sort">${t('오래된 외상부터')}</p>${open.length ? open.map(creditRow).join('') : `<div class="rb-empty">${q ? t('찾는 업체가 없습니다.') : t('받을 외상이 없습니다.')}</div>`}
+        const open = accounts().filter(a => a.summary.credit > 0 && match(a)).sort(pick((a, b) => (a.summary.creditSince || '9').localeCompare(b.summary.creditSince || '9') || byName(a, b)));
+        const done = accounts().filter(a => a.summary.hasCredit && a.summary.credit <= 0 && match(a)).sort(sort === 'name' ? byName : (a, b) => (b.summary.lastCreditDate || '').localeCompare(a.summary.lastCreditDate || ''));
+        body = `${open.length ? open.map(creditRow).join('') : `<div class="rb-empty">${q ? t('찾는 업체가 없습니다.') : t('받을 외상이 없습니다.')}</div>`}
           ${done.length ? `<button type="button" class="lg-more" data-lg="show-done" aria-expanded="${LS.showDone}">${esc(LS.showDone ? t('다 받은 외상 접기') : t('다 받은 외상 보기 ({n}곳) ›', { n: done.length }))}</button>${LS.showDone ? done.map(creditRow).join('') : ''}` : ''}`;
       }
       return `${LS.error ? `<p class="rb-error" role="alert">${esc(LS.error)}</p>` : ''}${books()}
         <label class="lg-search"><span aria-hidden="true">🔍</span><input type="search" data-lg-search value="${esc(LS.query)}" placeholder="${esc(t('업체 이름으로 찾기'))}" autocomplete="off" enterkeyhint="search"></label>
-        ${body}
+        ${sortBar}${body}
         <button type="button" class="rb-fab lg-fab${LS.book === 'credit' ? ' is-owe' : ''}" data-lg="${LS.book === 'credit' ? 'new-credit' : 'new-account'}">${LS.book === 'credit' ? t('＋ 외상 적기') : t('＋ 새 업체 등록')}</button>`;
     }
 
@@ -759,6 +769,12 @@
           await openAccount(target.dataset.account);
           const found = findEntry(target.dataset.entry);
           if (found) { LS.book = found.book; ctx.store.set(BOOK_KEY, found.book); ctx.rerender(); ctx.openSheet({ type: 'lg-edit', entry: found }); }
+        },
+        // 금액순은 한 번 더 누르면 반대(많은 순 ↔ 적은 순)
+        sort: () => {
+          const now = LS.sort[LS.book], s = target.dataset.s;
+          LS.sort[LS.book] = s === 'amount' ? (now === 'amount-desc' ? 'amount-asc' : 'amount-desc') : s;
+          ctx.store.set(`rb-ledger-sort-${LS.book}`, LS.sort[LS.book]); ctx.rerender();
         },
         book: () => { LS.book = target.dataset.book; ctx.store.set(BOOK_KEY, LS.book); ctx.rerender(); },
         photo: () => { if (ctx.ensureName()) go('photo', { photo: LS.photo?.stage === 'review' && LS.photo.rows.some(row => !row.done) ? LS.photo : { stage: 'pick' } }); },
