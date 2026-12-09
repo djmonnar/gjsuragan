@@ -10,8 +10,8 @@
 
 | 칸 | 값 |
 | --- | --- |
-| 앱 이름 | 궁중수라간 상품 자동등록 |
-| 클라이언트 ID | `d78126d0-8b16-4fde-b80f-1bed984f5f38` (코드에 둔다. 공개돼도 되는 값) |
+| 앱 이름 | 궁중수라간 상품등록 (2026-12-09 새로 만듦. 처음 만든 「궁중수라간 상품 자동등록」은 사이트 정보만 켠 채 승인 심사가 걸려 API 설정을 못 고쳐 쓰지 않는다) |
+| 클라이언트 ID | `19574e99-c938-44ed-aa5e-e91b2c8dfb36` (코드에 둔다. 공개돼도 되는 값) |
 | 클라이언트 Secret | Secret Manager `IMWEB_APP_CLIENT_SECRET` (코드·채팅에 두지 않는다) |
 | 서비스 URL | `https://asia-northeast3-gjsuragan-60505.cloudfunctions.net/imwebAppApi/connect` |
 | 리다이렉트 URI | `https://asia-northeast3-gjsuragan-60505.cloudfunctions.net/imwebAppApi/callback` |
