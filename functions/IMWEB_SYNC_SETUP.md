@@ -1,5 +1,7 @@
 # 아임웹 자동연동 — 앱스스크립트에서 Cloud Functions 로 옮기기
 
+> 식단표로 아임웹 상품을 등록하는 Open API 앱(`imwebAppApi`)은 이 문서와 다른 것이다. `docs/imweb-app.md`
+
 구글 앱스스크립트가 5분마다 돌리던 `syncImwebOrders` 를 우리 Cloud Functions 로 옮긴 것이다.
 파싱 로직은 앱스스크립트와 동일하게 옮겼고, **한 주문에 상품 줄이 여러 개일 때 줄마다 따로
 등록하도록 고친 것**만 다르다.

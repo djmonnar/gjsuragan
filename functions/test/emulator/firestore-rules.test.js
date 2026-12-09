@@ -129,7 +129,9 @@ test('reservation board data and its share key are API-only for every client', a
   const clients=[env.unauthenticatedContext().firestore(),env.authenticatedContext('customer',{ email:'customer@example.invalid' }).firestore(),env.authenticatedContext('driver',{ firebase:{ sign_in_provider:'anonymous' } }).firestore(),env.authenticatedContext('admin',{ email:testAdminEmail }).firestore()];
   // 💰 장부(선수금·외상 금액, 종이 장부 사진)도 같다.
   const collections=['reservationBoardItems','reservationBoardNaverNotes','reservationBoardNotices','reservationBoardConfig',
-    'reservationLedgerAccounts','reservationLedgerEntries','reservationLedgerLog','reservationLedgerPhotos','reservationLedgerConfig'];
+    'reservationLedgerAccounts','reservationLedgerEntries','reservationLedgerLog','reservationLedgerPhotos','reservationLedgerConfig',
+    // 아임웹 Open API 앱 토큰(docs/imweb-app.md)
+    'imwebAppTokens','imwebAppConfig'];
   await env.withSecurityRulesDisabled(async context => {
     for (const collection of collections) await setDoc(doc(context.firestore(),`${collection}/test`),{ name:'가상 손님',token:'secret',revision:1 });
   });
