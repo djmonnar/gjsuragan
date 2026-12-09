@@ -1,4 +1,4 @@
-const CACHE = 'gjsuragan-v124-ledger-phone';
+const CACHE = 'gjsuragan-v125-service-end-notice';
 const PRECACHE = [
   './customer.html',
   './admin.html',

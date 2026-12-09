@@ -1800,6 +1800,20 @@
 .catering-save-btn{border:0;background:var(--primary);color:#fff}
 @media(max-width:480px){.help-quick{grid-template-columns:1fr}}
 @media(max-width:390px){.app-actions{gap:4px}.icon-btn{width:40px;height:40px}.tab-btn{font-size:11px}.header-biz{display:none}}
+/* ── 월식 서비스 종료 안내 팝업 ── */
+.service-end-overlay{display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:16px}
+.service-end-overlay.open{display:flex}
+.service-end-sheet{display:flex;flex-direction:column;width:100%;max-width:440px;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);overflow:hidden;font-family:'Pretendard Variable','Pretendard',-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.service-end-head{flex:0 0 auto;padding:18px 20px 14px;border-bottom:1px solid #EAD7BC;background:#FDF6EC;color:var(--primary);font-size:18px;font-weight:900;text-align:center}
+.service-end-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:18px 20px;color:var(--text);font-size:15px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+.service-end-body p{margin:0 0 14px}
+.service-end-body p:last-child{margin-bottom:0}
+.service-end-body a{color:var(--primary);font-weight:700;text-decoration:underline}
+.service-end-sign{text-align:right;font-weight:700}
+.service-end-actions{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:#fff}
+.service-end-actions button{border-radius:10px;padding:14px;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.service-end-close{border:0;background:var(--primary);color:#fff}
+.service-end-hide{border:1px solid #D8C3A5;background:#fff;color:var(--primary)}
 </style>
 </head>
 <body>
@@ -2527,6 +2541,15 @@
       </ol>
     </div>
 
+    <div class="help-section">
+      <div class="help-section-title">10. 서비스 종료 안내 팝업</div>
+      <ol>
+        <li>화면을 열면 2026년 12월 31일 월식 도시락 배달 서비스 종료 안내가 뜹니다. 로그인 전에도 뜹니다.</li>
+        <li><b>닫기</b>는 이번만 닫습니다. 다음에 열면 다시 뜹니다.</li>
+        <li><b>그만보기</b>를 누르면 다시 뜨지 않습니다. 이 기록은 그 휴대폰·브라우저에만 남아서, 다른 기기나 브라우저, 홈 화면 앱에서는 한 번 더 뜰 수 있습니다.</li>
+      </ol>
+    </div>
+
     <button class="help-close-btn" onclick="closeHelpManual()">확인했어요</button>
   </div>
 </div>
@@ -2600,6 +2623,48 @@
     <button class="customer-popup-confirm" type="button" onclick="closeCustomerPopupNotice()">확인했습니다</button>
   </div>
 </div>
+
+<!-- 월식 서비스 종료 안내 팝업 (로그인 전·후 모두) -->
+<div class="service-end-overlay" id="service-end-notice-modal" role="dialog" aria-modal="true" aria-labelledby="service-end-notice-title">
+  <div class="service-end-sheet">
+    <div class="service-end-head" id="service-end-notice-title">월식 도시락 서비스 종료 안내</div>
+    <div class="service-end-body">
+      <p>안녕하세요. 궁중수라간입니다.</p>
+      <p>그동안 저희 궁중수라간 월식 도시락을 믿고 이용해 주신 고객님들께 진심으로 감사드립니다.</p>
+      <p>오랜 고민 끝에 반찬 구독 사업에 집중하고자 2026년 12월 31일을 마지막으로 월식 도시락 배달 서비스를 종료하게 되었습니다.</p>
+      <p>꾸준히 이용해 주신 고객님들께 서비스 종료로 인해 불편을 드리게 되어 진심으로 죄송합니다.</p>
+      <p>남은 기간 동안에도 마지막까지 변함없이 정성을 다해 식사를 준비하겠습니다.</p>
+      <p>월식 도시락 서비스는 종료되지만, 별도로 운영 중인 가정용 반찬 구독 서비스는 지속적으로 운영될 예정입니다.</p>
+      <p>반찬 구독에 관심 있으신 고객님께서는 아래 홈페이지를 참고해 주시면 감사하겠습니다.</p>
+      <p>■ 반찬 구독 홈페이지<br><a href="https://gjsuragan.co.kr/" target="_blank" rel="noopener">https://gjsuragan.co.kr/</a></p>
+      <p>그동안 궁중수라간과 함께해 주신 모든 고객님께 다시 한번 깊이 감사드리며, 보내주신 사랑과 성원을 잊지 않겠습니다.</p>
+      <p>항상 건강하시고 행복하시길 바랍니다.</p>
+      <p class="service-end-sign">궁중수라간 드림</p>
+    </div>
+    <div class="service-end-actions">
+      <button type="button" class="service-end-close" onclick="closeServiceEndNotice()">닫기</button>
+      <button type="button" class="service-end-hide" onclick="hideServiceEndNoticeForever()">그만보기</button>
+    </div>
+  </div>
+</div>
+<script>
+// 월식 서비스 종료 안내. [닫기]는 이번만, [그만보기]는 이 기기·브라우저에 기록해 다시 안 띄운다.
+const SERVICE_END_NOTICE_KEY = 'gjs-service-end-notice-hidden-v1';
+function isServiceEndNoticeHidden() {
+  try { return localStorage.getItem(SERVICE_END_NOTICE_KEY) === '1'; } catch(e) { return false; }
+}
+function closeServiceEndNotice() {
+  document.getElementById('service-end-notice-modal')?.classList.remove('open');
+}
+function hideServiceEndNoticeForever() {
+  try { localStorage.setItem(SERVICE_END_NOTICE_KEY, '1'); } catch(e) {}
+  closeServiceEndNotice();
+}
+(function showServiceEndNotice() {
+  if (isServiceEndNoticeHidden()) return;
+  document.getElementById('service-end-notice-modal')?.classList.add('open');
+})();
+</script>
 
 <!-- 세금계산서 안내 모달 -->
 <div class="modal-overlay" id="tax-certificate-notice-modal">
