@@ -10,6 +10,10 @@
 //   - 가격  27,900원. 옵션 「선택주문 세트(3~4인분)」 A 34,900 · B 27,900 · C 41,000 (옵션 가격은 판매가와 같은 「최종 가격」으로 적는다).
 //   - 카테고리 1회주문, 재고 관리 안 함, 진열함.
 // 판매기간이 끝난 상품은 매일 낮 12시 10분에 판매기간을 끄고 숨긴다(imwebAppSweep). 손으로 하던 정리와 같다.
+//
+// 이름순 맞추기: 쇼핑몰은 1회주문 상품을 이름순(글자 코드 순)으로 보인다. 「10월」은 「9월」보다 앞에 오므로, 아직 팔고 있는
+// 상품보다 날짜가 늦은데 이름이 앞에 오면 이름 앞에 순서용 빈 글자(U+3164)를 붙여 뒤로 보낸다. 손으로 하던 방법과 같다.
+// 날짜는 이름에서 「M월 D일」을 찾아 읽으므로(주문 연동 imwebParser·같은 날짜 막기·매일 정리) 앞 글자는 날짜 읽기에 영향이 없다.
 
 const CATEGORY_NAME = '1회주문';
 const CATEGORY_CODE = 's20260124269967da2a11f';
@@ -38,6 +42,18 @@ const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일
 const DAY_MS = 24 * 3600 * 1000;
 // 아임웹 요청 수 제한(버킷 25, 초당 2 회복) 때문에 연달아 부를 때 조금씩 쉰다.
 const PAUSE_MS = 400;
+// 이름순 맞추기용 빈 글자(손으로 하던 것과 같은 HANGUL FILLER). 9월 → 10월마다 하나씩 늘 수 있어 5개까지 둔다.
+// 팔고 있는 상품이 하나도 없는 틈이 생기면 다시 0개부터 시작한다.
+const ORDER_PREFIX = '\u3164';
+const ORDER_PREFIX_MAX = 5;
+// 주문 연동(imwebParser)은 상품 이름에 연도가 없어 주문한 달 기준으로 연도를 정한다(12월 주문의 1월 상품만 다음 해로 본다).
+// 그래서 다음 달 상품까지만 만든다. 11월에 1월 상품을 올리면 주문 날짜가 한 해 앞으로 잡힌다.
+const AHEAD_MONTHS_MAX = 1;
+// 올릴 때의 식단 글자(나중에 식단이 바뀌었는지 보려고)
+const MENU_TEXT_MAX = 3000;
+// 매일 정리 결과(imwebAppConfig/sweep)
+const CONFIG = 'imwebAppConfig';
+const SWEEP_DOC = 'sweep';
 
 function fail(status, message, code = '') { return Object.assign(new Error(message), { status, code }); }
 
@@ -98,6 +114,57 @@ function endedProducts(products, now) {
     .sort((a, b) => Number(a.prodNo) - Number(b.prodNo));
 }
 
+// 판매기간으로 상품 날짜를 거꾸로 읽는다(판매 끝 = 상품 날짜 하루 전 낮 12시). 판매기간을 안 쓰면 null.
+function productDate(product) {
+  if (product?.usePreSale !== 'Y') return null;
+  const end = Date.parse(product.preSaleEndDate || '');
+  if (!Number.isFinite(end)) return null;
+  const kst = new Date(end + KST_HOURS * 3600 * 1000 + CLOSE_DAYS_BEFORE * DAY_MS);
+  return kst.toISOString().slice(0, 10);
+}
+
+// 아직 팔고 있는(판매 끝 전) 1회주문 상품: 이름순을 맞출 때 같이 본다.
+function activeProducts(products, now) {
+  return (products || []).filter(product => nameDate(product?.name) && productDate(product) && Date.parse(product.preSaleEndDate) > now)
+    .map(product => ({ prodNo: Number(product.prodNo), date: productDate(product), name: String(product.name) }));
+}
+
+// 이름 앞에 빈 글자를 몇 개 붙여야 이름순 = 날짜순이 되는지. others: [{ date, name }] (지금 팔고 있는 상품, 같이 올릴 앞 날짜)
+// 날짜가 앞선 상품보다 뒤에, 늦은 상품보다 앞에 와야 한다. 둘 다 맞출 수 없으면 앞선 상품보다 뒤에 오는 쪽을 고르고 conflict 로 알린다.
+function orderedName(baseName, date, others) {
+  const key = typeof date === 'string' ? date : date.key;
+  const before = (others || []).filter(other => other.date < key);
+  const after = (others || []).filter(other => other.date > key);
+  let fallback = null;
+  for (let count = 0; count <= ORDER_PREFIX_MAX; count++) {
+    const name = ORDER_PREFIX.repeat(count) + baseName;
+    const afterBefore = before.every(other => other.name < name);
+    if (afterBefore && after.every(other => other.name > name)) return { name, prefix: count, conflict: false };
+    if (afterBefore && !fallback) fallback = { name, prefix: count, conflict: true };
+  }
+  return fallback || { name: baseName, prefix: 0, conflict: true };
+}
+
+// 날짜순으로 놓았을 때 이름이 거꾸로 가는 자리(편집기 노란 안내, 테스트)
+function orderFlips(rows) {
+  const sorted = [...(rows || [])].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const flips = [];
+  for (let i = 1; i < sorted.length; i++) if (sorted[i].date !== sorted[i - 1].date && !(sorted[i - 1].name < sorted[i].name)) flips.push([sorted[i - 1], sorted[i]]);
+  return flips;
+}
+
+// 지금(한국 시간) 달보다 몇 달 뒤 상품인지
+function monthsAhead(date, now) {
+  const d = typeof date === 'string' ? ymd(date) : date;
+  const kst = new Date(now + KST_HOURS * 3600 * 1000);
+  return (d.year * 12 + d.month) - (kst.getUTCFullYear() * 12 + kst.getUTCMonth() + 1);
+}
+
+function menuTextInput(value) {
+  const text = typeof value === 'string' ? value : '';
+  return text.length <= MENU_TEXT_MAX ? text : '';
+}
+
 // 편집기에서 보낸 한 날짜를 확인한다.
 function createInput(body, now) {
   const date = ymd(body?.date);
@@ -112,8 +179,10 @@ function createInput(body, now) {
     const close = new Date(Date.parse(end) + KST_HOURS * 3600 * 1000);
     throw fail(400, `주문 마감(${close.getUTCMonth() + 1}/${close.getUTCDate()} 낮 ${CLOSE_HOUR_KST}시)이 지나 만들 수 없습니다.`);
   }
+  if (monthsAhead(date, now) > AHEAD_MONTHS_MAX) throw fail(400, '다음 달 상품까지만 올릴 수 있습니다. 더 앞선 달은 주문 연동이 연도를 잘못 읽습니다.');
   const image = imageInput(body?.image);
-  return { date, arrival, name, status: body?.hidden === false ? 'sale' : 'nosale', salesStart: new Date(now).toISOString(), salesEnd: end, image };
+  return { date, arrival, name, status: body?.hidden === false ? 'sale' : 'nosale', salesStart: new Date(now).toISOString(), salesEnd: end, image,
+    menuText: menuTextInput(body?.menu) };
 }
 
 // data:image/png;base64,… → { bytes, type, ext }
@@ -193,7 +262,7 @@ function optionPlan(details) {
 const pauseFor = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function createProductService({ app, db, now = () => Date.now(), timestamp, pause = pauseFor, logError = () => {} }) {
-  const records = () => db.collection(RECORDS);
+  const records_ = () => db.collection(RECORDS);
   let categoryCache = { at: 0, code: '' };
   let templateCache = { at: 0, value: null };
   const CACHE_MS = 10 * 60 * 1000;
@@ -237,21 +306,47 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     return value;
   }
 
-  // 편집기가 고른 날짜들: 이름 제안, 판매 끝, 이미 있는 상품, 지금 끌 지난 상품.
+  // 매일 정리 결과(편집기 창에 보인다)
+  async function lastSweep() {
+    const snapshot = await db.collection(CONFIG).doc(SWEEP_DOC).get();
+    if (!snapshot.exists) return null;
+    const data = snapshot.data();
+    return { at: new Date(Number(data.at) || 0).toISOString(), by: String(data.by || ''), ok: data.ok === true, error: String(data.error || ''),
+      done: (data.done || []).map(product => ({ prodNo: product.prodNo, name: product.name })), failed: (data.failed || []).map(product => ({ prodNo: product.prodNo, name: product.name, error: product.error })) };
+  }
+
+  // 편집기가 고른 날짜들: 이름 제안(이름순 맞춤 포함), 판매 끝, 이미 있는 상품(이 화면에서 만든 것인지), 지금 끌 지난 상품, 마지막 정리.
   async function preview(body) {
-    const items = Array.isArray(body?.items) ? body.items.slice(0, LIST_MAX) : [];
+    const raws = Array.isArray(body?.items) ? body.items.slice(0, LIST_MAX) : [];
     const ctx = await context();
     const products = await recent(ctx);
     const at = now();
+    const active = activeProducts(products, at);
+    const parsed = raws.map(raw => ({ raw, date: ymd(raw?.date), arrival: ymd(raw?.arrival) }));
+    const records = new Map(await Promise.all(parsed.filter(row => row.date).map(async row => [row.date.key, await records_().doc(row.date.key).get()])));
+    // 앞 날짜부터 이름을 정한다. 같이 올릴 앞 날짜의 이름도 「팔고 있는 상품」처럼 본다.
+    const planned = [];
+    const items = parsed.sort((a, b) => String(a.date?.key || '').localeCompare(String(b.date?.key || ''))).map(({ raw, date, arrival }) => {
+      if (!date || !arrival) return { date: String(raw?.date || ''), error: '날짜를 읽지 못했습니다.' };
+      const end = saleEnd(date);
+      const record = records.get(date.key);
+      const existing = sameDay(products, date).map(product => {
+        const view = productView(product);
+        const own = record?.exists && Number(record.get('prodNo')) === view.prodNo;
+        return own ? { ...view, own: true, pricesOk: record.get('pricesOk') === true, menuText: String(record.get('menuText') || '') } : view;
+      });
+      const closed = Date.parse(end) <= at;
+      const tooEarly = monthsAhead(date, at) > AHEAD_MONTHS_MAX;
+      let name = productName(date, arrival), prefix = 0, conflict = false;
+      if (!closed && !tooEarly && !existing.length) {
+        ({ name, prefix, conflict } = orderedName(name, date, [...active.filter(other => other.date !== date.key), ...planned]));
+        planned.push({ date: date.key, name });
+      }
+      return { date: date.key, arrival: arrival.key, name, prefix, conflict, salesEnd: end, closed, tooEarly, existing };
+    });
     return {
-      items: items.map(raw => {
-        const date = ymd(raw?.date), arrival = ymd(raw?.arrival);
-        if (!date || !arrival) return { date: String(raw?.date || ''), error: '날짜를 읽지 못했습니다.' };
-        const end = saleEnd(date);
-        return { date: date.key, arrival: arrival.key, name: productName(date, arrival), salesEnd: end, closed: Date.parse(end) <= at,
-          existing: sameDay(products, date).map(productView) };
-      }),
-      ended: endedProducts(products, at).map(productView),
+      items, active: active.map(({ date, name }) => ({ date, name })),
+      ended: endedProducts(products, at).map(productView), lastSweep: await lastSweep(),
       price: PRICE, options: OPTION_VALUES.map(option => ({ ...option })), category: ctx.categoryCode,
     };
   }
@@ -260,7 +355,7 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
   async function create(body, actor = '') {
     const item = createInput(body, now());
     const ctx = await context();
-    const lockRef = records().doc(item.date.key);
+    const lockRef = records_().doc(item.date.key);
     const lock = await lockRef.get();
     if (lock.exists && lock.get('state') === 'creating' && now() - Number(lock.get('startedAt') || 0) < 3 * 60 * 1000) {
       throw fail(409, '이 날짜 상품을 만드는 중입니다. 잠시 뒤 목록을 다시 열어 확인해 주세요.');
@@ -268,7 +363,7 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     const products = await recent(ctx);
     const same = sameDay(products, item.date);
     if (same.length) return { ok: true, skipped: true, date: item.date.key, existing: same.map(productView) };
-    await lockRef.set({ state: 'creating', date: item.date.key, name: item.name, startedAt: now(), by: String(actor || ''), updatedAt: timestamp() });
+    await lockRef.set({ state: 'creating', date: item.date.key, name: item.name, startedAt: now(), by: String(actor || ''), menuText: item.menuText, updatedAt: timestamp() });
     try {
       const base = await template(ctx, products);
       const form = new FormData();
@@ -329,17 +424,57 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     if (!Number.isInteger(prodNo) || prodNo <= 0) throw fail(400, '상품 번호가 올바르지 않습니다.');
     if (!['sale', 'nosale'].includes(status)) throw fail(400, '판매중 또는 숨김만 고를 수 있습니다.');
     const date = ymd(body?.date);
-    const record = date ? await records().doc(date.key).get() : null;
+    const record = date ? await records_().doc(date.key).get() : null;
     if (!record?.exists || Number(record.get('prodNo')) !== prodNo) throw fail(403, '이 화면에서 만든 상품만 바꿀 수 있습니다. 다른 상품은 아임웹에서 바꿔 주세요.');
     if (status === 'sale' && record.get('pricesOk') !== true) throw fail(409, '옵션 가격이 확인되지 않은 상품입니다. 아임웹에서 확인한 뒤 판매해 주세요.');
     const { token } = await app.accessToken();
     await app.call(`/products/${prodNo}/status`, { method: 'PATCH', token, json: { status } });
-    await records().doc(date.key).set({ status, updatedAt: timestamp() }, { merge: true });
+    await records_().doc(date.key).set({ status, updatedAt: timestamp() }, { merge: true });
     return { ok: true, prodNo, status };
   }
 
-  // 판매기간이 끝난 1회주문 상품: 판매기간을 끄고 숨긴다. 한 번에 20개까지.
-  async function sweep() {
+  // 식단을 고친 날: 상품 이미지를 새 메뉴 이미지 한 장으로 바꾼다. 이 화면에서 만든 상품만.
+  // 아임웹에 이미지만 올리고(POST /products/images) 상품 이미지 목록을 그 한 장으로 바꾼 뒤(PATCH /products/{prodNo}) 다시 읽어 본다.
+  async function replaceImage(body) {
+    const date = ymd(body?.date);
+    const prodNo = Number(body?.prodNo);
+    if (!date || !Number.isInteger(prodNo) || prodNo <= 0) throw fail(400, '상품 번호가 올바르지 않습니다.');
+    const record = await records_().doc(date.key).get();
+    if (!record.exists || Number(record.get('prodNo')) !== prodNo) throw fail(403, '이 화면에서 만든 상품만 바꿀 수 있습니다. 다른 상품은 아임웹에서 바꿔 주세요.');
+    const image = imageInput(body?.image);
+    const ctx = await context();
+    const upload = new FormData();
+    upload.append('images', new Blob([image.bytes], { type: image.type }), `menu-${date.key}.${image.ext}`);
+    const uploaded = await app.call('/products/images', { method: 'POST', token: ctx.token, multipart: upload });
+    const url = String((Array.isArray(uploaded?.images) ? uploaded.images : [])[0]?.url || '');
+    if (!url) throw fail(502, '아임웹이 이미지를 받지 않았습니다.');
+    await pause(PAUSE_MS);
+    const form = new FormData();
+    form.append('unitCode', ctx.unitCode);
+    form.append('images[0]', url);
+    await app.call(`/products/${prodNo}`, { method: 'PATCH', token: ctx.token, multipart: form });
+    await pause(PAUSE_MS);
+    const detail = await app.call(`/products/${prodNo}?${new URLSearchParams({ unitCode: ctx.unitCode })}`, { token: ctx.token }).catch(() => null);
+    const images = Array.isArray(detail?.productImages) ? detail.productImages.map(String) : null;
+    const code = String(uploaded.images[0]?.code || '');
+    const verified = !!images && images.length === 1 && (images[0] === url || (!!code && images[0].includes(code)));
+    await records_().doc(date.key).set({ menuText: menuTextInput(body?.menu), imageUrl: url, imageUpdatedAt: now(), updatedAt: timestamp() }, { merge: true });
+    return { ok: true, prodNo, image: url, warnings: verified ? [] : ['이미지를 바꿨지만 아임웹에서 다시 읽어 확인하지 못했습니다. 아임웹에서 이미지를 한 번 확인해 주세요.'] };
+  }
+
+  // 판매기간이 끝난 1회주문 상품: 판매기간을 끄고 숨긴다. 한 번에 20개까지. 결과는 imwebAppConfig/sweep 에 남겨 편집기 창에 보인다.
+  async function sweep(by = 'manual') {
+    const record = value => db.collection(CONFIG).doc(SWEEP_DOC).set({ at: now(), by, ...value, updatedAt: timestamp() });
+    let result;
+    try { result = await sweepOnce(); } catch (err) {
+      await record({ ok: false, error: String(err?.message || err).slice(0, 300), done: [], failed: [] });
+      throw err;
+    }
+    await record({ ok: result.ok, error: '', done: result.done.map(({ prodNo, name }) => ({ prodNo, name })),
+      failed: result.failed.map(({ prodNo, name, error }) => ({ prodNo, name, error })) });
+    return result;
+  }
+  async function sweepOnce() {
     const ctx = await context();
     const targets = endedProducts(await recent(ctx, { usePreSale: 'Y' }), now()).slice(0, SWEEP_MAX);
     const done = [], failed = [];
@@ -364,9 +499,10 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     return { ok: failed.length === 0, done, failed };
   }
 
-  return { preview, create, setStatus, sweep };
+  return { preview, create, setStatus, replaceImage, sweep, lastSweep };
 }
 
 module.exports = { CATEGORY_NAME, CATEGORY_CODE, PRICE, OPTION_NAME, OPTION_VALUES, CLOSE_DAYS_BEFORE, CLOSE_HOUR_KST, NAME_MAX, IMAGE_MAX_BYTES,
-  SAME_WINDOW_DAYS, LIST_MAX, SWEEP_MAX, SWEEP_SCHEDULE, RECORDS, ymd, productName, saleEnd, nameDate, sameDay, endedProducts, createInput, imageInput,
+  SAME_WINDOW_DAYS, LIST_MAX, SWEEP_MAX, SWEEP_SCHEDULE, RECORDS, ORDER_PREFIX, ORDER_PREFIX_MAX, AHEAD_MONTHS_MAX, MENU_TEXT_MAX, SWEEP_DOC,
+  ymd, productName, saleEnd, nameDate, sameDay, endedProducts, productDate, activeProducts, orderedName, orderFlips, monthsAhead, createInput, imageInput,
   flatten, discountFrom, noticeFrom, createFields, optionPlan, createProductService };
