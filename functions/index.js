@@ -72,11 +72,21 @@ exports.reservationBoardApi = onRequest({ region: 'asia-northeast3', invoker: 'p
 // 토큰은 Firestore imwebAppTokens 에만 두고 브라우저로 내보내지 않는다. Client Secret 은 Secret Manager.
 const imwebAppClientSecret = defineSecret('IMWEB_APP_CLIENT_SECRET');
 const { createImwebApp, createImwebAppHandler } = require('./imwebApp');
+const imwebAppProducts = require('./imwebAppProducts');
 const imwebApp = createImwebApp({ db, clientSecret: () => imwebAppClientSecret.value(), timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
   logError: (message, detail) => logger.error(message, detail) });
-exports.imwebAppApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 2, secrets: [imwebAppClientSecret] }, createImwebAppHandler({
-  app: imwebApp, authorizeAdmin: req => verifyAdminRequest(req), logError: (message, detail) => logger.error(message, detail)
+const imwebProducts = imwebAppProducts.createProductService({ app: imwebApp, db, timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  logError: (message, detail) => logger.error(message, detail) });
+exports.imwebAppApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 2, timeoutSeconds: 120, secrets: [imwebAppClientSecret] }, createImwebAppHandler({
+  app: imwebApp, products: imwebProducts, authorizeAdmin: req => verifyAdminRequest(req), logError: (message, detail) => logger.error(message, detail)
 }));
+// 판매기간이 끝난 1회주문 상품: 매일 낮 12시 10분에 판매기간을 끄고 숨긴다(손으로 하던 정리). 연결 전이면 아무것도 안 한다.
+exports.imwebAppSweep = onSchedule({ region: 'asia-northeast3', schedule: imwebAppProducts.SWEEP_SCHEDULE, timeZone: 'Asia/Seoul', maxInstances: 1,
+  timeoutSeconds: 120, secrets: [imwebAppClientSecret] }, async () => {
+  if (!(await imwebApp.status()).connected) { logger.info('imweb sweep: 아임웹 앱이 연결되지 않아 건너뜁니다'); return; }
+  const result = await imwebProducts.sweep();
+  logger.info('imweb sweep', { done: result.done.map(product => product.prodNo), failed: result.failed.map(product => product.prodNo) });
+});
 // 식단표 편집기·관리자 페이지가 관리자 로그인 토큰을 붙여 Gemini 를 부른다.
 const { createGeminiHandler } = require('./gemini');
 exports.geminiApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 3, timeoutSeconds: 300, memory: '512MiB',

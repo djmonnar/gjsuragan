@@ -12,6 +12,8 @@
 //
 // 토큰은 서버에만 둔다. Access Token 2시간, Refresh Token 90일. 쓸 때 만료가 가까우면 새로 받는다.
 // Firestore 규칙에 imwebApp* 컬렉션의 match 가 없어 브라우저는 관리자라도 직접 못 연다.
+//
+// 1회주문 상품 자동등록(POST /products/*, 관리자만)과 매일 지난 상품 판매기간 끄기는 imwebAppProducts.js.
 
 const crypto = require('node:crypto');
 
@@ -29,6 +31,7 @@ const REFRESH_TTL_MS = 90 * 24 * 3600 * 1000;
 // 만료 이만큼 전에 미리 새로 받는다.
 const ACCESS_MARGIN_MS = 10 * 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 20000;
+const UPLOAD_TIMEOUT_MS = 45000;
 
 function fail(status, message, code = '') { return Object.assign(new Error(message), { status, code }); }
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,13 +54,16 @@ function createImwebApp({ db, clientSecret, fetchImpl = fetch, now = () => Date.
   const tokens = () => db.collection(TOKENS);
   const config = () => db.collection(CONFIG);
 
-  async function call(path, { method = 'GET', token, form, json } = {}) {
+  // multipart 는 FormData 를 그대로 넘긴다(경계값이 든 Content-Type 은 fetch 가 붙인다). 상품 이미지 올리기는 오래 걸려 더 기다린다.
+  async function call(path, { method = 'GET', token, form, json, multipart } = {}) {
     const headers = { Accept: 'application/json' };
     let body;
     if (token) headers.Authorization = `Bearer ${token}`;
     if (form) { headers['Content-Type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(form).toString(); }
     if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
-    const response = await fetchImpl(`${API}${path}`, { method, headers, body, redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+    if (multipart) body = multipart;
+    const timeout = multipart ? UPLOAD_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS;
+    const response = await fetchImpl(`${API}${path}`, { method, headers, body, redirect: 'error', signal: AbortSignal.timeout(timeout) });
     return readJson(response);
   }
   function secret() {
@@ -147,7 +153,10 @@ main{width:min(440px,100%);background:#fff;border:1px solid #e7dfd4;border-radiu
 <body><main><div class="i">${ok ? '✅' : '⚠️'}</div><h1>${esc(title)}</h1>${lines.map(line => `<p>${esc(line)}</p>`).join('')}</main></body></html>`;
 }
 
-function createImwebAppHandler({ app, authorizeAdmin, logError = () => {} }) {
+// 관리자만(POST + Firebase ID 토큰). 상품 정보를 돌려주거나 바꾸는 주소는 모두 여기에 둔다.
+const ADMIN_ROUTES = ['/status', '/check', '/products/preview', '/products/create', '/products/status', '/products/sweep'];
+
+function createImwebAppHandler({ app, products, authorizeAdmin, logError = () => {} }) {
   return async (req, res) => {
     const route = String(req.path || '/').replace(/\/+$/, '') || '/';
     res.set('Cache-Control', 'no-store');
@@ -178,10 +187,19 @@ function createImwebAppHandler({ app, authorizeAdmin, logError = () => {} }) {
         res.set('Access-Control-Allow-Origin', '*'); res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
         return res.status(204).send('');
       }
-      if (req.method === 'POST' && (route === '/status' || route === '/check')) {
+      if (req.method === 'POST' && ADMIN_ROUTES.includes(route)) {
         res.set('Access-Control-Allow-Origin', '*');
-        try { await authorizeAdmin(req); } catch (err) { throw fail(err?.status === 403 ? 403 : 401, err?.status === 403 ? '관리자만 이용할 수 있습니다.' : '관리자 로그인이 필요합니다.'); }
-        return res.status(200).json({ ok: true, ...(route === '/check' ? await app.check() : await app.status()) });
+        let admin;
+        try { admin = await authorizeAdmin(req); } catch (err) { throw fail(err?.status === 403 ? 403 : 401, err?.status === 403 ? '관리자만 이용할 수 있습니다.' : '관리자 로그인이 필요합니다.'); }
+        if (route.startsWith('/products/') && !products) throw fail(404, '없는 주소입니다.');
+        const body = req.body && typeof req.body === 'object' ? req.body : {};
+        const result = route === '/check' ? await app.check()
+          : route === '/status' ? await app.status()
+            : route === '/products/preview' ? await products.preview(body)
+              : route === '/products/create' ? await products.create(body, admin?.email || '')
+                : route === '/products/status' ? await products.setStatus(body)
+                  : await products.sweep();
+        return res.status(200).json({ ok: true, ...result });
       }
       throw fail(404, '없는 주소입니다.');
     } catch (err) {
@@ -194,5 +212,5 @@ function createImwebAppHandler({ app, authorizeAdmin, logError = () => {} }) {
   };
 }
 
-module.exports = { API, CLIENT_ID, FUNCTION_URL, REDIRECT_URI, SCOPES, TOKENS, CONFIG, STATE_TTL_MS, ACCESS_TTL_MS, REFRESH_TTL_MS, ACCESS_MARGIN_MS,
+module.exports = { API, CLIENT_ID, FUNCTION_URL, REDIRECT_URI, SCOPES, TOKENS, CONFIG, STATE_TTL_MS, ACCESS_TTL_MS, REFRESH_TTL_MS, ACCESS_MARGIN_MS, ADMIN_ROUTES,
   readJson, createImwebApp, createImwebAppHandler };
