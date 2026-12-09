@@ -16,7 +16,7 @@
 const crypto = require('node:crypto');
 
 const API = 'https://openapi.imweb.me';
-const CLIENT_ID = 'd78126d0-8b16-4fde-b80f-1bed984f5f38';
+const CLIENT_ID = '19574e99-c938-44ed-aa5e-e91b2c8dfb36';
 const FUNCTION_URL = 'https://asia-northeast3-gjsuragan-60505.cloudfunctions.net/imwebAppApi';
 const REDIRECT_URI = `${FUNCTION_URL}/callback`;
 // 앱에 고른 권한과 같아야 한다(개발자센터 → API 설정: 사이트 정보 읽기·쓰기, 상품 읽기·쓰기).
