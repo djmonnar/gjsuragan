@@ -11,7 +11,9 @@
   function create(ctx) {
     const { t, esc } = ctx;
     const LS = { book: ctx.store.get(BOOK_KEY) === 'credit' ? 'credit' : 'deposit', screen: 'list', list: null, today: '', error: '',
-      query: '', showDone: false, accountId: '', account: null, log: null, logFilter: 'all', photo: null, busy: false, lastLoaded: 0 };
+      query: '', showDone: false, accountId: '', account: null, log: null, logFilter: 'all', photo: null, busy: false, lastLoaded: 0,
+      // 📅 장부 내역(달력 창): 보는 달, 받은 내역, 달력/목록, 고른 날짜, 목록 거르기
+      month: { month: '', data: null, mode: 'cal', day: '', filter: 'all', loading: false, error: '' } };
 
     // ── 말 ──
     const TYPE = () => ({ deposit_in: t('입금'), deposit_use: t('사용'), credit_add: t('외상'), credit_pay: t('외상 받음') });
@@ -86,8 +88,12 @@
       const totals = LS.list?.totals || { deposit: 0, depositCount: 0, credit: 0, creditCount: 0 };
       const button = (book, label, amount, sub) => `<button type="button" class="lg-book lg-book-${book}${LS.book === book ? ' is-on' : ''}" data-lg="book" data-book="${book}" aria-pressed="${LS.book === book}">
         <small>${label}</small><b>${esc(won(amount))}</b><span>${sub}</span></button>`;
+      const m = LS.list?.thisMonth;
+      const monthCard = m ? `<button type="button" class="lg-month" data-lg="month">
+          <span class="lg-month-ic" aria-hidden="true">📅</span><span class="lg-month-text"><b>${esc(t('{m}월 장부 내역', { m: Number(m.month.slice(5)) }))}</b>
+          <small>${t('받은 돈')} <em class="is-in">${esc(won(m.received))}</em> · ${t('쓴 돈')} <em class="is-use">${esc(won(m.used))}</em></small></span><span class="lg-month-go" aria-hidden="true">›</span></button>` : '';
       return `<div class="lg-books">${button('deposit', t('선수금'), totals.deposit, esc(t('남은 돈 · {n}곳', { n: totals.depositCount })))}${button('credit', t('외상'), totals.credit, esc(t('받을 돈 · {n}곳', { n: totals.creditCount })))}</div>
-        <div class="lg-tools"><button type="button" data-lg="photo">${t('📷 종이 사진으로 넣기')}</button><button type="button" data-lg="log">${t('🕘 고친·취소 기록')}</button></div>`;
+        ${monthCard}<div class="lg-tools"><button type="button" data-lg="photo">${t('📷 종이 사진으로 넣기')}</button><button type="button" data-lg="log">${t('🕘 고친·취소 기록')}</button></div>`;
     }
     function badge(text, kind) { return `<span class="lg-badge lg-badge-${kind}">${esc(text)}</span>`; }
     function depositRow(a) {
@@ -460,7 +466,90 @@
           <div class="rb-actions lg-acts"><button type="button" data-lg="row-drop" data-i="${sheet.index}">${t('이 줄 빼기')}</button><button type="submit" class="rb-primary">${t('맞아요')}</button></div>
         </form>`;
     }
+    // ── 📅 장부 내역(달력 창) ──
+    const shiftMonth = (month, n) => { const v = new Date(`${month}-01T00:00:00Z`); v.setUTCMonth(v.getUTCMonth() + n); return v.toISOString().slice(0, 7); };
+    const monthDays = month => { const v = new Date(`${month}-01T00:00:00Z`); v.setUTCMonth(v.getUTCMonth() + 1, 0); return v.getUTCDate(); };
+    // 달력 칸의 작은 금액: 150,000 → 15만, 1,000,000 → 100만 (베트남어는 150k)
+    function compact(value) {
+      const n = int(value);
+      if (ctx.isVi()) return `${num(Math.round(n / 1000))}k`;
+      if (n < 10000) return t('{n}천', { n: Math.round(n / 1000) || 1 });
+      return t('{n}만', { n: String(Math.round(n / 1000) / 10).replace(/\.0$/, '') });
+    }
+    const kindOf = type => (NEEDS_METHOD.includes(type) ? 'in' : type === 'deposit_use' ? 'use' : 'owe');
+    function monthRow(e) {
+      const kind = kindOf(e.type), sign = kind === 'in' ? '+' : kind === 'use' ? '−' : '';
+      const sub = [e.method ? METHOD()[e.method] : '', e.memo, e.cancelled ? t('취소 · {by}', { by: e.cancelledBy }) : e.createdBy].filter(Boolean).join(' · ');
+      return `<button type="button" class="lg-mrow is-${kind}${e.cancelled ? ' is-off' : ''}" data-lg="month-entry" data-account="${esc(e.accountId)}" data-entry="${esc(e.id)}">
+        <span class="lg-mrow-main"><b>${esc(e.accountName || t('이름 없음'))}</b><span class="lg-mk is-${e.cancelled ? 'off' : kind}">${esc(e.cancelled ? t('취소됨') : TYPE()[e.type])}</span>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+        <span class="lg-mrow-amt">${esc(sign + num(e.amount))}</span></button>`;
+    }
+    function dayLine(day) {
+      if (!day) return '';
+      return [day.received ? `+${num(day.received)}` : '', day.used ? `−${num(day.used)}` : '', day.credit ? t('외상 {n}', { n: num(day.credit) }) : ''].filter(Boolean).join(' · ');
+    }
+    function monthSheet() {
+      const mv = LS.month, data = mv.data && mv.data.month === mv.month ? mv.data : null;
+      const [y, m] = mv.month.split('-').map(Number);
+      const nav = `<div class="lg-mnav"><button type="button" class="rb-icon" data-lg="month-prev" aria-label="${esc(t('지난 달'))}">‹</button><span>${esc(t('{y}년 {m}월', { y, m }))}</span><button type="button" class="rb-icon" data-lg="month-next" aria-label="${esc(t('다음 달'))}">›</button></div>`;
+      const top = head(t('📅 장부 내역'), t('돈이 오간 날짜로 모아 봅니다. 취소한 기록은 합계에서 빠집니다.'));
+      if (!data) return `${top}${nav}${mv.error ? `<p class="rb-error" role="alert">${esc(mv.error)}</p>` : `<div class="rb-empty">${t('장부를 불러오는 중…')}</div>`}`;
+      const T = data.totals, P = data.paid;
+      const tile = (cls, label, total) => `<div class="is-${cls}"><small>${label}</small><b>${esc(num(total.amount))}<em>${esc(t('{n}건', { n: total.count }))}</em></b></div>`;
+      const sums = `<div class="lg-msum">${tile('in', t('선수금 받음'), T.depositIn)}${tile('use', t('선수금 씀'), T.depositUse)}${tile('owe', t('외상 생김'), T.creditAdd)}${tile('in', t('외상 받음'), T.creditPay)}</div>
+        <div class="lg-mpaid"><b>${esc(t('이 달 받은 돈 {n}', { n: won(P.total) }))}</b><span>${Object.entries(METHOD()).map(([key, label]) => `<span>${esc(label)} ${esc(num(P[key]))}</span>`).join('')}</span></div>`;
+      const mode = `<div class="lg-mmode" role="group"><button type="button" data-lg="month-mode" data-mode="cal" aria-pressed="${mv.mode === 'cal'}">${t('📅 달력')}</button><button type="button" data-lg="month-mode" data-mode="list" aria-pressed="${mv.mode === 'list'}">${t('📋 목록')}</button></div>`;
+      let body;
+      if (mv.mode === 'cal') {
+        const first = new Date(`${mv.month}-01T00:00:00Z`).getUTCDay();
+        const cells = Array.from({ length: 7 }, (_, i) => `<span class="lg-mwd${i === 0 ? ' is-sun' : i === 6 ? ' is-sat' : ''}">${esc(ctx.wdName(i))}</span>`)
+          .concat(Array.from({ length: first }, () => '<span class="lg-mday is-blank"></span>'));
+        for (let d = 1; d <= monthDays(mv.month); d++) {
+          const date = `${mv.month}-${String(d).padStart(2, '0')}`, day = data.days[date], w = (first + d - 1) % 7;
+          cells.push(`<button type="button" class="lg-mday${w === 0 ? ' is-sun' : w === 6 ? ' is-sat' : ''}${date === data.today ? ' is-today' : ''}${date === mv.day ? ' is-sel' : ''}${day ? ' has' : ''}" data-lg="month-day" data-date="${date}" aria-pressed="${date === mv.day}" aria-label="${esc(`${short(date)} ${dayLine(day)}`)}">
+            <span class="n">${d}</span>${day?.received ? `<i class="is-in">+${esc(compact(day.received))}</i>` : ''}${day?.used ? `<i class="is-use">−${esc(compact(day.used))}</i>` : ''}${day?.credit ? `<i class="is-owe">${esc(t('외 {n}', { n: compact(day.credit) }))}</i>` : ''}</button>`);
+        }
+        const rows = data.entries.filter(e => e.date === mv.day);
+        body = `<div class="lg-mcal">${cells.join('')}</div>
+          <p class="lg-mh"><span>${esc(`${short(mv.day)}${mv.day === data.today ? ` · ${t('오늘')}` : ''}`)}</span><span>${esc(dayLine(data.days[mv.day]))}</span></p>
+          ${rows.length ? rows.map(monthRow).join('') : `<p class="rb-none">${t('이 날 적은 기록이 없습니다.')}</p>`}`;
+      } else {
+        const filters = [['all', t('전체'), () => true], ['in', t('받은 돈'), e => kindOf(e.type) === 'in'], ['use', t('쓴 돈'), e => e.type === 'deposit_use'], ['owe', t('외상'), e => e.type === 'credit_add']];
+        const keep = (filters.find(([key]) => key === mv.filter) || filters[0])[2];
+        const rows = data.entries.filter(e => keep(e) && (mv.filter === 'all' || !e.cancelled));
+        let day = '';
+        const list = rows.map(e => {
+          const headLine = e.date !== day ? `<p class="lg-mh"><span>${esc(`${short(e.date)}${e.date === data.today ? ` · ${t('오늘')}` : ''}`)}</span><span>${esc(dayLine(data.days[e.date]))}</span></p>` : '';
+          day = e.date;
+          return headLine + monthRow(e);
+        }).join('');
+        body = `<div class="rb-chips lg-chips">${filters.map(([key, label, test]) => `<button type="button" data-lg="month-filter" data-f="${key}" aria-pressed="${mv.filter === key}">${esc(label)} ${data.entries.filter(e => test(e) && (key === 'all' || !e.cancelled)).length}</button>`).join('')}</div>
+          ${list || `<p class="rb-none">${t('이 달에 적은 기록이 없습니다.')}</p>`}`;
+      }
+      return `${top}${nav}${mv.error ? `<p class="rb-error" role="alert">${esc(mv.error)}</p>` : ''}${sums}${mode}${body}`;
+    }
+    async function loadMonth() {
+      const mv = LS.month, month = mv.month;
+      mv.error = '';
+      try {
+        const data = await call('ledgerMonth', { month });
+        if (LS.month.month !== month) return;
+        mv.data = data; LS.today = data.today || LS.today;
+        if (!mv.day || mv.day.slice(0, 7) !== month) {
+          const dates = Object.keys(data.days).sort();
+          mv.day = data.today.slice(0, 7) === month ? data.today : dates.at(-1) || `${month}-01`;
+        }
+      } catch (err) { mv.error = err.message; }
+      if (ctx.sheet()?.type === 'lg-month') ctx.redrawSheet();
+    }
+    function openMonth(month) {
+      Object.assign(LS.month, { month, error: '' });
+      if (ctx.sheet()?.type === 'lg-month') ctx.redrawSheet(); else ctx.openSheet({ type: 'lg-month' });
+      loadMonth();
+    }
+
     function sheetHtml(sheet) {
+      if (sheet.type === 'lg-month') return monthSheet();
       if (sheet.type === 'lg-entry') return entrySheet(sheet);
       if (sheet.type === 'lg-account') return accountSheet(sheet);
       if (sheet.type === 'lg-edit') return editSheet(sheet);
@@ -658,6 +747,19 @@
         return;
       }
       const actions = {
+        month: () => openMonth(LS.list?.thisMonth?.month || today().slice(0, 7)),
+        'month-prev': () => openMonth(shiftMonth(LS.month.month, -1)),
+        'month-next': () => openMonth(shiftMonth(LS.month.month, 1)),
+        'month-mode': () => { LS.month.mode = target.dataset.mode === 'list' ? 'list' : 'cal'; ctx.redrawSheet(); },
+        'month-day': () => { LS.month.day = target.dataset.date; ctx.redrawSheet(); },
+        'month-filter': () => { LS.month.filter = target.dataset.f; ctx.redrawSheet(); },
+        // 기록을 누르면 그 업체 장부로 가서 그 기록을 연다(고치기·취소).
+        'month-entry': async () => {
+          ctx.closeSheet();
+          await openAccount(target.dataset.account);
+          const found = findEntry(target.dataset.entry);
+          if (found) { LS.book = found.book; ctx.store.set(BOOK_KEY, found.book); ctx.rerender(); ctx.openSheet({ type: 'lg-edit', entry: found }); }
+        },
         book: () => { LS.book = target.dataset.book; ctx.store.set(BOOK_KEY, LS.book); ctx.rerender(); },
         photo: () => { if (ctx.ensureName()) go('photo', { photo: LS.photo?.stage === 'review' && LS.photo.rows.some(row => !row.done) ? LS.photo : { stage: 'pick' } }); },
         log: () => { go('log', { log: LS.log }); loadLog().catch(err => { LS.error = err.message; ctx.rerender(); }); },

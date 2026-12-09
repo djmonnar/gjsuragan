@@ -279,6 +279,31 @@ function logView(id, data) {
     groupCount: whole(data.groupCount) || 1, entryCancelled: data.entryCancelled === true };
 }
 
+// ── 한 달 내역(📅 장부 내역 달력) ─────────────────────────────────────────────
+// 돈이 오간 날짜(기록의 날짜) 기준으로 묶는다. 취소한 기록은 합계에서 뺀다.
+// 받은 돈 = 입금 + 외상 받음(받은 방법별). 선수금이 모자라 그 자리에서 더 받은 돈(overPaid)은
+// 포스에서 결제한 매출이라 넣지 않는다.
+const MONTH_KEYS = { deposit_in: 'depositIn', deposit_use: 'depositUse', credit_add: 'creditAdd', credit_pay: 'creditPay' };
+function monthSummary(entries) {
+  const totals = Object.fromEntries(Object.values(MONTH_KEYS).map(key => [key, { amount: 0, count: 0 }]));
+  const paid = { card: 0, cash: 0, transfer: 0, other: 0, total: 0 };
+  const days = {};
+  for (const entry of entries) {
+    if (entry.cancelled || !Object.hasOwn(TYPES, entry.type) || !M.isDate(entry.date)) continue;
+    const value = whole(entry.amount);
+    const total = totals[MONTH_KEYS[entry.type]];
+    total.amount += value; total.count += 1;
+    const day = days[entry.date] || (days[entry.date] = { received: 0, used: 0, credit: 0, count: 0 });
+    day.count += 1;
+    if (NEEDS_METHOD.has(entry.type)) {
+      day.received += value; paid.total += value;
+      paid[Object.hasOwn(METHODS, entry.method) ? entry.method : 'other'] += value;
+    } else if (entry.type === 'deposit_use') day.used += value;
+    else day.credit += value;
+  }
+  return { totals, paid, days, received: paid.total, used: totals.depositUse.amount };
+}
+
 // ── 종이 사진 읽기 ─────────────────────────────────────────────────────────
 function ocrPrompt(today, names) {
   return [
@@ -362,6 +387,6 @@ function photoInput(input) {
 
 module.exports = { TYPES, METHODS, NEEDS_METHOD, OVERFLOW, CANCEL_REASONS, MAX_AMOUNT, LOW_DEPOSIT, OLD_CREDIT_DAYS, PAST_DAYS, FUTURE_DAYS,
   HISTORY_LIMIT, LIMITS, PHOTO_MAX_BYTES, PHOTO_TYPES, OCR_DAILY_LIMIT, OCR_ROW_LIMIT,
-  won, parseWon, amount, ledgerDate, nameKey, requireActor, accountInput, textField, entryInput, summarize, cleanSummary, guardBalances,
+  won, parseWon, amount, ledgerDate, monthSummary, nameKey, requireActor, accountInput, textField, entryInput, summarize, cleanSummary, guardBalances,
   planEntry, isSplit, editInput, cancelReason, effect, entryView, bookRows, accountView, listView, logView, historyView,
   ocrPrompt, ocrDate, matchAccount, ocrRows, photoInput };

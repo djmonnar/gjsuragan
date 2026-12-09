@@ -411,6 +411,24 @@
     '이름을 적어 주세요.': 'Hãy ghi tên.',
     '무엇인지 골라 주세요.': 'Hãy chọn loại.',
     '{by} · {when}': '{by} · {when}',
+    // 📅 장부 내역(달력 창)
+    '{m}월 장부 내역': 'Sổ tiền tháng {m}',
+    '{n}천': '{n}k',
+    '{n}만': '{n}0k',
+    '외상 {n}': 'Nợ {n}',
+    '{y}년 {m}월': 'Tháng {m}/{y}',
+    '📅 장부 내역': '📅 Sổ tiền theo tháng',
+    '돈이 오간 날짜로 모아 봅니다. 취소한 기록은 합계에서 빠집니다.': 'Gom theo ngày có tiền ra vào. Dòng đã hủy không tính vào tổng.',
+    '{n}건': '{n} lần',
+    '선수금 받음': 'Nhận tiền đặt trước',
+    '선수금 씀': 'Dùng tiền đặt trước',
+    '외상 생김': 'Phát sinh nợ',
+    '이 달 받은 돈 {n}': 'Tiền đã nhận trong tháng {n}',
+    '📅 달력': '📅 Lịch',
+    '📋 목록': '📋 Danh sách',
+    '외 {n}': 'Nợ {n}',
+    '이 날 적은 기록이 없습니다.': 'Ngày này chưa có dòng nào.',
+    '이 달에 적은 기록이 없습니다.': 'Tháng này chưa có dòng nào.',
   };
 
   // 화면 안 사용법(reservation-board.js 의 HELP)과 같은 모양·같은 내용. 숫자(16:00, 2 phút)는 실제 동작과 같아야 한다.
@@ -436,6 +454,7 @@
       'Đổi ngày, số người hoặc hủy đặt bàn Naver thì làm trên Naver (Smart Place) hoặc OwnerVista. Ở đây chỉ ghi được phòng và ghi chú.',
       'Khi đặt bàn Naver bị hủy, chỉ trong đúng ngày bị hủy, mở màn hình này sẽ hiện cửa sổ cảnh báo. Bấm "Hôm nay không hiện nữa" thì hôm nay điện thoại này không hiện nữa (đặt bàn mới bị hủy vẫn hiện lại).']],
     ['💰 Sổ tiền (tiền đặt trước · ghi nợ)', ['Ở tab "💰 Sổ tiền" trên cùng xem tiền đặt trước còn lại và nợ còn lại của từng khách. Bấm hai ô phía trên (Tiền đặt trước · Ghi nợ) để chuyển qua lại. Nhân viên dùng sổ đặt bàn đều xem và ghi được.',
+      'Bấm thẻ "📅 Sổ tiền tháng ○" ở màn hình Sổ tiền để mở lịch. Mỗi ngày hiện tiền đã nhận (+), tiền đặt trước đã dùng (−) và nợ phát sinh; bấm vào ngày để xem các dòng của ngày đó, đổi sang "📋 Danh sách" để xem theo ngày. Phía trên là tổng của tháng và tiền đã nhận (nhận tiền đặt trước + thu nợ) theo Thẻ · Tiền mặt · Chuyển khoản · Khác. Phần thu thêm ngay tại chỗ khi thiếu tiền đặt trước là doanh thu trên máy POS nên không tính vào.',
       'Khách mới thì bấm "＋ Đăng ký khách mới". Chỉ cần ghi tên; bật "Ghi luôn tiền đặt trước vừa nhận" để ghi luôn lần nhận tiền đầu tiên. Một khách đã đăng ký dùng chung cho tiền đặt trước và ghi nợ.',
       'Bấm vào khách: ngày khách đến dùng thì bấm "－ Ghi dùng", ngày nhận tiền thì bấm "＋ Nhận tiền". Ngày hôm nay được chọn sẵn; số tiền có thể nhập bằng nút +1만·+5만·+10만 (nhận tiền là +10만·+50만·+100만). Trước khi lưu sẽ hiện số tiền còn lại.',
       'Nếu nhiều hơn tiền đặt trước còn lại, máy báo phần thiếu. Nếu thu ngay thì chọn Thẻ · Tiền mặt · Chuyển khoản · Khác; nếu chưa thu thì chọn "Ghi nợ". Chọn Ghi nợ thì phần thiếu chuyển sang ô Ghi nợ.',

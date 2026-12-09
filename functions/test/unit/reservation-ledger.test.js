@@ -61,6 +61,25 @@ test('외상이 남은 업체의 입금은 「외상부터 받기」를 꼭 고�
   assert.throws(() => L.planEntry({ type: 'credit_pay', amount: 1000, method: 'cash' }, { deposit: 0, credit: 0 }), /받을 외상이 없습니다/);
 });
 
+test('📅 장부 내역: 날짜별·방법별 합계, 취소한 기록과 그 자리에서 더 받은 돈은 빼고', () => {
+  const list = [
+    row('deposit_in', 1000000, '2026-12-01', { method: 'transfer' }),
+    row('deposit_use', 200000, '2026-12-02', { overPaid: { amount: 80000, method: 'card' } }),
+    row('credit_add', 80000, '2026-12-02', { origin: 'overflow' }),
+    row('credit_pay', 100000, '2026-12-07', { method: 'cash' }),
+    row('deposit_use', 150000, '2026-12-07'),
+    row('deposit_in', 500000, '2026-12-09', { method: 'card' }),
+    row('deposit_use', 30000, '2026-12-09', { cancelled: true }),
+  ];
+  const m = L.monthSummary(list);
+  assert.deepEqual(m.totals, { depositIn: { amount: 1500000, count: 2 }, depositUse: { amount: 350000, count: 2 }, creditAdd: { amount: 80000, count: 1 }, creditPay: { amount: 100000, count: 1 } });
+  assert.deepEqual(m.paid, { card: 500000, cash: 100000, transfer: 1000000, other: 0, total: 1600000 }, '그 자리에서 카드로 더 받은 80,000원은 넣지 않는다');
+  assert.deepEqual(m.days['2026-12-07'], { received: 100000, used: 150000, credit: 0, count: 2 });
+  assert.deepEqual(m.days['2026-12-09'], { received: 500000, used: 0, credit: 0, count: 1 }, '취소한 30,000원은 빠진다');
+  assert.deepEqual([m.received, m.used], [1600000, 350000]);
+  assert.deepEqual(L.monthSummary([]).paid, { card: 0, cash: 0, transfer: 0, other: 0, total: 0 });
+});
+
 test('입력 검사: 금액·날짜·받은 방법·이름, 그리고 0원 아래로 못 내려간다', () => {
   assert.equal(L.amount('150,000'), 150000);
   for (const bad of [0, -1, 1.5, '1.5', '', null, 'abc', 100000001, Number.NaN]) assert.throws(() => L.amount(bad), /1원부터 1억 원까지/, String(bad));

@@ -60,11 +60,33 @@ function createLedgerService({ db, timestamp, now, authorize, readPhoto = null, 
   }
 
   // ── 읽기 ──
+  async function monthEntries(month) {
+    const { from, to } = M.requireMonth(month);
+    const snapshot = await entries().where('date', '>=', from).where('date', '<=', to).get();
+    return snapshot.docs.map(doc => L.entryView(doc.id, doc.data() || {}));
+  }
   async function list(body) {
     await authorize(body.token);
-    const snapshot = await accounts().get();
+    const today = M.kstDate(now()), month = today.slice(0, 7);
+    // 첫 화면 「📅 ○월 장부 내역」 카드에 이번 달 받은 돈·쓴 돈을 같이 보낸다.
+    const [snapshot, thisMonth] = await Promise.all([accounts().get(), monthEntries(month)]);
     const rows = snapshot.docs.map(doc => ({ ...L.accountView(doc.id, doc.data() || {}), deleted: doc.get('deleted') === true }));
-    return { today: M.kstDate(now()), ...L.listView(rows) };
+    const summary = L.monthSummary(thisMonth);
+    return { today, ...L.listView(rows), thisMonth: { month, received: summary.received, used: summary.used } };
+  }
+  // 📅 장부 내역(달력·목록): 한 달 동안 적은 기록 전부(취소한 것 포함)와 합계.
+  async function month(body) {
+    await authorize(body.token);
+    const list = await monthEntries(body.month);
+    const ids = [...new Set(list.map(row => row.accountId).filter(Boolean))];
+    const names = new Map();
+    for (let i = 0; i < ids.length; i += 100) {
+      const snapshots = await db.getAll(...ids.slice(i, i + 100).map(id => accounts().doc(id)));
+      snapshots.forEach(doc => names.set(doc.id, doc.exists ? String(doc.get('name') || '') : ''));
+    }
+    const rows = list.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1) || String(b.seq).localeCompare(String(a.seq)))
+      .map(({ history, ...row }) => ({ ...row, accountName: names.get(row.accountId) || '' }));
+    return { month: body.month, today: M.kstDate(now()), ...L.monthSummary(list), entries: rows };
   }
   async function account(body) {
     await authorize(body.token);
@@ -275,7 +297,7 @@ function createLedgerService({ db, timestamp, now, authorize, readPhoto = null, 
       createdAt: snapshot.get('createdAt')?.toDate?.().toISOString() || '' };
   }
 
-  return { ledgerList: list, ledgerAccount: account, ledgerLog: log, ledgerAccountSave: saveAccount, ledgerEntry: saveEntry,
+  return { ledgerList: list, ledgerMonth: month, ledgerAccount: account, ledgerLog: log, ledgerAccountSave: saveAccount, ledgerEntry: saveEntry,
     ledgerEdit: editEntry, ledgerCancel: cancelEntry, ledgerPhotoRead: readPhotoRows, ledgerPhoto: photo };
 }
 
@@ -296,6 +318,6 @@ function createPhotoReader({ apiKey, fetchImpl = fetch, resolver = createModelRe
   };
 }
 
-const LEDGER_ACTIONS = ['ledgerList', 'ledgerAccount', 'ledgerLog', 'ledgerAccountSave', 'ledgerEntry', 'ledgerEdit', 'ledgerCancel', 'ledgerPhotoRead', 'ledgerPhoto'];
+const LEDGER_ACTIONS = ['ledgerList', 'ledgerMonth', 'ledgerAccount', 'ledgerLog', 'ledgerAccountSave', 'ledgerEntry', 'ledgerEdit', 'ledgerCancel', 'ledgerPhotoRead', 'ledgerPhoto'];
 
 module.exports = { ACCOUNTS, ENTRIES, LOG, PHOTOS, LEDGER_CONFIG, LOG_LIMIT, LEDGER_ACTIONS, createLedgerService, createPhotoReader };

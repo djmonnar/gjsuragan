@@ -109,6 +109,25 @@ test('balances never go below zero: over-collecting 외상, cancelling a used de
   assert.deepEqual(edit.changes, [{ field: 'amount', from: 80000, to: 90000 }]);
 });
 
+test('month view: this month on the list card, a whole month with account names, cancelled rows kept but not counted', async () => {
+  const id = await register('한빛건설', { amount: 300000, method: 'card', date: '2026-11-20' });
+  await entry(id, { type: 'deposit_in', amount: 500000, method: 'transfer', date: '2026-12-01' });
+  const use = await entry(id, { type: 'deposit_use', amount: 150000, date: '2026-12-07' });
+  const wrong = await entry(id, { type: 'deposit_use', amount: 30000, date: '2026-12-07' });
+  const doc = (await db.collection(ENTRIES).doc(wrong.ids[0]).get()).data();
+  await call('ledgerCancel', { id: wrong.ids[0], revision: doc.revision, reason: '두 번 적음' });
+  const list = await call('ledgerList', {});
+  assert.deepEqual(list.thisMonth, { month: '2026-12', received: 500000, used: 150000 });
+  const month = await call('ledgerMonth', { month: '2026-12' });
+  assert.deepEqual(month.entries.map(row => [row.date, row.type, row.amount, row.cancelled, row.accountName]),
+    [['2026-12-07', 'deposit_use', 30000, true, '한빛건설'], ['2026-12-07', 'deposit_use', 150000, false, '한빛건설'], ['2026-12-01', 'deposit_in', 500000, false, '한빛건설']]);
+  assert.equal(month.entries[1].id, use.ids[0]);
+  assert.equal(month.entries[0].history, undefined, '목록에는 기록 history 를 싣지 않는다');
+  assert.deepEqual([month.paid.transfer, month.totals.depositUse], [500000, { amount: 150000, count: 1 }]);
+  assert.equal((await call('ledgerMonth', { month: '2026-11' })).paid.card, 300000);
+  await assert.rejects(call('ledgerMonth', { month: '2026-13' }), { status: 400 });
+});
+
 test('names stay unique, retries never write twice, writes need a name, account edits are logged', async () => {
   const requestId = rid();
   const first = await call('ledgerAccountSave', { requestId, account: { name: '가온 상사' } });

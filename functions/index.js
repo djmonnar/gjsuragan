@@ -68,6 +68,15 @@ exports.reservationBoardApi = onRequest({ region: 'asia-northeast3', invoker: 'p
   authorizeAdmin: req => verifyAdminRequest(req),
   logError: (message, detail) => logger.error(message, detail)
 }));
+// 아임웹 Open API 앱 「궁중수라간 상품 자동등록」 연결(docs/imweb-app.md). 개발자센터 [앱 테스트] → /connect → /callback.
+// 토큰은 Firestore imwebAppTokens 에만 두고 브라우저로 내보내지 않는다. Client Secret 은 Secret Manager.
+const imwebAppClientSecret = defineSecret('IMWEB_APP_CLIENT_SECRET');
+const { createImwebApp, createImwebAppHandler } = require('./imwebApp');
+const imwebApp = createImwebApp({ db, clientSecret: () => imwebAppClientSecret.value(), timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  logError: (message, detail) => logger.error(message, detail) });
+exports.imwebAppApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 2, secrets: [imwebAppClientSecret] }, createImwebAppHandler({
+  app: imwebApp, authorizeAdmin: req => verifyAdminRequest(req), logError: (message, detail) => logger.error(message, detail)
+}));
 // 식단표 편집기·관리자 페이지가 관리자 로그인 토큰을 붙여 Gemini 를 부른다.
 const { createGeminiHandler } = require('./gemini');
 exports.geminiApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 3, timeoutSeconds: 300, memory: '512MiB',
