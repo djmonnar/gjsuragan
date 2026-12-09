@@ -39,7 +39,14 @@ const service = createReservationBoardService({ db, timestamp: () => FieldValue.
   cancellations: async () => ({ state: 'ready', date: today(), bookings: [
     { id: 'nv-c', useDate: today(), time: '19:00', name: '가상 취소', itemName: '저녁 룸', menuItems: [], adults: 3, children: 0, seat: '', cancelledAt: new Date(Date.now() - 3600000).toISOString() },
     { id: 'nv-d', useDate: addDays(today(), 3), time: '18:00', name: '가상 다음주', itemName: '저녁 룸', menuItems: [{ name: '소(명품)', count: 6 }], adults: 6, children: 0, seat: '', cancelledAt: new Date(Date.now() - 600000).toISOString() }] }),
-} });
+},
+// 💰 장부 「종이 사진으로 넣기」: Gemini 대신 정해진 줄을 돌려준다(사진 내용과 상관없이).
+readPhoto: async () => ({ rows: [
+  { date: Number(today().slice(5, 7)) + '/' + Number(today().slice(8)), name: '한빛', kind: '사용', amountText: '150,000', amount: 150000, method: '', memo: '점심 12명', unclear: false },
+  { date: Number(today().slice(5, 7)) + '/' + Number(today().slice(8)), name: '가온상사', kind: '입금', amountText: '50만', amount: 500000, method: '이체', memo: '', unclear: false },
+  { date: '', name: '박사장님', kind: '외상받음', amountText: '45,000', amount: 45000, method: '현금', memo: '', unclear: true, unclearWhat: ['amount'] },
+  { date: '', name: '이순자님', kind: '외상', amountText: '32,000', amount: 32000, method: '', memo: '', unclear: false },
+] }) });
 const handler = createReservationBoardHandler({ service, authorizeAdmin: async () => ({ email: 'local-preview@example.invalid' }) });
 
 async function seed() {
@@ -52,7 +59,48 @@ async function seed() {
   await add(5, { date: addDays(today(), 2), time: '18:00', name: '가상 모임', menu: '고기', route: '전화' });
   await service.saveNotice({ token, text: '단체 예약(20명 이상)은 2층으로 받아 주세요.', author: '사장', pinned: true, requestId: '33333333-3333-4333-8333-000000000001' });
   await service.saveNotice({ token, text: '12월 25일은 저녁 영업만 합니다.', author: '실장', requestId: '33333333-3333-4333-8333-000000000002' });
+  await seedLedger(token);
   return token;
+}
+
+// 💰 장부 가상 업체(제안서 예시와 같은 금액).
+async function seedLedger(token) {
+  let n = 0;
+  const rid = () => `44444444-4444-4444-8444-${String(++n).padStart(12, '0')}`;
+  const by = '김실장', day = d => addDays(today(), d);
+  const account = async (name, extra = {}) => (await service.ledgerAccountSave({ token, by, requestId: rid(), account: { name, ...extra } })).accountId;
+  const write = (accountId, entry, who = by) => service.ledgerEntry({ token, by: who, requestId: rid(), accountId, entry: { memo: '', ...entry } });
+  const gaon = await account('가온상사');
+  await write(gaon, { type: 'deposit_in', amount: 1000000, method: 'transfer', date: day(-30) }, '사장님');
+  await write(gaon, { type: 'deposit_use', amount: 180000, date: day(-4), memo: '저녁 회식 9명' });
+  const hanbit = await account('한빛건설', { contact: '이부장', phone: '010-2345-6789' });
+  await write(hanbit, { type: 'deposit_in', amount: 300000, method: 'card', date: day(-53) }, '사장님');
+  await write(hanbit, { type: 'deposit_use', amount: 300000, date: day(-38), memo: '저녁 회식' });
+  await write(hanbit, { type: 'deposit_in', amount: 500000, method: 'transfer', date: day(-17), memo: '송년회 예약금' }, '사장님');
+  await write(hanbit, { type: 'deposit_use', amount: 150000, date: day(-9), memo: '점심 회식 12명' });
+  const green = await account('푸른의원');
+  await write(green, { type: 'deposit_in', amount: 200000, method: 'card', date: day(-20) });
+  await write(green, { type: 'deposit_use', amount: 120000, date: day(-6) });
+  const saesol = await account('새솔산악회');
+  await write(saesol, { type: 'deposit_in', amount: 200000, method: 'cash', date: day(-25) });
+  await write(saesol, { type: 'deposit_use', amount: 280000, overflow: 'credit', date: day(-7), memo: '산행 뒤풀이' });
+  const donghae = await account('동해수산', { contact: '정과장', phone: '010-5678-1234' });
+  await write(donghae, { type: 'credit_add', amount: 120000, date: day(-60), memo: '점심 8명' });
+  await write(donghae, { type: 'credit_pay', amount: 120000, method: 'transfer', date: day(-46) }, '사장님');
+  await write(donghae, { type: 'credit_add', amount: 300000, date: day(-27), memo: '저녁 회식 20명' });
+  await write(donghae, { type: 'credit_pay', amount: 100000, method: 'cash', date: day(-11) }, '사장님');
+  const park = await account('박사장님');
+  await write(park, { type: 'credit_add', amount: 45000, date: day(-23) });
+  const care = await account('한마음요양원');
+  await write(care, { type: 'credit_add', amount: 156000, date: day(-5), memo: '어르신 생신 잔치 14명' });
+  // 고친 기록과 취소한 기록(고친·취소 기록 화면용)
+  const view = await service.ledgerAccount({ token, accountId: hanbit });
+  const lunch = view.rows.deposit.find(row => row.amount === 150000);
+  await service.ledgerEdit({ token, by: '최팀장', id: lunch.id, revision: lunch.revision, entry: { memo: '점심 회식 12명 (영수증 확인)' } });
+  const dup = await write(green, { type: 'deposit_use', amount: 30000, date: day(0) });
+  const dupView = await service.ledgerAccount({ token, accountId: green });
+  const dupRow = dupView.rows.deposit.find(row => row.id === dup.ids[0]);
+  await service.ledgerCancel({ token, by: '박주임', id: dupRow.id, revision: dupRow.revision, reason: '두 번 적음' });
 }
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
