@@ -8,6 +8,8 @@
   const BOOK_KEY = 'rb-ledger-book';
   const KST = 9 * 3600000;
 
+  // 업체 이름·담당자·메모 칸은 lang="ko" 로 한국어 칸이라고 알린다. 안드로이드 크롬은 이 값을 자판에 넘겨서
+  // 자판이 따르면 한글로 시작한다(아이폰 자판은 따르지 않는다. 마지막에 쓴 언어로 열린다).
   function create(ctx) {
     const { t, esc } = ctx;
     const LS = { book: ctx.store.get(BOOK_KEY) === 'credit' ? 'credit' : 'deposit', screen: 'list', list: null, today: '', error: '',
@@ -367,7 +369,7 @@
       const subs = { deposit_use: t('지금 남은 선수금 {n}', { n: won(s.deposit) }), deposit_in: t('지금 남은 선수금 {n}', { n: won(s.deposit) }),
         credit_add: account ? t('지금 남은 외상 {n}', { n: won(s.credit) }) : t('먹고 나중에 내기로 한 돈'), credit_pay: t('지금 남은 외상 {n}', { n: won(s.credit) }) };
       const saves = { deposit_use: [t('사용 기록 저장'), ''], deposit_in: [t('입금 저장'), ' is-green'], credit_add: [t('외상 저장'), ' is-red'], credit_pay: [t('받은 돈 저장'), ' is-green'] };
-      const picker = !account ? `<label class="rb-field"><span>${t('누구 외상인가요?')}</span><input name="who" list="lg-names" autocomplete="off" maxlength="40" placeholder="${esc(t('업체·손님 이름'))}" autofocus></label>
+      const picker = !account ? `<label class="rb-field"><span>${t('누구 외상인가요?')}</span><input name="who" lang="ko" list="lg-names" autocomplete="off" maxlength="40" placeholder="${esc(t('업체·손님 이름'))}" autofocus></label>
         <datalist id="lg-names">${accounts().map(a => `<option value="${esc(a.name)}"></option>`).join('')}</datalist><p class="lg-hint" data-lg-whohint></p>` : '';
       const first = type === 'deposit_in' && s.credit > 0 ? `<fieldset class="rb-seg lg-first"><legend>${esc(t('외상 {n}이 남아 있습니다. 이 돈으로 외상부터 받을까요?', { n: won(s.credit) }))}</legend>${radios('payFirst', [['yes', t('외상부터 받기')], ['no', t('선수금으로 넣기')]], '')}</fieldset>` : '';
       const over = type === 'deposit_use' ? `<div class="lg-over" hidden><p class="lg-calc is-warn" data-lg-overmsg></p><fieldset class="rb-seg lg-overflow"><legend data-lg-overlegend></legend>${radios('overflow', Object.entries(OVERFLOW()), '', '')}</fieldset></div>` : '';
@@ -379,7 +381,7 @@
           ${moneyBlock(label, type === 'deposit_in' ? QUICK.big : QUICK.small, all)}
           ${first}${NEEDS_METHOD.includes(type) ? methodBlock(t('어떻게 받았나요?')) : ''}${over}
           <div class="lg-calc" data-lg-calc role="status"></div>
-          <label class="rb-field"><span>${t('메모')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="memo" maxlength="200" autocomplete="off" placeholder="${esc(type === 'deposit_use' || type === 'credit_add' ? t('예: 점심 회식 12명') : t('예: 송년회 예약금'))}"></label>
+          <label class="rb-field"><span>${t('메모')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="memo" lang="ko" maxlength="200" autocomplete="off" placeholder="${esc(type === 'deposit_use' || type === 'credit_add' ? t('예: 점심 회식 12명') : t('예: 송년회 예약금'))}"></label>
           ${who(t('적는 사람'))}<p class="rb-form-error" role="alert"></p>
           <div class="rb-actions lg-acts"><button type="button" data-close>${t('닫기')}</button><button type="submit" class="rb-primary${saves[type][1]}">${saves[type][0]}</button></div>
         </form>`;
@@ -388,8 +390,8 @@
       const a = sheet.account;
       return `${head(a ? t('업체 정보 고치기') : t('새 업체 등록'), a ? '' : t('이름만 적어도 돼요. 선수금도 외상도 이 이름으로 적어요.'))}
         <form class="rb-form lg-form" data-form="lg-account" novalidate>
-          <label class="rb-field"><span>${t('업체 이름')} <b>*</b></span><input name="name" value="${esc(a?.name || '')}" maxlength="40" autocomplete="off" required${a ? '' : ' autofocus'} placeholder="${esc(t('예: 한빛건설, 박사장님'))}"></label>
-          <label class="rb-field"><span>${t('업체 담당자')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="contact" value="${esc(a?.contact || '')}" maxlength="20" autocomplete="off" placeholder="${esc(t('예: 이부장'))}"></label>
+          <label class="rb-field"><span>${t('업체 이름')} <b>*</b></span><input name="name" lang="ko" value="${esc(a?.name || '')}" maxlength="40" autocomplete="off" required${a ? '' : ' autofocus'} placeholder="${esc(t('예: 한빛건설, 박사장님'))}"></label>
+          <label class="rb-field"><span>${t('업체 담당자')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="contact" lang="ko" value="${esc(a?.contact || '')}" maxlength="20" autocomplete="off" placeholder="${esc(t('예: 이부장'))}"></label>
           <label class="rb-field"><span>${t('연락처')} <small class="lg-opt">${t('(없어도 돼요)')}</small></span><input name="phone" value="${esc(a?.phone || '')}" maxlength="40" inputmode="tel" autocomplete="off" placeholder="010-0000-0000"></label>
           ${a ? '' : `<label class="lg-toggle"><input type="checkbox" name="withDeposit"><span>${t('지금 받은 선수금도 같이 적기')}</span></label>
             <div class="lg-first-deposit" hidden>${moneyBlock(t('받은 금액'), QUICK.big)}${methodBlock(t('어떻게 받았나요?'))}</div>`}
@@ -423,7 +425,7 @@
             : `<label class="rb-field"><span>${t('날짜')}</span><input type="date" name="date" value="${esc(entry.date)}" max="${addDays(today(), limits().futureDays)}"></label>
             <div class="rb-field"><span>${t('금액')}</span><div class="lg-money"><input name="amount" inputmode="numeric" autocomplete="off" value="${esc(num(entry.amount))}" aria-label="${t('금액')}"><span>${t('원')}</span></div></div>`}
           ${NEEDS_METHOD.includes(entry.type) ? methodBlock(t('어떻게 받았나요?'), entry.method) : ''}
-          <label class="rb-field"><span>${t('메모')}</span><input name="memo" value="${esc(entry.memo)}" maxlength="200" autocomplete="off"></label>
+          <label class="rb-field"><span>${t('메모')}</span><input name="memo" lang="ko" value="${esc(entry.memo)}" maxlength="200" autocomplete="off"></label>
           <p class="lg-label">${t('이 기록을 바꾼 사람')}</p><div class="lg-hist">${historyLines(entry)}</div>${photo}
           ${who(t('고치는 사람'))}<p class="rb-form-error" role="alert"></p>
           <div class="rb-actions lg-acts"><button type="button" class="rb-danger" data-lg="cancel-ask">${t('이 기록 취소하기')}</button><button type="submit" class="rb-primary">${t('고친 내용 저장')}</button></div>
@@ -462,7 +464,7 @@
       return `${head(t('읽은 줄 고치기'), row.name || row.amountText ? esc(t('종이: {text}', { text: [row.name, row.amountText].filter(Boolean).join(' ') })) : '')}
         <form class="rb-form lg-form" data-form="lg-row" data-i="${sheet.index}" novalidate>
           <label class="rb-field"><span>${t('날짜')}</span><input type="date" name="date" value="${esc(row.date)}" max="${addDays(today(), limits().futureDays)}"></label>
-          <label class="rb-field"><span>${t('업체·손님 이름')}</span><input name="who" list="lg-names" value="${esc(account ? account.name : row.name)}" autocomplete="off" maxlength="40"></label>
+          <label class="rb-field"><span>${t('업체·손님 이름')}</span><input name="who" lang="ko" list="lg-names" value="${esc(account ? account.name : row.name)}" autocomplete="off" maxlength="40"></label>
           <datalist id="lg-names">${accounts().map(a => `<option value="${esc(a.name)}"></option>`).join('')}</datalist>
           ${candidates.length ? `<div class="rb-chips">${candidates.map(a => `<button type="button" data-lg="pick-name" data-name="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>` : ''}
           <p class="lg-hint" data-lg-whohint></p>
@@ -471,7 +473,7 @@
           ${methodBlock(t('어떻게 받았나요? (입금·외상 받음)'), row.method)}
           ${row.type === 'deposit_use' && account && row.amount > s.deposit ? `<fieldset class="rb-seg lg-overflow"><legend>${esc(t('모자란 {n}은 어떻게 했나요?', { n: won(row.amount - s.deposit) }))}</legend>${radios('overflow', Object.entries(OVERFLOW()), row.overflow)}</fieldset>` : ''}
           ${row.type === 'deposit_in' && s.credit > 0 ? `<fieldset class="rb-seg lg-first"><legend>${esc(t('외상 {n}이 남아 있습니다. 이 돈으로 외상부터 받을까요?', { n: won(s.credit) }))}</legend>${radios('payFirst', [['yes', t('외상부터 받기')], ['no', t('선수금으로 넣기')]], row.payCreditFirst === true ? 'yes' : row.payCreditFirst === false ? 'no' : '')}</fieldset>` : ''}
-          <label class="rb-field"><span>${t('메모')}</span><input name="memo" value="${esc(row.memo)}" maxlength="200" autocomplete="off"></label>
+          <label class="rb-field"><span>${t('메모')}</span><input name="memo" lang="ko" value="${esc(row.memo)}" maxlength="200" autocomplete="off"></label>
           <p class="rb-form-error" role="alert"></p>
           <div class="rb-actions lg-acts"><button type="button" data-lg="row-drop" data-i="${sheet.index}">${t('이 줄 빼기')}</button><button type="submit" class="rb-primary">${t('맞아요')}</button></div>
         </form>`;

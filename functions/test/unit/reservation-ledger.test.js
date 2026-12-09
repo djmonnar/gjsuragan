@@ -184,6 +184,16 @@ test('사용법·직원 매뉴얼의 숫자가 코드와 같다', () => {
   assert.ok(read('docs/gemini.md').includes(`(하루 ${L.OCR_DAILY_LIMIT}번)`));
 });
 
+test('업체 이름·담당자·메모 칸은 한국어 칸이라고 알린다(lang="ko")', () => {
+  const ui = read('assets/js/reservation-board-ledger.js');
+  for (const name of ['who', 'name', 'contact', 'memo']) {
+    const inputs = [...ui.matchAll(new RegExp(`<input name="${name}"[^>]*>`, 'g'))].map(m => m[0]);
+    assert.ok(inputs.length, name);
+    for (const input of inputs) assert.match(input, / lang="ko"/, input.slice(0, 60));
+  }
+  assert.doesNotMatch(ui, /<input name="(phone|amount)"[^>]*lang="ko"/, '전화번호·금액 칸은 숫자 자판');
+});
+
 test('장부는 예약장 앞에 싣고, 바뀐 파일만 캐시 번호를 올린다', () => {
   const html = read('reservations.html');
   const sw = read('sw.js');
