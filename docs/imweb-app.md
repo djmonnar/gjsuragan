@@ -48,6 +48,8 @@
   관리자도 직접 못 연다(규칙 테스트가 지킨다).
 - 연결 확인(누구나): `GET /status` 화면, `GET /status?format=json`. 연결 여부·사이트 코드·유닛 이름·다시 연결할 날만 보인다(토큰·권한 값 없음).
   https://asia-northeast3-gjsuragan-60505.cloudfunctions.net/imwebAppApi/status
+- 기존 상품 요약(잠깐): `GET /snapshot?limit=40`. 최근 상품의 이름(순서용 특수문자 글자 코드), 상태, 판매기간, 가격, 옵션, 카테고리와
+  최근 3개의 옵션별 가격·상세 본문을 읽기만 한다. 1회주문 상품 규칙을 알아낸 뒤 뺀다.
 - 관리자 확인: `POST /status`(저장된 상태), `POST /check`(실제로 사이트 정보를 불러 봄). 관리자 로그인 토큰이 필요하다.
 - 아임웹 요청 수 제한: 버킷 25, 초당 2 회복.
 
