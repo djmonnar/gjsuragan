@@ -200,7 +200,7 @@
       }
       return `${LS.error ? `<p class="rb-error" role="alert">${esc(LS.error)}</p>` : ''}${books()}
         <label class="lg-search"><span aria-hidden="true">🔍</span><input type="search" data-lg-search value="${esc(LS.query)}" placeholder="${esc(t('업체 이름으로 찾기'))}" autocomplete="off" enterkeyhint="search"></label>
-        ${sortBar}${body}
+        <div data-lg-results style="display:contents">${sortBar}${body}</div>
         <button type="button" class="rb-fab lg-fab${LS.book === 'credit' ? ' is-owe' : ''}" data-lg="${LS.book === 'credit' ? 'new-credit' : 'new-account'}">${LS.book === 'credit' ? t('＋ 외상 적기') : t('＋ 새 업체 등록')}</button>`;
     }
 
@@ -871,7 +871,12 @@
     function input(event) {
       const el = event.target;
       if (el.matches('[data-lg-search]')) {
-        LS.query = el.value; const pos = el.selectionStart;
+        // 찾기 칸은 그대로 두고 아래 목록만 바꾼다. 칸을 새로 그리면 한글 조합이 끊겨 「ㄱㅣ」처럼 낱자로 쳐진다.
+        LS.query = el.value;
+        const box = document.querySelector('[data-lg-results]');
+        const fresh = box ? Object.assign(document.createElement('div'), { innerHTML: listView() }).querySelector('[data-lg-results]') : null;
+        if (box && fresh) { box.innerHTML = fresh.innerHTML; return; }
+        const pos = el.selectionStart;
         ctx.rerender();
         const again = document.querySelector('[data-lg-search]');
         if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) { /* type=search */ } }
