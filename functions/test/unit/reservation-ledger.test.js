@@ -194,6 +194,16 @@ test('업체 이름·담당자·메모 칸은 한국어 칸이라고 알린다(l
   assert.doesNotMatch(ui, /<input name="(phone|amount)"[^>]*lang="ko"/, '전화번호·금액 칸은 숫자 자판');
 });
 
+test('한/영을 안 바꾸고 친 글자는 한글을 권하고, 원래 영문 이름은 건드리지 않는다', () => {
+  const pairs = { gksqlcrjstjf: '한빛건설', qkrtkwkdsla: '박사장님', dkssudgktpdy: '안녕하세요', dkfmaekdns: '아름다운', rkqtdl: '값이', 'gksqlc건설': '한빛건설', 'ehdgotntks 2층': '동해수산 2층' };
+  for (const [typed, want] of Object.entries(pairs)) assert.equal(ledgerUi.hangulSuggestion(typed), want, typed);
+  for (const name of ['LG', 'CJ', 'Samsung', 'KT&G', '한빛건설', '', '12345']) assert.equal(ledgerUi.hangulSuggestion(name), '', name);
+  assert.equal(ledgerUi.toHangul('rkqt'), '값', '겹받침');
+  assert.equal(ledgerUi.toHangul('rkqtdl'), '값이', '겹받침이 다음 글자로 넘어간다');
+  const help = read('assets/js/reservation-board.js');
+  assert.ok(help.includes('영문으로 쳤으면(예: gksqlc) 칸 아래에 「혹시 「한빛」?」이 떠서') && ledgerUi.hangulSuggestion('gksqlc') === '한빛', '사용법의 예');
+});
+
 test('장부는 예약장 앞에 싣고, 바뀐 파일만 캐시 번호를 올린다', () => {
   const html = read('reservations.html');
   const sw = read('sw.js');

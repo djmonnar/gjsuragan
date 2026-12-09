@@ -46,6 +46,8 @@
 
 - 지금 연결된 사이트는 `imwebAppConfig/site`. 토큰은 브라우저로 내보내지 않는다. Firestore 규칙에 `match` 가 없어
   관리자도 직접 못 연다(규칙 테스트가 지킨다).
+- 연결 확인(누구나): `GET /status` 화면, `GET /status?format=json`. 연결 여부·사이트 코드·유닛 이름·다시 연결할 날만 보인다(토큰·권한 값 없음).
+  https://asia-northeast3-gjsuragan-60505.cloudfunctions.net/imwebAppApi/status
 - 관리자 확인: `POST /status`(저장된 상태), `POST /check`(실제로 사이트 정보를 불러 봄). 관리자 로그인 토큰이 필요하다.
 - 아임웹 요청 수 제한: 버킷 25, 초당 2 회복.
 

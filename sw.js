@@ -1,4 +1,4 @@
-const CACHE = 'gjsuragan-v122-ledger-ko';
+const CACHE = 'gjsuragan-v123-ledger-hangul';
 const PRECACHE = [
   './customer.html',
   './admin.html',
@@ -14,12 +14,12 @@ const PRECACHE = [
   './assets/js/staff-manual.js?v=20261209-sort',
   './assets/js/reservation-board-admin.js?v=20261121-board',
   './reservations.html',
-  './assets/css/reservation-board.css?v=20261209-sort',
+  './assets/css/reservation-board.css?v=20261209-hangul',
   './assets/js/reservation-quick-entry.js?v=20261123-menuword',
-  './assets/js/reservation-board-i18n.js?v=20261209-sort',
+  './assets/js/reservation-board-i18n.js?v=20261209-hangul',
   './assets/js/reservation-guide.js?v=20261127-vi',
-  './assets/js/reservation-board-ledger.js?v=20261209-ko',
-  './assets/js/reservation-board.js?v=20261209-sort',
+  './assets/js/reservation-board-ledger.js?v=20261209-hangul',
+  './assets/js/reservation-board.js?v=20261209-hangul',
   './assets/js/staff-admin-redirect.js?v=20260910-stores',
   './assets/css/attendance.css?v=20261002-daily-once',
   './assets/js/attendance-ui.js?v=20260910-calendar',

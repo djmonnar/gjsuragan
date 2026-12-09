@@ -8,6 +8,58 @@
   const BOOK_KEY = 'rb-ledger-book';
   const KST = 9 * 3600000;
 
+  // ── 한/영을 안 바꾸고 친 글자 → 한글 (두벌식) ──
+  // 「gksqlcrjstjf」 → 「한빛건설」. 컴퓨터에서는 웹페이지가 한/영 상태를 바꿀 수 없어서, 영문으로 친 것을
+  // 알아보고 칸 아래에 「혹시 「한빛건설」?」을 띄운다. 자동으로 바꾸지 않는다(LG·CJ 같은 영문 이름이 있다).
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+  const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  const KEYS = { r: 'ㄱ', R: 'ㄲ', s: 'ㄴ', e: 'ㄷ', E: 'ㄸ', f: 'ㄹ', a: 'ㅁ', q: 'ㅂ', Q: 'ㅃ', t: 'ㅅ', T: 'ㅆ', d: 'ㅇ', w: 'ㅈ', W: 'ㅉ',
+    c: 'ㅊ', z: 'ㅋ', x: 'ㅌ', v: 'ㅍ', g: 'ㅎ', k: 'ㅏ', o: 'ㅐ', i: 'ㅑ', O: 'ㅒ', j: 'ㅓ', p: 'ㅔ', u: 'ㅕ', P: 'ㅖ', h: 'ㅗ', y: 'ㅛ',
+    n: 'ㅜ', b: 'ㅠ', m: 'ㅡ', l: 'ㅣ' };
+  const VOWEL_PAIRS = { ㅗㅏ: 'ㅘ', ㅗㅐ: 'ㅙ', ㅗㅣ: 'ㅚ', ㅜㅓ: 'ㅝ', ㅜㅔ: 'ㅞ', ㅜㅣ: 'ㅟ', ㅡㅣ: 'ㅢ' };
+  const FINAL_PAIRS = { ㄱㅅ: 'ㄳ', ㄴㅈ: 'ㄵ', ㄴㅎ: 'ㄶ', ㄹㄱ: 'ㄺ', ㄹㅁ: 'ㄻ', ㄹㅂ: 'ㄼ', ㄹㅅ: 'ㄽ', ㄹㅌ: 'ㄾ', ㄹㅍ: 'ㄿ', ㄹㅎ: 'ㅀ', ㅂㅅ: 'ㅄ' };
+  const SPLIT_FINAL = Object.fromEntries(Object.entries(FINAL_PAIRS).map(([pair, joined]) => [joined, [pair[0], pair[1]]]));
+  function toHangul(text) {
+    let out = '', cho = '', jung = '', jong = '';
+    const flush = () => {
+      if (cho && jung) out += String.fromCharCode(0xac00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(jung)) * 28 + JONG.indexOf(jong));
+      else out += cho + jung + jong;
+      cho = ''; jung = ''; jong = '';
+    };
+    for (const ch of String(text)) {
+      const jamo = KEYS[ch] || KEYS[ch.toLowerCase()];
+      if (!jamo) { flush(); out += ch; continue; }
+      if (JUNG.includes(jamo)) {
+        if (jong) {
+          // 받침이 다음 글자의 첫소리로 넘어간다(「갃+ㅏ」 → 「각사」)
+          const [keep, move] = SPLIT_FINAL[jong] || ['', jong];
+          jong = keep; flush(); cho = move; jung = jamo;
+        } else if (jung && VOWEL_PAIRS[jung + jamo]) jung = VOWEL_PAIRS[jung + jamo];
+        else if (cho && !jung) jung = jamo;
+        else { flush(); jung = jamo; }
+      } else if (cho && jung && !jong && JONG.includes(jamo)) jong = jamo;
+      else if (jong && FINAL_PAIRS[jong + jamo]) jong = FINAL_PAIRS[jong + jamo];
+      else { flush(); cho = jamo; }
+    }
+    flush();
+    return out;
+  }
+  // 영문으로 친 부분이 두 글자 넘는 한글 낱자 없이 바뀌면 그 한글을 권한다. 아니면 ''(LG → ㅣㅎ 같은 것은 권하지 않는다).
+  function hangulSuggestion(value) {
+    const text = String(value || '');
+    const runs = text.match(/[A-Za-z]+/g);
+    if (!runs) return '';
+    let syllables = 0;
+    for (const run of runs) {
+      const converted = toHangul(run);
+      if (/[ㄱ-ㅣ]/.test(converted)) return '';
+      syllables += converted.length;
+    }
+    if (syllables < 2) return '';
+    return text.replace(/[A-Za-z]+/g, run => toHangul(run));
+  }
+
   // 업체 이름·담당자·메모 칸은 lang="ko" 로 한국어 칸이라고 알린다. 안드로이드 크롬은 이 값을 자판에 넘겨서
   // 자판이 따르면 한글로 시작한다(아이폰 자판은 따르지 않는다. 마지막에 쓴 언어로 열린다).
   function create(ctx) {
@@ -746,6 +798,11 @@
         preview(form); return;
       }
       if (lg === 'pick-name') { form.elements.who.value = target.dataset.name; return; }
+      if (lg === 'hangul') {
+        const input = form?.elements[target.dataset.for];
+        if (input) { input.value = target.dataset.text; target.remove(); input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); }
+        return;
+      }
       if (lg === 'cancel-ask') { ctx.closeSheet(); ctx.openSheet({ type: 'lg-cancel', entry: sheet.entry }); return; }
       if (lg === 'cancel-back') { ctx.closeSheet(); ctx.openSheet({ type: 'lg-edit', entry: sheet.entry }); return; }
       if (lg === 'row-drop') { LS.photo.rows.splice(Number(target.dataset.i), 1); ctx.closeSheet(); ctx.rerender(); return; }
@@ -817,7 +874,21 @@
         return;
       }
       if (el.name === 'amount') formatMoney(el);
+      if (el.lang === 'ko' && el.form) suggestHangul(el);
       if (el.form) preview(el.form);
+    }
+    function suggestHangul(el) {
+      const field = el.closest('.rb-field') || el;
+      let chip = el.form.querySelector(`[data-lg="hangul"][data-for="${el.name}"]`);
+      const text = hangulSuggestion(el.value);
+      if (!text) { chip?.remove(); return; }
+      if (!chip) {
+        chip = document.createElement('button');
+        chip.type = 'button'; chip.className = 'lg-hangul'; chip.dataset.lg = 'hangul'; chip.dataset.for = el.name;
+        field.insertAdjacentElement('afterend', chip);
+      }
+      chip.dataset.text = text;
+      chip.textContent = t('혹시 「{text}」? 누르면 바꿔요', { text });
     }
     function change(event) {
       const el = event.target;
@@ -831,7 +902,7 @@
     return { view, load, click, sheetHtml, submit, input, change, opened, lastLoaded: () => LS.lastLoaded };
   }
 
-  const api = { create, QUICK };
+  const api = { create, QUICK, toHangul, hangulSuggestion };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (typeof window === 'object') window.ReservationLedger = api;
 })();

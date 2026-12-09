@@ -127,6 +127,13 @@ test('핸들러: GET 은 안내 화면, 관리자 상태는 로그인 필요, Cl
   assert.equal(failed.status, 400);
   assert.match(failed.body, /&lt;b&gt;scope&lt;\/b&gt;/, '아임웹이 보낸 글은 이스케이프');
   assert.equal((await run({ method: 'POST', path: '/status' }, async () => { throw Object.assign(new Error('no'), { status: 401 }); })).status, 401);
+  // 누구나 여는 상태 화면에는 토큰·권한 값이 없다
+  const open = await run({ path: '/status', query: { format: 'json' } }, async () => { throw new Error('관리자 아님'); });
+  assert.equal(open.status, 200);
+  assert.deepEqual(Object.keys(JSON.parse(open.body)).sort(), ['connected', 'ok', 'refreshExpiresAt', 'siteCode', 'units']);
+  assert.equal(JSON.parse(open.body).connected, true);
+  assert.doesNotMatch(open.body, /access-|refresh-|scope|product:write/);
+  assert.match((await run({ path: '/status', query: {} })).body, /아임웹 연결됨/);
   assert.match((await run({ method: 'POST', path: '/status' })).body, /"connected":true/);
   const noSecret = A.createImwebApp({ db: fakeDb(), clientSecret: () => '', fetchImpl: ctx.imweb.fetchImpl, now: () => Date.now(), timestamp: () => 'ts' });
   const s = new URL(await noSecret.connect('S2026120900001')).searchParams.get('state');
