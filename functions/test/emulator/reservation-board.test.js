@@ -134,3 +134,32 @@ test('sheet import previews, creates once and skips rows already imported', asyn
   assert.equal((await service.importSheet({ url }, { email: 'admin@example.invalid' })).created, 0);
   assert.equal((await db.collection(ITEMS).doc(row.id).get()).get('people'), 9);
 });
+
+// 오너비스타 「직접 등록」 따라 넣기: 실제 Firestore 의 merge 로 결과가 쌓이고, 날짜 목록에서 같은 예약이 한 번만 보인다.
+test('staff bookings follow into OwnerVista once, record the Kakao result, and show once on the day list', async () => {
+  const calls = [];
+  service = createReservationBoardService({ db, timestamp: () => FieldValue.serverTimestamp(), now: () => clock,
+    naver: { day: async date => ({ ...naverFeed(date), bookings: [{ id: 'm_0123456789abcdef01234567', time: '18:30', name: '전화 가상', itemName: '매장 예약', origin: 'manual',
+      seat: '룸 2', menuItems: [], adults: 4, children: 0, status: 'confirmed', active: true }] }), calendar: async () => ({}), cancellations: async () => cancelledFeed },
+    ownervista: {
+      async create(docId, data, notify) { calls.push(['create', docId, data.phone, notify]); return { bookingId: 'm_0123456789abcdef01234567', alimtalk: { sent: true, message: '' } }; },
+      async update(id, data) { calls.push(['update', id, data.people]); },
+      async remove(id) { calls.push(['remove', id]); },
+    } });
+  const token = await link();
+  const saved = await service.save({ token, requestId: requestId(77), by: '가상 직원', notify: true,
+    item: { date: '2026-11-28', time: '18:30', name: '전화 가상', phone: '1111-2222', people: 4, room: '룸 2', route: '전화' } });
+  assert.deepEqual(calls, [['create', `r_${requestId(77).replace(/-/g, '')}`, '010-1111-2222', true]]);
+  assert.deepEqual(saved.item.ownervista, { linked: true, alimtalk: { sent: true, message: '' }, error: '' });
+  const stored = (await db.collection(ITEMS).doc(saved.item.id).get()).data();
+  assert.equal(stored.ownervista.bookingId, 'm_0123456789abcdef01234567');
+  assert.equal(stored.revision, 1, '오너비스타 결과를 적어도 고친 번호는 그대로');
+  await service.save({ token, id: saved.item.id, revision: 1, by: '가상 직원', item: { date: '2026-11-28', time: '18:30', name: '전화 가상', phone: '010-1111-2222', people: 5, room: '룸 2', route: '전화' } });
+  const after = (await db.collection(ITEMS).doc(saved.item.id).get()).data();
+  assert.equal(after.ownervista.alimtalk.sent, true, '고쳐도 알림톡 결과는 남는다(merge)');
+  const day = (await service.read({ token, from: '2026-11-28', to: '2026-11-28' })).days[0];
+  assert.deepEqual(day.items.filter(item => item.name === '전화 가상').map(item => item.kind), ['manual']);
+  await service.remove({ token, id: saved.item.id, revision: 2, by: '가상 직원' });
+  assert.deepEqual(calls.map(call => call[0]), ['create', 'update', 'remove']);
+  assert.equal((await db.collection(ITEMS).doc(saved.item.id).get()).data().ownervista.bookingId, '');
+});

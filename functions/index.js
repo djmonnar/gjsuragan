@@ -58,11 +58,14 @@ const geminiApiKey = defineSecret('GEMINI_API_KEY');
 // 💰 장부(선수금·외상)의 「종이 사진으로 넣기」는 같은 Gemini 키로 사진 속 글씨를 읽는다(사진 한 장에 최대 90초).
 const { createReservationBoardService, createReservationBoardHandler } = require('./reservationBoard');
 const { createPhotoReader } = require('./reservationBoardLedger');
+const { createOwnerVistaBoard } = require('./reservationBoardOwnerVista');
 const boardBookings = createBookingReader({ token: () => ownervistaBookingsToken.value() });
 exports.reservationBoardApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 3, timeoutSeconds: 120,
   secrets: [ownervistaBookingsToken, geminiApiKey] }, createReservationBoardHandler({
   service: createReservationBoardService({ db, timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
     naver: { day: date => boardBookings(date), calendar: month => boardBookings.calendar(month), cancellations: () => boardBookings.cancellations() },
+    // 직접 받은 예약을 오너비스타 「직접 등록」으로 넘기고, 고르면 확정 알림톡을 보낸다(같은 열쇠).
+    ownervista: createOwnerVistaBoard({ token: () => ownervistaBookingsToken.value() }),
     readPhoto: createPhotoReader({ apiKey: () => geminiApiKey.value() }),
     logError: (message, detail) => logger.error(message, detail) }),
   authorizeAdmin: req => verifyAdminRequest(req),
