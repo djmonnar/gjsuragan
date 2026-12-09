@@ -140,29 +140,34 @@ test('핸들러: GET 은 안내 화면, 관리자 상태는 로그인 필요, Cl
   await assert.rejects(noSecret.callback({ code: 'c', state: s }), /IMWEB_APP_CLIENT_SECRET/);
 });
 
-test('기존 상품 요약: 읽기만 하고, 이름의 특수문자를 글자 코드로 보이고, 10분 동안 다시 부르지 않는다', async () => {
-  const ctx = setup({
-    '/products': ({ reply }) => reply({ totalCount: 2, list: [
-      { prodNo: 11, name: '\u3164\u316412월 4일 금요일 (5일 토요일 배송완료)', prodStatus: 'sale', usePreSale: 'Y', preSaleStartDate: '2026-12-02T00:00:00Z', preSaleEndDate: '2026-12-03T03:00:00Z', price: 27900, productImages: ['a'] },
-      { prodNo: 10, name: '9월 30일 수요일', prodStatus: 'nosale' }] }),
-    '/products/options': ({ reply }) => reply([{ prodNo: 11, name: '선택주문', type: 'default', isRequire: 'Y', optionValueList: [{ optionValueName: '세트(3~4인분) 3종' }] }]),
-    '/products/shop-categories': ({ reply }) => reply([{ categoryCode: 'c1', name: '1회주문' }]),
-    '/products/11': ({ reply }) => reply({ content: '<p>식단표</p>' }),
-    '/products/11/option-details': ({ reply }) => reply({ list: [{ optionDetailCode: 'd1', price: 0 }] }),
-    '/products/10': ({ reply }) => reply({ content: '' }),
-    '/products/10/option-details': ({ reply }) => reply({ list: [] }),
-  });
+test('로그인 없이는 상품 정보를 못 본다: 임시 상품 요약(/snapshot)은 없어졌고, 관리자 주소는 토큰 없으면 거절한다', async () => {
+  const ctx = setup();
   await connectAndCallback(ctx);
+  const run = async (req, authorizeAdmin) => {
+    let status = 0, body = '';
+    const res = { set() { return this; }, status(code) { status = code; return this; }, type() { return this; }, send(value) { body = String(value); return this; },
+      json(value) { body = JSON.stringify(value); return this; }, redirect(code) { status = code; return this; } };
+    await A.createImwebAppHandler({ app: ctx.app, authorizeAdmin })({ method: 'GET', query: {}, headers: {}, ...req }, res);
+    return { status, body };
+  };
+  const noToken = async () => { throw Object.assign(new Error('Missing Firebase ID token'), { status: 401 }); };
+  const notAdmin = async () => { throw Object.assign(new Error('Admin permission required'), { status: 403 }); };
   const before = ctx.imweb.calls.length;
-  const snap = await ctx.app.snapshot({ limit: 2 });
-  assert.equal(snap.count, 2);
-  assert.deepEqual(snap.products[0].nameOddChars, [{ index: 0, ch: '\u3164', code: 'U+3164' }, { index: 1, ch: '\u3164', code: 'U+3164' }]);
-  assert.deepEqual(snap.products[0].options, [{ name: '선택주문', type: 'default', isRequire: 'Y', values: ['세트(3~4인분) 3종'] }]);
-  assert.equal(snap.details[0].content, '<p>식단표</p>');
-  assert.ok(ctx.imweb.calls.slice(before).every(call => call.method === 'GET'), '읽기만 한다');
-  const calls = ctx.imweb.calls.length;
-  await ctx.app.snapshot({ limit: 2 });
-  assert.equal(ctx.imweb.calls.length, calls, '10분 안에는 다시 부르지 않는다');
+  assert.equal(typeof ctx.app.snapshot, 'undefined', '상품 요약 함수 자체가 없다');
+  for (const query of [{}, { limit: '100' }]) {
+    const res = await run({ path: '/snapshot', query }, noToken);
+    assert.equal(res.status, 404);
+    assert.doesNotMatch(res.body, /prodNo|27900|s2026/);
+  }
+  for (const route of ['/status', '/check']) {
+    const res = await run({ method: 'POST', path: route }, noToken);
+    assert.equal(res.status, 401);
+    assert.deepEqual(JSON.parse(res.body), { ok: false, error: '관리자 로그인이 필요합니다.' });
+    assert.equal((await run({ method: 'POST', path: route }, notAdmin)).status, 403);
+  }
+  assert.equal(ctx.imweb.calls.length, before, '거절한 요청으로는 아임웹을 한 번도 부르지 않는다');
+  const source = fs.readFileSync(path.join(__dirname, '../../imwebApp.js'), 'utf8');
+  assert.doesNotMatch(source, /\/snapshot/);
 });
 
 test('index.js: imwebAppApi 는 IMWEB_APP_CLIENT_SECRET 만 묶고, 주소는 개발자센터에 적은 값과 같다', () => {
