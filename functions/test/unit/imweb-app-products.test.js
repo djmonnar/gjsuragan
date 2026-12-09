@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const P = require('../../imwebAppProducts');
 const A = require('../../imwebApp');
+const R = require('../../imwebParser');
 
 const NOW = Date.parse('2026-12-09T06:00:00Z'); // 12/9 15:00 KST
 const PNG = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString('base64')}`;
@@ -29,9 +30,10 @@ function fakeDb() {
 }
 
 // 아임웹 흉내: 상품 목록, 카테고리, 상품 상세, 만들기, 옵션 상세(가격 방식 고를 수 있음), 상태·판매기간 바꾸기.
-function fakeShop({ products = [], mode = 'final', template = {}, createError = null } = {}) {
+function fakeShop({ products = [], mode = 'final', template = {}, createError = null, imageError = null, ignoreImages = false, listError = null } = {}) {
   const calls = [];
   const made = new Map();
+  const images = new Map();
   let nextNo = 300;
   const app = {
     async accessToken() { return { siteCode: 'S1', token: 'tok' }; },
@@ -43,6 +45,7 @@ function fakeShop({ products = [], mode = 'final', template = {}, createError = 
       calls.push({ method, path: pathname, query: Object.fromEntries(searchParams), json: options.json, fields });
       if (method === 'GET' && pathname === '/products/shop-categories') return [{ name: '궁중마켓', categoryCode: 'c0', children: [] }, { name: '1회주문', categoryCode: 'cat1', children: [] }];
       if (method === 'GET' && pathname === '/products') {
+        if (listError) throw listError;
         let list = products;
         if (searchParams.get('usePreSale')) list = list.filter(p => p.usePreSale === searchParams.get('usePreSale'));
         return { totalCount: list.length, list };
@@ -61,9 +64,17 @@ function fakeShop({ products = [], mode = 'final', template = {}, createError = 
       }
       m = /^\/products\/(\d+)\/option-details\/(.+)$/.exec(pathname);
       if (m && method === 'PATCH') { made.get(Number(m[1])).find(v => v.code === m[2]).diff = options.json.price; return true; }
+      if (method === 'POST' && pathname === '/products/images') {
+        if (imageError) throw imageError;
+        return { images: [{ code: 'img9', path: '/upload/img9.png', url: 'https://cdn.imweb.me/upload/img9.png' }] };
+      }
       m = /^\/products\/(\d+)$/.exec(pathname);
-      if (m && method === 'GET') return { prodNo: Number(m[1]), ...template };
-      if (m && method === 'PATCH') return true;
+      if (m && method === 'GET') return { prodNo: Number(m[1]), productImages: images.get(Number(m[1])) || ['https://cdn.imweb.me/upload/old.png'], ...template };
+      if (m && method === 'PATCH') {
+        const urls = (fields || []).filter(([key]) => /^images\[\d+\]$/.test(key)).map(([, value]) => value);
+        if (urls.length && !ignoreImages) images.set(Number(m[1]), urls);
+        return true;
+      }
       if (/^\/products\/\d+\/status$/.test(pathname) && method === 'PATCH') return true;
       throw Object.assign(new Error(`not found ${method} ${pathname}`), { status: 404 });
     },
@@ -254,7 +265,7 @@ test('핸들러: 상품 주소는 모두 관리자만. 로그인 없으면 아�
     return { status, body: JSON.parse(out) };
   };
   const noToken = async () => { throw Object.assign(new Error('Missing'), { status: 401 }); };
-  for (const route of ['/products/preview', '/products/create', '/products/status', '/products/sweep']) {
+  for (const route of ['/products/preview', '/products/create', '/products/status', '/products/image', '/products/sweep']) {
     assert.ok(A.ADMIN_ROUTES.includes(route));
     assert.equal((await run(route, noToken)).status, 401);
   }
@@ -295,5 +306,118 @@ test('index.js: imwebAppSweep 은 매일 낮 12시 10분(한국 시간), 같은 
     for (const option of P.OPTION_VALUES) assert.ok(doc.includes(option.name) && doc.includes(won(option.price)), `${file}: ${option.name} ${won(option.price)}`);
     assert.ok(doc.includes(`낮 ${P.CLOSE_HOUR_KST}시`), `${file}: 마감 시각`);
     assert.ok(doc.includes('12시 10분'), `${file}: 지난 상품 정리 시각`);
+    assert.ok(doc.includes('다음 달 상품까지만') && P.AHEAD_MONTHS_MAX === 1, `${file}: 다음 달까지만`);
+    assert.ok(doc.includes('이미지 다시 올리기'), `${file}: 이미지 다시 올리기`);
   }
+  const doc = fs.readFileSync(path.join(__dirname, '../../../docs/imweb-app.md'), 'utf8');
+  assert.ok(doc.includes(`${P.ORDER_PREFIX_MAX}개까지`) && doc.includes(`U+${P.ORDER_PREFIX.codePointAt(0).toString(16).toUpperCase()}`), '빈 글자 종류·개수');
+});
+
+// 9월 → 10월처럼 이름순이 뒤집히는 자리: 지금 팔고 있는 상품을 보고 이름 앞에 빈 글자를 붙인다(손으로 하던 U+3164).
+const named = (date, prefix = 0) => ({ date, name: P.ORDER_PREFIX.repeat(prefix) + P.productName(date, nextDay(date)) });
+test('이름순 맞추기: 9월을 팔고 있으면 10월 앞에 빈 글자, 그 뒤로도 이어 붙이고, 비면 다시 뺀다', () => {
+  assert.equal(P.ORDER_PREFIX, 'ㅤ');
+  // 9월 28~30일을 팔고 있을 때 10월 1일
+  const sep = ['2026-09-28', '2026-09-29', '2026-09-30'].map(d => named(d));
+  const oct1 = P.orderedName(P.productName('2026-10-01', '2026-10-02'), '2026-10-01', sep);
+  assert.deepEqual([oct1.prefix, oct1.conflict], [1, false]);
+  assert.ok(oct1.name.startsWith('ㅤ') && oct1.name.endsWith('10월 1일 목요일 (2일 금요일 배송완료)'));
+  // 9월이 끝나고 빈 글자 붙은 10월만 남아도, 뒤 날짜는 그보다 뒤에 와야 하므로 계속 붙는다.
+  assert.equal(P.orderedName(P.productName('2026-10-20', '2026-10-21'), '2026-10-20', [named('2026-10-16', 1)]).prefix, 1);
+  // 10월 → 11월, 12월 → 1월도 빈 글자를 그대로 이어 받는다.
+  assert.equal(P.orderedName(P.productName('2026-11-02', '2026-11-03'), '2026-11-02', [named('2026-10-30', 1)]).prefix, 1);
+  assert.equal(P.orderedName(P.productName('2027-01-04', '2027-01-05'), '2027-01-04', [named('2026-12-31', 1)]).prefix, 1);
+  // 다음 해 9월 → 10월이면 하나 더
+  assert.equal(P.orderedName(P.productName('2027-10-01', '2027-10-02'), '2027-10-01', [named('2027-09-30', 1)]).prefix, 2);
+  // 팔고 있는 상품이 없으면(쉬는 기간) 다시 붙이지 않는다. 12월 → 1월은 원래 맞다.
+  assert.equal(P.orderedName(P.productName('2027-10-05', '2027-10-06'), '2027-10-05', []).prefix, 0);
+  assert.equal(P.orderedName(P.productName('2027-01-04', '2027-01-05'), '2027-01-04', [named('2026-12-31')]).prefix, 0);
+  // 늦은 날짜 상품보다 앞에도 와야 한다(빠진 날을 나중에 채울 때)
+  assert.equal(P.orderedName(P.productName('2026-12-15', '2026-12-16'), '2026-12-15', [named('2026-12-14'), named('2026-12-16')]).prefix, 0);
+  const stuck = P.orderedName(P.productName('2026-10-05', '2026-10-06'), '2026-10-05', [named('2026-09-30'), named('2026-10-06')]);
+  assert.deepEqual([stuck.prefix, stuck.conflict], [1, true], '둘 다 못 맞추면 앞 날짜보다 뒤에 오는 쪽을 고르고 알린다');
+  // 1년치를 날마다 이어서 만들어도(앞 2주를 팔고 있다고 치고) 이름순 = 날짜순
+  const made = [];
+  for (let t = Date.parse('2026-09-01T00:00:00Z'); t <= Date.parse('2027-12-31T00:00:00Z'); t += 86400000) {
+    const date = new Date(t).toISOString().slice(0, 10);
+    const others = made.filter(row => Date.parse(row.date) > t - 14 * 86400000);
+    made.push({ date, name: P.orderedName(P.productName(date, nextDay(date)), date, others).name });
+    assert.deepEqual(P.orderFlips(made.filter(row => Date.parse(row.date) > t - 14 * 86400000)), [], date);
+  }
+  assert.ok(made.every(row => P.nameDate(row.name)), '빈 글자가 붙어도 날짜를 읽는다');
+});
+
+test('주문 연동(imwebParser)이 자동 상품 이름·옵션을 그대로 읽는다: 날짜 = 상품 날짜, A·B·C 세트, 12월 주문의 1월 상품은 다음 해', () => {
+  for (let t = Date.parse('2026-09-20T00:00:00Z'); t <= Date.parse('2027-01-31T00:00:00Z'); t += 86400000) {
+    const date = new Date(t).toISOString().slice(0, 10);
+    for (const prefix of [0, 1, 2]) {
+      const name = P.ORDER_PREFIX.repeat(prefix) + P.productName(date, nextDay(date));
+      // 주문은 올린 뒤 마감 전에 들어온다: 상품 날짜 이틀 전 낮
+      const orderAt = new Date(t - 2 * 86400000 + 3 * 3600000);
+      assert.equal(R.parseDateFromProdName(name, Math.floor(orderAt.getTime() / 1000), orderAt).date, date, name);
+      for (const option of P.OPTION_VALUES) assert.equal(R.parseProd(`${name} ${option.name}`), option.name[0]);
+    }
+  }
+  // 다음 달까지만 만들게 막는 까닭: 11월 주문의 1월 상품은 연도를 한 해 앞으로 읽는다.
+  const novOrder = new Date('2026-11-25T03:00:00Z');
+  assert.equal(R.parseDateFromProdName(P.productName('2027-01-04', '2027-01-05'), Math.floor(novOrder.getTime() / 1000), novOrder).date, '2026-01-04');
+  assert.equal(P.monthsAhead('2027-01-04', Date.parse('2026-12-09T06:00:00Z')), 1);
+  assert.equal(P.monthsAhead('2027-02-01', Date.parse('2026-12-09T06:00:00Z')), 2);
+  assert.throws(() => P.createInput(body('2027-02-01'), NOW), /다음 달 상품까지만/);
+  assert.equal(P.createInput(body('2027-01-29'), NOW).date.key, '2027-01-29');
+  // 한국 시간 기준: 12/31 밤 11시(UTC 14시)는 이미 12월 말이므로 2월은 안 된다
+  assert.equal(P.monthsAhead('2027-02-01', Date.parse('2026-12-31T14:00:00Z')), 2);
+  assert.equal(P.monthsAhead('2027-02-01', Date.parse('2026-12-31T15:00:00Z')), 1);
+});
+
+test('미리보기: 판매 중인 9월 상품을 보고 같이 올릴 10월 이름에 빈 글자를 붙인다. 이 화면에서 만든 상품·마지막 정리도 알려 준다', async () => {
+  const at = Date.parse('2026-09-25T06:00:00Z');
+  const sep30 = { prodNo: 181, name: P.productName('2026-09-30', '2026-10-01'), usePreSale: 'Y', preSaleEndDate: P.saleEnd('2026-09-30'), addTime: '2026-09-10T00:00:00Z', prodStatus: 'sale' };
+  const oct2 = { prodNo: 182, name: P.productName('2026-10-02', '2026-10-03'), usePreSale: 'Y', preSaleEndDate: P.saleEnd('2026-10-02'), addTime: '2026-09-20T00:00:00Z', prodStatus: 'nosale' };
+  const shop = fakeShop({ products: [sep30, oct2] });
+  const db = fakeDb();
+  await db.collection(P.RECORDS).doc('2026-10-02').set({ state: 'created', prodNo: 182, pricesOk: true, menuText: '{"main1":"갈비찜"}' });
+  await db.collection('imwebAppConfig').doc(P.SWEEP_DOC).set({ at: Date.parse('2026-09-25T03:10:00Z'), by: 'schedule', ok: true, done: [{ prodNo: 170, name: '9월 22일' }], failed: [] });
+  const view = await service(shop, db, at).svc.preview({ items: ['2026-10-01', '2026-10-02', '2026-10-05', '2026-11-30'].map(date => ({ date, arrival: nextDay(date) })) });
+  const byDate = Object.fromEntries(view.items.map(item => [item.date, item]));
+  assert.equal(byDate['2026-10-01'].prefix, 1);
+  assert.equal(byDate['2026-10-05'].prefix, 1, '같이 올릴 앞 날짜(빈 글자 붙은 10/1)보다 뒤에 오게');
+  assert.deepEqual(byDate['2026-10-02'].existing, [{ prodNo: 182, name: oct2.name, status: 'nosale', usePreSale: 'Y', salesEnd: oct2.preSaleEndDate, isDisplay: '', own: true, pricesOk: true, menuText: '{"main1":"갈비찜"}' }]);
+  assert.equal(byDate['2026-11-30'].tooEarly, true, '9월에 11월 상품은 안 된다');
+  assert.deepEqual(view.active.map(row => row.date), ['2026-09-30', '2026-10-02']);
+  assert.deepEqual([view.lastSweep.at, view.lastSweep.by, view.lastSweep.done.length], ['2026-09-25T03:10:00.000Z', 'schedule', 1]);
+});
+
+test('식단을 고친 날: 이미지만 새로 올려 상품 이미지를 그 한 장으로 바꾸고 다시 읽어 본다. 이 화면에서 만든 상품만', async () => {
+  const shop = fakeShop();
+  const { db, svc } = service(shop);
+  await db.collection(P.RECORDS).doc('2026-12-11').set({ state: 'created', prodNo: 300, pricesOk: true, menuText: 'old' });
+  const result = await svc.replaceImage({ date: '2026-12-11', prodNo: 300, image: PNG, menu: 'new menu' });
+  assert.deepEqual(result, { ok: true, prodNo: 300, image: 'https://cdn.imweb.me/upload/img9.png', warnings: [] });
+  const upload = shop.calls.find(c => c.path === '/products/images');
+  assert.equal(upload.fields[0][0], 'images');
+  assert.equal(upload.fields[0][1].name, 'menu-2026-12-11.png');
+  const patch = shop.calls.find(c => c.method === 'PATCH' && c.path === '/products/300');
+  assert.deepEqual(patch.fields.map(([key, value]) => [key, value]), [['unitCode', 'u1'], ['images[0]', 'https://cdn.imweb.me/upload/img9.png']]);
+  assert.equal(db.store.get('imwebAppProducts/2026-12-11').menuText, 'new menu');
+  await assert.rejects(svc.replaceImage({ date: '2026-12-11', prodNo: 226, image: PNG }), /이 화면에서 만든 상품만/);
+  await assert.rejects(svc.replaceImage({ date: '2026-12-11', prodNo: 300, image: '' }), /이미지가 없습니다/);
+  // 아임웹이 목록을 안 바꿨으면 알린다
+  const stubborn = fakeShop({ ignoreImages: true });
+  const s2 = service(stubborn);
+  await s2.db.collection(P.RECORDS).doc('2026-12-11').set({ state: 'created', prodNo: 300 });
+  assert.match((await s2.svc.replaceImage({ date: '2026-12-11', prodNo: 300, image: PNG })).warnings.join(' '), /확인하지 못했습니다/);
+});
+
+test('매일 정리 결과를 남긴다: 끈 상품·실패, 아예 못 돌면 그 이유', async () => {
+  const shop = fakeShop({ products: [{ prodNo: 223, name: '12월 1일 화요일 (2일 수요일 배송완료)', usePreSale: 'Y', preSaleEndDate: '2026-12-01T03:00:00Z', prodStatus: 'sale' }] });
+  const { db, svc } = service(shop);
+  await svc.sweep('schedule');
+  const saved = db.store.get('imwebAppConfig/sweep');
+  assert.deepEqual([saved.at, saved.by, saved.ok, saved.done, saved.failed], [NOW, 'schedule', true, [{ prodNo: 223, name: '12월 1일 화요일 (2일 수요일 배송완료)' }], []]);
+  const broken = fakeShop({ listError: Object.assign(new Error('아임웹 응답 503'), { status: 503 }) });
+  const b = service(broken);
+  await assert.rejects(b.svc.sweep('schedule'), /503/);
+  assert.deepEqual([b.db.store.get('imwebAppConfig/sweep').ok, b.db.store.get('imwebAppConfig/sweep').error], [false, '아임웹 응답 503']);
+  assert.equal((await b.svc.lastSweep()).error, '아임웹 응답 503');
 });

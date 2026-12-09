@@ -84,7 +84,7 @@ exports.imwebAppApi = onRequest({ region: 'asia-northeast3', invoker: 'public', 
 exports.imwebAppSweep = onSchedule({ region: 'asia-northeast3', schedule: imwebAppProducts.SWEEP_SCHEDULE, timeZone: 'Asia/Seoul', maxInstances: 1,
   timeoutSeconds: 120, secrets: [imwebAppClientSecret] }, async () => {
   if (!(await imwebApp.status()).connected) { logger.info('imweb sweep: 아임웹 앱이 연결되지 않아 건너뜁니다'); return; }
-  const result = await imwebProducts.sweep();
+  const result = await imwebProducts.sweep('schedule');
   logger.info('imweb sweep', { done: result.done.map(product => product.prodNo), failed: result.failed.map(product => product.prodNo) });
 });
 // 식단표 편집기·관리자 페이지가 관리자 로그인 토큰을 붙여 Gemini 를 부른다.

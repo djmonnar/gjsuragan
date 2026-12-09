@@ -154,7 +154,7 @@ main{width:min(440px,100%);background:#fff;border:1px solid #e7dfd4;border-radiu
 }
 
 // 관리자만(POST + Firebase ID 토큰). 상품 정보를 돌려주거나 바꾸는 주소는 모두 여기에 둔다.
-const ADMIN_ROUTES = ['/status', '/check', '/products/preview', '/products/create', '/products/status', '/products/sweep'];
+const ADMIN_ROUTES = ['/status', '/check', '/products/preview', '/products/create', '/products/status', '/products/image', '/products/sweep'];
 
 function createImwebAppHandler({ app, products, authorizeAdmin, logError = () => {} }) {
   return async (req, res) => {
@@ -198,7 +198,8 @@ function createImwebAppHandler({ app, products, authorizeAdmin, logError = () =>
             : route === '/products/preview' ? await products.preview(body)
               : route === '/products/create' ? await products.create(body, admin?.email || '')
                 : route === '/products/status' ? await products.setStatus(body)
-                  : await products.sweep();
+                  : route === '/products/image' ? await products.replaceImage(body)
+                    : await products.sweep('manual');
         return res.status(200).json({ ok: true, ...result });
       }
       throw fail(404, '없는 주소입니다.');
