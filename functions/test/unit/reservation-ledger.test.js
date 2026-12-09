@@ -214,3 +214,13 @@ test('장부는 예약장 앞에 싣고, 바뀐 파일만 캐시 번호를 올�
     assert.ok(sw.includes(`./${file}?v=${version}`), file);
   }
 });
+
+// 장부 찾기 칸: 칠 때마다 칸까지 새로 그리면 휴대폰 한글 조합이 끊겨 「ㄱㅣ」처럼 낱자로 쳐진다. 목록만 바꾼다.
+test('장부 찾기 칸은 그대로 두고 아래 목록만 바꾼다(한글 조합이 끊기지 않게)', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../../assets/js/reservation-board-ledger.js'), 'utf8');
+  assert.match(source, /<div data-lg-results style="display:contents">\$\{sortBar\}\$\{body\}<\/div>/);
+  const handler = source.slice(source.indexOf('function input(event)'), source.indexOf('function suggestHangul'));
+  const search = handler.slice(0, handler.indexOf('if (el.name ==='));
+  assert.ok(search.indexOf("box.innerHTML = fresh.innerHTML; return;") > 0 && search.indexOf("box.innerHTML = fresh.innerHTML; return;") < search.indexOf('ctx.rerender()'),
+    '목록 칸이 있으면 화면 전체를 새로 그리지 않는다');
+});
