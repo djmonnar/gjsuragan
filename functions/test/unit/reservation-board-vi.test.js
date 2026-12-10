@@ -79,7 +79,8 @@ test('사용법은 두 말에서 절·줄 수가 같고 같은 숫자를 적는�
 test('정해진 값(상태·경로·요일·빠진 칸)을 모두 옮긴다', () => {
   assert.deepEqual(Object.keys(I.STATUS_VI.manual).sort(), Object.keys(model.STATUS_LABELS).sort());
   assert.deepEqual(Object.keys(I.STATUS_VI.naver).sort(), Object.keys(model.NAVER_LABELS).sort());
-  for (const route of [...model.ROUTES, '오너비스타', '네이버예약']) assert.ok(I.ROUTE_VI[route], route);
+  for (const route of [...model.ROUTES, '네이버예약']) assert.ok(I.ROUTE_VI[route], route);
+  assert.equal(I.ROUTE_VI['오너비스타'], undefined, '직원 화면에는 「오너비스타」 경로가 없다');
   assert.deepEqual(Object.keys(I.MISSING_VI).sort(), quick.ASK_IF_EMPTY.map(([key]) => key).sort());
   assert.equal(I.WD_VI.length, 7);
   for (const status of [400, 403, 404, 409, 'other']) assert.ok(I.SERVER_VI[status], status);

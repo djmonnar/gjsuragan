@@ -47,7 +47,7 @@ async function readText(response, limit = 2 * 1024 * 1024) {
 }
 function memo(load, ttl, now) {
   const cache = new Map(), pending = new Map();
-  return key => {
+  const fn = key => {
     const hit = cache.get(key);
     if (hit && now() - hit.at < ttl) return Promise.resolve(hit.value);
     if (!pending.has(key)) {
@@ -59,6 +59,8 @@ function memo(load, ttl, now) {
     }
     return pending.get(key);
   };
+  fn.forget = key => { cache.delete(key); };
+  return fn;
 }
 const settle = promise => promise.then(value => ({ value }), err => ({ error: err?.status ? err.message : '' }));
 
@@ -99,10 +101,11 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
     await authorize(body.token);
     const dates = M.requireRange(body.from, body.to);
     const from = dates[0], to = dates.at(-1);
-    const [manualRows, noteRows, noticeList, cancelled, ...feeds] = await Promise.all([
+    const [loadedRows, noteRows, noticeList, cancelled, ...feeds] = await Promise.all([
       rangeRows(ITEMS, from, to), rangeRows(NOTES, from, to), notices(), settle(naverCancellations(M.kstDate(now()))),
       ...dates.map(date => settle(naverDay(date))),
     ]);
+    const manualRows = await healUnlinked(loadedRows);
     const notes = Object.fromEntries(noteRows.map(row => [row.id, row.data]));
     const cancelledFeed = cancelled.value;
     const cancellations = cancelledFeed?.state === 'ready' ? M.cancellationItems(cancelledFeed) : [];
@@ -144,15 +147,17 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
         await ref.set({ ownervista: { error: '', syncedAt: timestamp() } }, { merge: true });
         return { linked: true };
       }
-      const created = await ownervista.create(ref.id, data, notify);
+      // 처음 등록 때 알림톡을 골랐는데 그때 못 넣었으면, 나중에 넣을 때 그 뜻대로 보낸다(오너비스타가 예약마다 한 번만 보낸다).
+      const wantsNotify = notify || data.ownervista?.notifyWanted === true;
+      const created = await ownervista.create(ref.id, data, wantsNotify);
       if (!created.bookingId) throw M.error(502, '오너비스타가 예약 번호를 주지 않았습니다.');
-      await ref.set({ ownervista: { bookingId: created.bookingId, error: '', syncedAt: timestamp(),
+      await ref.set({ ownervista: { bookingId: created.bookingId, error: '', notifyWanted: false, syncedAt: timestamp(),
         ...(created.alimtalk ? { alimtalk: { sent: created.alimtalk.sent, message: created.alimtalk.message.slice(0, 300), at: timestamp() } } : {}) } }, { merge: true });
       return { linked: true, alimtalk: created.alimtalk };
     } catch (err) {
       const message = String(err?.message || '오너비스타에 넣지 못했습니다.').slice(0, 200);
       logError('Reservation board OwnerVista sync failed', { id: ref.id, status: err?.status || 0, message });
-      if (data) await ref.set({ ownervista: { error: message, failedAt: timestamp() } }, { merge: true }).catch(() => {});
+      if (data) await ref.set({ ownervista: { error: message, failedAt: timestamp(), ...(notify ? { notifyWanted: true } : {}) } }, { merge: true }).catch(() => {});
       return { error: message };
     }
   }
@@ -161,6 +166,71 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
     if (!sync) return { item };
     const snapshot = await ref.get();
     return { item: snapshot.exists ? M.manualItem(ref.id, { ...snapshot.data(), updatedAt: item.updatedAt }) : item, ownervista: sync };
+  }
+
+  // 오너비스타에 못 넣은 예약(번호 없이 까닭만 남은 것)을 읽을 때 다시 넣는다. 응답이 늦어 끊겼어도 오너비스타에는
+  // 이미 들어가 있을 수 있는데, 같은 등록 번호로 다시 부르면 그 예약 번호를 돌려받아 두 줄로 보이던 것이 하나가 된다.
+  // 한 번 읽을 때 2건까지, 같은 예약은 2분에 한 번까지.
+  const healTried = new Map();
+  async function healUnlinked(rows) {
+    if (!ownervista) return rows;
+    const at = now();
+    const targets = rows.filter(row => row.data.deleted !== true && row.data.source !== 'sheet' && OV.syncable(row.data)
+      && !row.data.ownervista?.bookingId && row.data.ownervista?.error && at - (healTried.get(row.id) || 0) > 120000).slice(0, 2);
+    if (!targets.length) return rows;
+    targets.forEach(row => healTried.set(row.id, at));
+    if (healTried.size > 500) healTried.delete(healTried.keys().next().value);
+    const healed = new Map(await Promise.all(targets.map(async row => {
+      const ref = items().doc(row.id);
+      await syncOwnerVista(ref);
+      const snapshot = await ref.get();
+      return [row.id, snapshot.exists ? snapshot.data() || {} : row.data];
+    })));
+    return rows.map(row => (healed.has(row.id) ? { id: row.id, data: healed.get(row.id) } : row));
+  }
+
+  // 오너비스타 「직접 등록」 예약(예약장·태블릿·관리자 달력에서 넣은 것)을 예약장에서 고치거나 취소한다.
+  // 오너비스타가 원본이라 예약장에 따로 사본을 만들지 않는다. 비고는 예약장 메모(NOTES)에 남기고, 룸은 오너비스타 좌석으로 보낸다.
+  // 네이버 예약과 오너비스타에서 직접 적은 예약은 오너비스타가 막는다(403, 까닭을 그대로 보인다).
+  function forgetFeeds(...dates) {
+    for (const date of new Set(dates.filter(Boolean))) { naverDay.forget(date); naverCalendar.forget(date.slice(0, 7)); }
+  }
+  function ovBookingId(value) {
+    if (typeof value !== 'string' || !OV.BOOKING_ID.test(value)) throw M.error(400, '예약을 다시 선택해 주세요.');
+    return value;
+  }
+  async function saveOwnerVista(body) {
+    await authorize(body.token);
+    if (!ownervista) throw M.error(503, '예약 연결이 꺼져 있습니다. 사장님께 말씀해 주세요.');
+    const bookingId = ovBookingId(body.bookingId);
+    const value = M.reservationInput(body.item, now());
+    const by = M.actorName(body.by);
+    try { await ownervista.update(bookingId, value); } catch (err) {
+      // 포털에서 사장님이 따로 적은 예약은 오너비스타가 막는다(403). 직원 화면에는 「오너비스타」라는 말 없이 알린다.
+      if (err?.status === 403) throw M.error(403, '사장님이 따로 적은 예약이라 예약장에서는 고칠 수 없습니다. 사장님께 말씀해 주세요.');
+      throw err;
+    }
+    // 룸은 오너비스타 좌석으로 갔으니 예약장 메모의 룸은 비운다(남겨 두면 옛 룸이 좌석을 가린다). 비고는 예약장에만 둔다.
+    const note = db.collection(NOTES).doc(bookingId);
+    await db.runTransaction(async tx => {
+      const snapshot = await tx.get(note);
+      if (!snapshot.exists && !value.memo) return;
+      const revision = snapshot.exists ? Number(snapshot.get('revision')) || 0 : 0;
+      tx.set(note, { date: value.date, room: '', memo: value.memo, revision: revision + 1, updatedAt: timestamp(), updatedBy: by });
+    });
+    forgetFeeds(typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : '', value.date);
+    return { bookingId, date: value.date, status: value.status };
+  }
+  async function deleteOwnerVista(body) {
+    await authorize(body.token);
+    if (!ownervista) throw M.error(503, '예약 연결이 꺼져 있습니다. 사장님께 말씀해 주세요.');
+    const bookingId = ovBookingId(body.bookingId);
+    try { await ownervista.remove(bookingId); } catch (err) {
+      if (err?.status === 403) throw M.error(403, '사장님이 따로 적은 예약이라 예약장에서는 지울 수 없습니다. 사장님께 말씀해 주세요.');
+      throw err;
+    }
+    forgetFeeds(typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : '');
+    return { bookingId, deleted: true };
   }
 
   // 같은 예약을 두 직원이 동시에 고치면 나중 사람의 저장을 막는다(revision). 덮어쓰면
@@ -306,11 +376,11 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
   // 💰 장부(선수금·외상). 같은 링크 열쇠로 연다(reservationBoardLedger.js).
   const ledger = createLedgerService({ db, timestamp, now, authorize, readPhoto, logError });
 
-  return { read, month, save, remove, saveNaverNote, saveNotice, deleteNotice, shareStatus, rotateShare, importSheet, ...ledger };
+  return { read, month, save, remove, saveNaverNote, saveOwnerVista, deleteOwnerVista, saveNotice, deleteNotice, shareStatus, rotateShare, importSheet, ...ledger };
 }
 
 function createReservationBoardHandler({ service, authorizeAdmin, logError = () => {} }) {
-  const shared = { read: 'read', month: 'month', save: 'save', delete: 'remove', naverNote: 'saveNaverNote',
+  const shared = { read: 'read', month: 'month', save: 'save', delete: 'remove', naverNote: 'saveNaverNote', ovSave: 'saveOwnerVista', ovDelete: 'deleteOwnerVista',
     noticeSave: 'saveNotice', noticeDelete: 'deleteNotice', ...Object.fromEntries(LEDGER_ACTIONS.map(action => [action, action])) };
   return async (req, res) => {
     res.set('Access-Control-Allow-Origin', '*');

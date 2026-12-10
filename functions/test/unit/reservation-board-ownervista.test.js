@@ -38,10 +38,12 @@ function fakeDb() {
   const ref = (col, id) => ({ id, path: `${col}/${id}`,
     async get() { const d = store.get(`${col}/${id}`); return { exists: !!d, id, data: () => (d ? JSON.parse(JSON.stringify(d)) : undefined), get: k => d?.[k] }; },
     async set(v, opt) { store.set(`${col}/${id}`, opt?.merge ? merge(store.get(`${col}/${id}`), v) : { ...v }); } });
+  const all = col => ({ docs: [...store.entries()].filter(([k]) => k.startsWith(`${col}/`)).map(([k, d]) => ({ id: k.split('/')[1], data: () => JSON.parse(JSON.stringify(d)), get: f => d[f] })) });
   const db = { store, collection: col => ({ doc: id => ref(col, id),
-    where: () => ({ where: () => ({ async get() { return { docs: [...store.entries()].filter(([k]) => k.startsWith(`${col}/`)).map(([k, d]) => ({ id: k.split('/')[1], data: () => d })) }; } }) }) }),
+    where: () => ({ where: () => ({ async get() { return all(col); } }) }),
+    orderBy: () => ({ limit: () => ({ async get() { return all(col); } }) }) }),
   async runTransaction(fn) {
-    return fn({ get: r => r.get(), create: (r, v) => store.set(r.path, { ...v }), update: (r, v) => store.set(r.path, { ...store.get(r.path), ...v }) });
+    return fn({ get: r => r.get(), create: (r, v) => store.set(r.path, { ...v }), update: (r, v) => store.set(r.path, { ...store.get(r.path), ...v }), set: (r, v) => store.set(r.path, { ...v }) });
   } };
   return db;
 }
@@ -86,7 +88,7 @@ test('오너비스타가 안 되면 예약장 저장은 그대로, 까닭을 남
   again.db.store.set('reservationBoardConfig/share', db.store.get('reservationBoardConfig/share'));
   again.db.store.set('reservationBoardItems/r_1111111111114111811111111111111a', db.store.get('reservationBoardItems/r_1111111111114111811111111111111a'));
   await again.svc.save({ token: 'a'.repeat(64), id: saved.item.id, revision: 1, item: { ...item, people: 5 }, by: '홍길동' });
-  assert.deepEqual(again.calls, [['create', 'r_1111111111114111811111111111111a', '010-1234-5678', false]], '고칠 때 넣으면 알림톡은 안 보낸다');
+  assert.deepEqual(again.calls, [['create', 'r_1111111111114111811111111111111a', '010-1234-5678', true]], '처음 등록 때 고른 알림톡 뜻대로(오너비스타가 예약마다 한 번만 보낸다)');
   assert.equal(calls.length, 1);
 });
 
@@ -153,4 +155,72 @@ test('취소가 오너비스타에 못 가면 예약에 까닭이 남아 화면�
   const again = await flaky.save({ token: 'a'.repeat(64), id: saved.item.id, revision: 2, item: { ...item, status: 'cancelled' }, by: '홍길동' });
   assert.deepEqual(again.item.ownervista, { linked: true, alimtalk: null, error: '' });
   assert.deepEqual(calls.slice(1), [['update', 'm_0123456789abcdef01234567', 'cancelled'], ['update', 'm_0123456789abcdef01234567', 'cancelled']]);
+});
+
+test('응답이 늦어 번호를 못 받은 예약은 읽을 때 다시 넣어 한 줄이 되고, 처음 고른 알림톡 뜻을 지킨다', async () => {
+  const db = fakeDb();
+  db.store.set('reservationBoardConfig/share', { hash: M.shareHash('a'.repeat(64)) });
+  const calls = [];
+  let slow = true;
+  const ownervista = {
+    async create(docId, data, notify) {
+      calls.push(['create', notify]);
+      if (slow) throw Object.assign(new Error('오너비스타에 연결하지 못했습니다.'), { status: 503 });
+      return { bookingId: 'm_0123456789abcdef01234567', alimtalk: notify ? { sent: true, message: '' } : null };
+    },
+    async update() {}, async remove() {},
+  };
+  let clock = Date.parse('2026-12-09T08:00:00Z');
+  // 오너비스타에는 이미 들어가 있어 날짜 목록에 「오너비스타」 줄로도 온다
+  const feed = { state: 'ready', bookings: [{ id: 'm_0123456789abcdef01234567', origin: 'manual', time: '18:30', name: '가상 손님', status: 'confirmed', adults: 4, children: 0, menuItems: [] }] };
+  const svc = createReservationBoardService({ db, timestamp: () => 'ts', now: () => clock,
+    naver: { day: async () => feed, calendar: async () => ({}), cancellations: async () => ({}) }, ownervista });
+  await svc.save({ token: 'a'.repeat(64), requestId, item, by: '홍길동', notify: true });
+  assert.equal(db.store.get('reservationBoardItems/r_1111111111114111811111111111111a').ownervista.notifyWanted, true);
+  slow = false;
+  const view = await svc.read({ token: 'a'.repeat(64), from: '2026-12-12', to: '2026-12-12' });
+  assert.deepEqual(view.days[0].items.map(row => row.kind), ['manual'], '두 줄이 아니라 예약장 줄 하나');
+  assert.deepEqual(calls, [['create', true], ['create', true]], '처음 고른 대로 알림톡(오너비스타가 예약마다 한 번만 보낸다)');
+  const stored = db.store.get('reservationBoardItems/r_1111111111114111811111111111111a').ownervista;
+  assert.deepEqual([stored.bookingId, stored.notifyWanted, stored.error], ['m_0123456789abcdef01234567', false, '']);
+  // 한 번 붙은 뒤에는 다시 부르지 않는다
+  clock += 10 * 60 * 1000;
+  await svc.read({ token: 'a'.repeat(64), from: '2026-12-12', to: '2026-12-12' });
+  assert.equal(calls.length, 2);
+});
+
+test('「오너비스타」 줄을 예약장에서 고치고 취소·삭제한다: 오너비스타로 보내고 1분 기억을 버려 바로 보인다', async () => {
+  const db = fakeDb();
+  db.store.set('reservationBoardConfig/share', { hash: M.shareHash('a'.repeat(64)) });
+  const calls = [];
+  let dayCalls = 0;
+  const ownervista = { async create() { throw new Error('만들면 안 된다'); },
+    async update(id, data) { calls.push(['update', id, data.time, data.status, data.room, data.phone]); },
+    async remove(id) { calls.push(['remove', id]); } };
+  const svc = createReservationBoardService({ db, timestamp: () => 'ts', now: () => Date.parse('2026-12-09T08:00:00Z'),
+    naver: { day: async () => { dayCalls += 1; return { state: 'ready', bookings: [] }; }, calendar: async () => ({}), cancellations: async () => ({}) }, ownervista });
+  await svc.read({ token: 'a'.repeat(64), from: '2026-12-17', to: '2026-12-17' });
+  const id = 'm_0123456789abcdef01234567';
+  const saved = await svc.saveOwnerVista({ token: 'a'.repeat(64), bookingId: id, date: '2026-12-17',
+    item: { date: '2026-12-17', time: '19:00', name: '김설록', phone: '5675-0904', people: 6, menu: '돼지', room: '1층룸', status: 'cancelled', memo: '유아의자 1' }, by: '주상훈' });
+  assert.deepEqual(saved, { bookingId: id, date: '2026-12-17', status: 'cancelled' });
+  assert.deepEqual(calls, [['update', id, '19:00', 'cancelled', '1층룸', '010-5675-0904']]);
+  assert.deepEqual([db.store.get(`reservationBoardNaverNotes/${id}`).room, db.store.get(`reservationBoardNaverNotes/${id}`).memo], ['', '유아의자 1'], '비고는 예약장에, 룸은 오너비스타 좌석으로');
+  await svc.read({ token: 'a'.repeat(64), from: '2026-12-17', to: '2026-12-17' });
+  assert.equal(dayCalls, 2, '고친 날은 1분 기억을 버리고 다시 읽는다');
+  await svc.deleteOwnerVista({ token: 'a'.repeat(64), bookingId: id, date: '2026-12-17' });
+  assert.deepEqual(calls.at(-1), ['remove', id]);
+  await assert.rejects(svc.saveOwnerVista({ token: 'a'.repeat(64), bookingId: '123456789', date: '2026-12-17', item: { date: '2026-12-17', name: 'x' } }), /예약을 다시 선택/);
+  await assert.rejects(svc.saveOwnerVista({ token: 'b'.repeat(64), bookingId: id, item: { date: '2026-12-17', name: 'x' } }), /링크/);
+});
+
+test('오너비스타가 거절하면(포털에서 적은 예약 403) 직원 말로 바꿔 알린다(「오너비스타」라는 말 없이)', async () => {
+  const db = fakeDb();
+  db.store.set('reservationBoardConfig/share', { hash: M.shareHash('a'.repeat(64)) });
+  const svc = createReservationBoardService({ db, timestamp: () => 'ts', now: () => Date.parse('2026-12-09T08:00:00Z'),
+    naver: { day: async () => ({}), calendar: async () => ({}), cancellations: async () => ({}) },
+    ownervista: { async create() {}, async remove() {}, async update() { throw Object.assign(new Error('오너비스타에서 직접 적은 예약은 오너비스타에서 고쳐 주세요.'), { status: 403 }); } } });
+  await assert.rejects(svc.saveOwnerVista({ token: 'a'.repeat(64), bookingId: 'm_0123456789abcdef01234567', item: { date: '2026-12-17', name: 'x' } }),
+    { status: 403, message: /사장님이 따로 적은 예약이라 예약장에서는 고칠 수 없습니다/ });
+  assert.equal(OV.TIMEOUT_MS, 25000, '오너비스타가 등록·알림톡까지 하는 동안 기다린다');
 });
