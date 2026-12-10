@@ -1,4 +1,4 @@
-const CACHE = 'gjsuragan-v129-board-ovedit';
+const CACHE = 'gjsuragan-v130-board-ovbackfill';
 const PRECACHE = [
   './customer.html',
   './admin.html',
@@ -11,8 +11,8 @@ const PRECACHE = [
   './staff-admin-manifest.json',
   './assets/css/staff-admin.css?v=20261121-board',
   './assets/js/staff-admin.js?v=20261121-board',
-  './assets/js/staff-manual.js?v=20261210-ovedit',
-  './assets/js/reservation-board-admin.js?v=20261121-board',
+  './assets/js/staff-manual.js?v=20261210-ovbackfill',
+  './assets/js/reservation-board-admin.js?v=20261210-ovbackfill',
   './reservations.html',
   './assets/css/reservation-board.css?v=20261209-hangul',
   './assets/js/reservation-quick-entry.js?v=20261123-menuword',

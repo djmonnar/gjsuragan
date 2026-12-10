@@ -17,13 +17,15 @@ test('연락처: 010 을 빼고 적어도 붙이고, 말이 섞인 칸이나 집
   for (const [input, expected] of Object.entries(cases)) assert.equal(M.phoneText(input), expected, input);
 });
 
-test('넘길 예약·보낼 값: 네이버를 옮겨 적은 줄과 시트에서 가져온 옛 예약은 넘기지 않는다', () => {
+test('넘길 예약·보낼 값: 네이버를 옮겨 적은 줄은 넘기지 않는다. 시트에서 가져온 줄도 같은 등록 번호로 넘긴다', () => {
   assert.equal(OV.syncable({ date: '2026-12-12', route: '전화', source: 'board' }), true);
   assert.equal(OV.syncable({ date: '2026-12-12', route: '', source: 'board' }), true);
   assert.equal(OV.syncable({ date: '2026-12-12', route: '네이버', source: 'board' }), false);
-  assert.equal(OV.syncable({ date: '2026-12-12', route: '전화', source: 'sheet' }), false);
+  assert.equal(OV.syncable({ date: '2026-12-12', route: '전화', source: 'sheet' }), true, '시트에서 가져온 예약도 넘긴다(예약비서 챗봇)');
   assert.equal(OV.requestIdOf('r_1111111111114111811111111111111a'), '11111111-1111-4111-8111-11111111111a');
   assert.equal(OV.requestIdOf('s_abc'), '');
+  assert.equal(OV.requestIdOf('s_0123456789abcdef0123456789abcdef'), '01234567-89ab-4def-8123-456789abcdef', '시트 줄: UUID 모양(버전 4)으로, 늘 같은 값');
+  assert.match(OV.requestIdOf('s_ffffffffffffffffffffffffffffffff'), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.deepEqual(OV.payload({ name: '가상 손님', date: '2026-12-12', time: '', people: null, menu: '한우 코스'.repeat(10), room: '룸 2', phone: '010-1234-5678', status: 'changed' }),
     { name: '가상 손님', date: '2026-12-12', time: '', people: 0, menu: '한우 코스'.repeat(10).slice(0, 60).trim(), seat: '룸 2', phone: '010-1234-5678', status: 'changed' });
 });
@@ -40,7 +42,7 @@ function fakeDb() {
     async set(v, opt) { store.set(`${col}/${id}`, opt?.merge ? merge(store.get(`${col}/${id}`), v) : { ...v }); } });
   const all = col => ({ docs: [...store.entries()].filter(([k]) => k.startsWith(`${col}/`)).map(([k, d]) => ({ id: k.split('/')[1], data: () => JSON.parse(JSON.stringify(d)), get: f => d[f] })) });
   const db = { store, collection: col => ({ doc: id => ref(col, id),
-    where: () => ({ where: () => ({ async get() { return all(col); } }) }),
+    where: () => ({ where: () => ({ async get() { return all(col); } }), async get() { return all(col); } }),
     orderBy: () => ({ limit: () => ({ async get() { return all(col); } }) }) }),
   async runTransaction(fn) {
     return fn({ get: r => r.get(), create: (r, v) => store.set(r.path, { ...v }), update: (r, v) => store.set(r.path, { ...store.get(r.path), ...v }), set: (r, v) => store.set(r.path, { ...v }) });
@@ -223,4 +225,45 @@ test('오너비스타가 거절하면(포털에서 적은 예약 403) 직원 말
   await assert.rejects(svc.saveOwnerVista({ token: 'a'.repeat(64), bookingId: 'm_0123456789abcdef01234567', item: { date: '2026-12-17', name: 'x' } }),
     { status: 403, message: /사장님이 따로 적은 예약이라 예약장에서는 고칠 수 없습니다/ });
   assert.equal(OV.TIMEOUT_MS, 25000, '오너비스타가 등록·알림톡까지 하는 동안 기다린다');
+});
+
+test('관리자 「오너비스타로 한 번에 넣기」: 오늘 이후·아직 없는 예약만, 알림톡 없이, 남은 수를 알려 준다', async () => {
+  const db = fakeDb();
+  const calls = [];
+  const ownervista = { async create(docId, data, notify) { calls.push([docId, notify]); if (data.name === '실패') throw Object.assign(new Error('오너비스타 응답 503'), { status: 503 });
+    return { bookingId: `m_${docId.slice(2, 26)}`, alimtalk: null }; }, async update() {}, async remove() {} };
+  const svc = createReservationBoardService({ db, timestamp: () => 'ts', now: () => Date.parse('2026-12-10T03:00:00Z'),
+    naver: { day: async () => ({}), calendar: async () => ({}), cancellations: async () => ({}) }, ownervista });
+  const put = (id, data) => db.store.set(`reservationBoardItems/${id}`, { source: 'board', status: 'booked', deleted: false, ...data });
+  put('r_aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa', { date: '2026-12-12', time: '18:00', name: '전화 손님', route: '전화' });
+  put('s_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', { date: '2026-12-11', time: '12:00', name: '시트 손님', route: '전화', source: 'sheet' });
+  put('r_cccccccccccc4ccc8ccccccccccccccc', { date: '2026-12-13', name: '네이버 옮김', route: '네이버' });
+  put('r_dddddddddddd4ddd8ddddddddddddddd', { date: '2026-12-14', name: '이미 있음', route: '전화', ownervista: { bookingId: 'm_0123456789abcdef01234567' } });
+  put('r_eeeeeeeeeeee4eee8eeeeeeeeeeeeeee', { date: '2026-12-15', name: '지운 예약', route: '전화', deleted: true });
+  put('r_ffffffffffff4fff8fffffffffffffff', { date: '2026-12-16', name: '실패', route: '전화' });
+  // 지난 예약(가짜 DB 는 날짜로 거르지 않으므로 서버가 거른 것처럼 빼 둔다): 일괄 넣기 대상이 아니다
+  const status = await svc.ownervistaBackfill({});
+  assert.deepEqual(status, { today: '2026-12-10', total: 5, linked: 1, naver: 1, pending: 3 });
+  assert.equal(calls.length, 0, '세기만 할 때는 넣지 않는다');
+  const run = await svc.ownervistaBackfill({ run: true });
+  assert.deepEqual(calls, [['s_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', false], ['r_aaaaaaaaaaaa4aaa8aaaaaaaaaaaaaaa', false], ['r_ffffffffffff4fff8fffffffffffffff', false]], '날짜순, 알림톡 없이');
+  assert.deepEqual([run.done, run.failedCount, run.remaining, run.failed[0].name], [2, 1, 1, '실패']);
+  assert.equal(db.store.get('reservationBoardItems/s_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb').ownervista.bookingId, 'm_bbbbbbbbbbbbbbbbbbbbbbbb');
+  assert.equal((await svc.ownervistaBackfill({})).pending, 1);
+});
+
+test('관리자 일괄 넣기는 관리자 로그인이 있어야 한다', async () => {
+  const { createReservationBoardHandler } = require('../../reservationBoard');
+  let status = 0, body = null;
+  const res = { set() { return this; }, status(code) { status = code; return this; }, json(value) { body = value; return this; }, send() { return this; } };
+  await createReservationBoardHandler({ service: { ownervistaBackfill: async () => { throw new Error('불리면 안 된다'); } },
+    authorizeAdmin: async () => { throw Object.assign(new Error('no'), { status: 401 }); } })({ method: 'POST', body: { action: 'adminOwnervista', run: true }, headers: {} }, res);
+  assert.equal(status, 401);
+  assert.match(body.error, /관리자 로그인/);
+});
+
+test('매장 관리 매뉴얼의 한 번에 넣기 건수는 코드와 같다', () => {
+  const { BACKFILL_MAX } = require('../../reservationBoard');
+  const manual = fs.readFileSync(path.join(__dirname, '../../../assets/js/staff-manual.js'), 'utf8');
+  assert.ok(manual.includes(`한 번에 ${BACKFILL_MAX}건`), `한 번에 ${BACKFILL_MAX}건`);
 });

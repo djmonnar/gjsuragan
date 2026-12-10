@@ -1,15 +1,15 @@
 (function () {
   'use strict';
-  // 매장 관리 → 돌담명가 예약: 직원 공용 예약장 링크와 구글 시트 가져오기.
+  // 매장 관리 → 돌담명가 예약: 직원 공용 예약장 링크, 구글 시트 가져오기, 예약장 예약을 오너비스타에 한 번에 넣기.
   const API = 'https://asia-northeast3-gjsuragan-60505.cloudfunctions.net/reservationBoardApi';
   const $ = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const status = { booked: '예약', changed: '변경', cancelled: '취소' };
-  let active = false, link = null, preview = null, busy = false;
+  let active = false, link = null, preview = null, busy = false, sync = null, syncResult = null;
 
-  async function api(action, body = {}) {
+  async function api(action, body = {}, timeoutMs = 30000) {
     const token = await window.AttendanceSession.getToken();
-    const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 30000);
+    const abort = new AbortController(), timer = setTimeout(() => abort.abort(), timeoutMs);
     try {
       const response = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ action, ...body }), cache: 'no-store', signal: abort.signal });
@@ -42,12 +42,31 @@
           <div class="rba-actions"><button class="att-button att-primary" type="button" data-rba="copy">링크 복사</button><a class="att-button" href="${esc(boardUrl(link.token))}" target="_blank" rel="noopener">예약장 열기 ↗</a><button class="att-button att-danger" type="button" data-rba="rotate">새 링크 만들기</button></div>`
         : '<p class="att-meta">아직 공유 링크가 없습니다.</p><div class="rba-actions"><button class="att-button att-primary" type="button" data-rba="rotate">공유 링크 만들기</button></div>'}
         <p class="att-meta rba-note">링크를 가진 사람은 로그인 없이 누구나 예약을 보고 고칠 수 있습니다. 직원 단톡방에만 올려 주세요. 링크를 바꿔야 하면 「새 링크 만들기」를 누르세요 — 이전 링크는 30초 안에 막히고, 직원에게 새 링크를 다시 보내야 합니다.</p></div>
+      ${syncHtml()}
       <details class="rba-import"${preview ? ' open' : ''}><summary>구글 시트에서 지금까지의 예약 가져오기</summary>
         <p class="att-meta">「직원 공용 예약장」 시트(첫 줄: 날짜 · 낮/밤 · 예약시간 · 예약자명 · 연락처 · 인원 · 메뉴 · 예약경로 · 비고 · 예약상태 · 룸 · 예약자)를 그대로 옮깁니다. 시트 공유를 「링크가 있는 모든 사용자 · 뷰어」로 바꾼 뒤 주소를 붙여 넣으세요. 이미 가져온 줄은 건너뛰고, 가져온 뒤 예약장에서 고친 내용도 덮어쓰지 않으니 여러 번 눌러도 됩니다.</p>
         <div class="rba-import-row"><input class="att-input" id="rba-sheet" type="url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(preview?.url || '')}"><button class="att-button" type="button" data-rba="preview">미리보기</button></div>
         ${preview ? previewHtml() : ''}
       </details>
       <p class="att-error" id="rba-error" role="alert"></p><p class="att-meta" id="rba-message" role="status"></p></section>`;
+  }
+  // 예약장 예약 → 오너비스타(예약비서 챗봇·통계·태블릿이 본다). 새 예약은 저장할 때 저절로 들어가고, 여기서는 이 기능 전에 적은
+  // 예약과 시트에서 가져온 예약 중 오늘 이후 것을 한 번에 넣는다. 알림톡은 보내지 않는다.
+  function syncHtml() {
+    const s = sync;
+    const r = syncResult;
+    const line = !s ? '오너비스타에 들어간 예약을 세는 중…' : s.error ? '' : s.pending
+      ? `오늘(${esc(s.today.slice(5).replace('-', '/'))}) 이후 예약 ${s.total}건 중 <b>${s.pending}건</b>이 아직 오너비스타에 없습니다(들어감 ${s.linked}건${s.naver ? ` · 네이버를 옮겨 적은 ${s.naver}건은 이미 있음` : ''}).`
+      : `오늘(${esc(s.today.slice(5).replace('-', '/'))}) 이후 예약 ${s.total}건이 모두 오너비스타에 있습니다${s.naver ? `(네이버를 옮겨 적은 ${s.naver}건은 네이버로 이미 있음)` : ''}.`;
+    return `<div class="rba-link"><p class="att-meta"><b>오너비스타로 한 번에 넣기</b> — 예약장에 직접 적은 예약은 저장할 때 오너비스타에도 들어가 예약비서 챗봇·태블릿·통계에서 보입니다. 이 기능 전에 적은 예약과 시트에서 가져온 예약은 여기서 한 번에 넣습니다(오늘 이후만, 손님 알림톡 없음).</p>
+      <p class="att-meta">${s?.error ? esc(s.error) : line}</p>
+      ${r ? `<p class="att-meta">${r.done}건 넣었습니다${r.failedCount ? ` · <b>${r.failedCount}건 못 넣음</b>` : ''}${r.remaining ? ` · 남은 ${r.remaining}건은 다시 누르면 이어서 넣습니다` : ''}.</p>
+        ${r.failed?.length ? `<ul class="rba-issues">${r.failed.map(f => `<li>${esc(f.date.slice(5).replace('-', '/'))} ${esc(f.time)} ${esc(f.name)} — ${esc(f.error)}</li>`).join('')}</ul>` : ''}` : ''}
+      ${s?.pending ? `<div class="rba-actions"><button class="att-button att-primary" type="button" data-rba="ov-sync">${s.pending}건 오너비스타에 넣기</button></div>` : ''}</div>`;
+  }
+  async function loadSync() {
+    try { sync = await api('adminOwnervista'); } catch (err) { sync = { error: err.message }; }
+    render();
   }
   function previewHtml() {
     const p = preview.result;
@@ -77,6 +96,11 @@
       } else if (kind === 'preview') {
         const url = $('rba-sheet').value.trim();
         preview = { url, result: await api('adminImport', { url, dryRun: true }) }; render();
+      } else if (kind === 'ov-sync') {
+        $('rba-message').textContent = '오너비스타에 넣는 중입니다. 1~2분 걸릴 수 있습니다…';
+        syncResult = await api('adminOwnervista', { run: true }, 115000);
+        sync = { today: syncResult.today, total: syncResult.total, linked: syncResult.linked + syncResult.done, naver: syncResult.naver, pending: syncResult.remaining };
+        render();
       } else if (kind === 'import') {
         const result = await api('adminImport', { url: preview.url });
         preview = { url: preview.url, result: { ...result, newCount: 0 } }; render();
@@ -97,12 +121,12 @@
     const el = $('reservation-board-admin-root');
     if (!el) return;
     if (!active) { active = true; el.addEventListener('click', onClick); }
-    render(); loadLink();
+    render(); loadLink(); loadSync();
   }
   function dispose() {
     const el = $('reservation-board-admin-root');
     if (el) { el.removeEventListener('click', onClick); el.innerHTML = ''; }
-    active = false; link = null; preview = null; busy = false;
+    active = false; link = null; preview = null; busy = false; sync = null; syncResult = null;
   }
   window.ReservationBoardAdmin = { init, dispose };
 })();
