@@ -13,7 +13,11 @@
 // OWNERVISTA_BOOKINGS_TOKEN).
 
 const BASE = 'https://ownervista.co.kr/api/integrations/attendance/board-reservations';
-const TIMEOUT_MS = 10000;
+// 오너비스타는 등록하면서 달력 합계를 다시 세고 알림톡까지 넣어 처음 부를 때 10초를 넘기기도 한다. 그 사이 끊으면
+// 오너비스타에는 예약이 생기고 예약장은 번호를 못 받아, 같은 예약이 두 줄(하나는 「오너비스타」)로 보였다(2026-12-10).
+const TIMEOUT_MS = 25000;
+// 오너비스타 직접 등록 예약 번호
+const BOOKING_ID = /^m_[0-9a-z]{16,32}$/;
 // 오너비스타 칸 길이(예약장보다 짧은 칸은 잘라 보낸다)
 const MAX = { name: 60, menu: 60, seat: 60, phone: 40 };
 // 네이버 예약을 손으로 옮겨 적은 줄(경로 「네이버」)은 이미 오너비스타에 있다. 시트에서 가져온 옛 예약도 넘기지 않는다.
@@ -72,4 +76,4 @@ function createOwnerVistaBoard({ token, fetchImpl = fetch }) {
   };
 }
 
-module.exports = { BASE, MAX, SKIP_ROUTES, syncable, requestIdOf, payload, createOwnerVistaBoard };
+module.exports = { BASE, MAX, TIMEOUT_MS, BOOKING_ID, SKIP_ROUTES, syncable, requestIdOf, payload, createOwnerVistaBoard };

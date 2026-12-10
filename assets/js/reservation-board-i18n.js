@@ -12,6 +12,17 @@
     '인터넷 연결을 확인해 주세요.': 'Hãy kiểm tra kết nối internet.',
     '오너비스타': 'OwnerVista',
     '💬 알림톡': '💬 Đã nhắn',
+    '오너비스타 예약 고치기': 'Sửa đặt bàn OwnerVista',
+    '오너비스타 예약을 바로 고칩니다. 취소하려면 예약상태를 「취소」로 저장하세요. 손님에게 알림톡은 다시 가지 않습니다.':
+      'Sửa trực tiếp đặt bàn trên OwnerVista. Muốn hủy thì lưu trạng thái là "Đã hủy". Khách không nhận lại tin nhắn.',
+    '아래 「예약 고치기 · 취소」로 날짜·시간·인원을 바꾸거나 취소합니다. 오너비스타에서 직접 적은 예약은 오너비스타에서 고쳐 주세요.':
+      'Bấm "Sửa · Hủy đặt bàn" bên dưới để đổi ngày, giờ, số người hoặc hủy. Đặt bàn ghi trực tiếp trên OwnerVista thì sửa trên OwnerVista.',
+    '예약 고치기 · 취소': 'Sửa · Hủy đặt bàn',
+    '오너비스타 예약을 취소했습니다': 'Đã hủy đặt bàn trên OwnerVista',
+    '오너비스타 예약을 고쳤습니다': 'Đã sửa đặt bàn trên OwnerVista',
+    '{what} 예약을 오너비스타에서 지울까요?\n손님이 취소한 것이면 지우지 말고 예약상태를 「취소」로 저장해 주세요.':
+      'Xóa đặt bàn {what} trên OwnerVista?\nNếu khách hủy thì đừng xóa, hãy lưu trạng thái là "Đã hủy".',
+    '오너비스타 예약을 지웠습니다': 'Đã xóa đặt bàn trên OwnerVista',
     '⚠ 오너비스타 안 됨': '⚠ Chưa vào OwnerVista',
     '오너비스타에 넣음': 'Đã chuyển sang OwnerVista',
     '오너비스타에 못 넣음 · {why}': 'Chưa chuyển sang OwnerVista · {why}',
@@ -474,6 +485,7 @@
       'Đặt bàn mà khách dùng phiếu ưu đãi Naver sẽ hiện tên phiếu trên thẻ như "🎟 Phiếu ưu đãi · 리뷰 육사시미 증정" (xem theo tuần hiện 🎟). Nếu là phiếu tặng món thì nhớ chuẩn bị riêng.',
       'Nếu khách để lại yêu cầu khi đặt qua Naver, thẻ sẽ hiện như "💬 Yêu cầu · 창가 자리 부탁드려요" (dài thì hiện tối đa hai dòng, xem theo tuần hiện 💬). Bấm vào thẻ để xem toàn bộ. Có thể có chuyện riêng của khách nên chỉ chia sẻ link giữa nhân viên với nhau.',
       'Đổi ngày, số người hoặc hủy đặt bàn Naver thì làm trên Naver (Smart Place) hoặc OwnerVista. Ở đây chỉ ghi được phòng và ghi chú.',
+      'Đặt bàn có nhãn "OwnerVista" (ghi trên tablet, lịch quản lý hoặc sổ đặt bàn) thì bấm vào rồi chọn "Sửa · Hủy đặt bàn" để đổi ngày, giờ, số người hoặc hủy. Đặt bàn ghi trực tiếp trên trang OwnerVista thì sửa trên OwnerVista.',
       'Khi đặt bàn Naver bị hủy, chỉ trong đúng ngày bị hủy, mở màn hình này sẽ hiện cửa sổ cảnh báo. Bấm "Hôm nay không hiện nữa" thì hôm nay điện thoại này không hiện nữa (đặt bàn mới bị hủy vẫn hiện lại).']],
     ['💰 Sổ tiền (tiền đặt trước · ghi nợ)', ['Ở tab "💰 Sổ tiền" trên cùng xem tiền đặt trước còn lại và nợ còn lại của từng khách. Bấm hai ô phía trên (Tiền đặt trước · Ghi nợ) để chuyển qua lại. Nhân viên dùng sổ đặt bàn đều xem và ghi được.',
       'Bấm thẻ "📅 Sổ tiền tháng ○" ở màn hình Sổ tiền để mở lịch. Mỗi ngày hiện tiền đã nhận (+), tiền đặt trước đã dùng (−) và nợ phát sinh; bấm vào ngày để xem các dòng của ngày đó, đổi sang "📋 Danh sách" để xem theo ngày. Phía trên là tổng của tháng và tiền đã nhận (nhận tiền đặt trước + thu nợ) theo Thẻ · Tiền mặt · Chuyển khoản · Khác. Phần thu thêm ngay tại chỗ khi thiếu tiền đặt trước là doanh thu trên máy POS nên không tính vào.',
