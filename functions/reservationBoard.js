@@ -25,6 +25,9 @@ const SHARE_CACHE_MS = 30000;
 const NOTICE_LIMIT = 30;
 const IMPORT_LIMIT = 2000;
 const POLL_MS = 120000;
+// 관리자 「오너비스타로 한 번에 넣기」 한 번에: 함수 시간(120초) 안에 끝나게 75초·80건까지.
+const BACKFILL_BUDGET_MS = 75000;
+const BACKFILL_MAX = 80;
 
 function same(a, b) {
   const left = Buffer.from(String(a)), right = Buffer.from(String(b));
@@ -175,7 +178,7 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
   async function healUnlinked(rows) {
     if (!ownervista) return rows;
     const at = now();
-    const targets = rows.filter(row => row.data.deleted !== true && row.data.source !== 'sheet' && OV.syncable(row.data)
+    const targets = rows.filter(row => row.data.deleted !== true && OV.syncable(row.data)
       && !row.data.ownervista?.bookingId && row.data.ownervista?.error && at - (healTried.get(row.id) || 0) > 120000).slice(0, 2);
     if (!targets.length) return rows;
     targets.forEach(row => healTried.set(row.id, at));
@@ -187,6 +190,30 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
       return [row.id, snapshot.exists ? snapshot.data() || {} : row.data];
     })));
     return rows.map(row => (healed.has(row.id) ? { id: row.id, data: healed.get(row.id) } : row));
+  }
+
+  // 관리자: 오늘 이후 예약 중 오너비스타에 아직 없는 것을 한 번에 넣는다(이 기능 전에 적은 예약·시트에서 가져온 예약).
+  // 알림톡은 보내지 않는다(처음 등록 때 골랐다가 못 간 것만 그 뜻대로). 함수 시간 안에 끝나게 75초·80건까지 하고 남은 수를 돌려준다.
+  async function ownervistaBackfill(body) {
+    if (!ownervista) throw M.error(503, '오너비스타 연결이 없습니다.');
+    const today = M.kstDate(now());
+    const snapshot = await items().where('date', '>=', today).get();
+    const rows = snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() || {} })).filter(row => row.data.deleted !== true);
+    const pending = rows.filter(row => OV.syncable(row.data) && !row.data.ownervista?.bookingId)
+      .sort((a, b) => a.data.date.localeCompare(b.data.date) || String(a.data.time || '').localeCompare(String(b.data.time || '')));
+    const summary = { today, total: rows.length, linked: rows.filter(row => row.data.ownervista?.bookingId).length,
+      naver: rows.filter(row => !OV.syncable(row.data)).length, pending: pending.length };
+    if (body.run !== true) return summary;
+    const started = now();
+    let done = 0;
+    const failed = [];
+    for (const row of pending.slice(0, BACKFILL_MAX)) {
+      if (now() - started > BACKFILL_BUDGET_MS) break;
+      const result = await syncOwnerVista(items().doc(row.id));
+      if (result?.linked) done += 1;
+      else failed.push({ date: row.data.date, time: String(row.data.time || ''), name: String(row.data.name || ''), error: String(result?.error || '넣지 못했습니다.') });
+    }
+    return { ...summary, done, failed: failed.slice(0, 20), failedCount: failed.length, remaining: Math.max(pending.length - done, 0) };
   }
 
   // 오너비스타 「직접 등록」 예약(예약장·태블릿·관리자 달력에서 넣은 것)을 예약장에서 고치거나 취소한다.
@@ -376,7 +403,7 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
   // 💰 장부(선수금·외상). 같은 링크 열쇠로 연다(reservationBoardLedger.js).
   const ledger = createLedgerService({ db, timestamp, now, authorize, readPhoto, logError });
 
-  return { read, month, save, remove, saveNaverNote, saveOwnerVista, deleteOwnerVista, saveNotice, deleteNotice, shareStatus, rotateShare, importSheet, ...ledger };
+  return { read, month, save, remove, saveNaverNote, saveOwnerVista, deleteOwnerVista, ownervistaBackfill, saveNotice, deleteNotice, shareStatus, rotateShare, importSheet, ...ledger };
 }
 
 function createReservationBoardHandler({ service, authorizeAdmin, logError = () => {} }) {
@@ -393,11 +420,12 @@ function createReservationBoardHandler({ service, authorizeAdmin, logError = () 
     try {
       let result;
       if (Object.hasOwn(shared, body.action)) result = await service[shared[body.action]](body);
-      else if (['adminShare', 'adminShareRotate', 'adminImport'].includes(body.action)) {
+      else if (['adminShare', 'adminShareRotate', 'adminImport', 'adminOwnervista'].includes(body.action)) {
         let actor;
         try { actor = await authorizeAdmin(req); } catch (err) { throw M.error(err?.status === 403 ? 403 : 401, err?.status === 403 ? '관리자만 이용할 수 있습니다.' : '관리자 로그인이 필요합니다.'); }
         if (body.action === 'adminShare') result = await service.shareStatus();
         else if (body.action === 'adminShareRotate') result = await service.rotateShare(actor);
+        else if (body.action === 'adminOwnervista') result = await service.ownervistaBackfill(body);
         else result = await service.importSheet(body, actor);
       } else throw M.error(400, '지원하지 않는 요청입니다.');
       return res.status(200).json({ ok: true, ...result });
@@ -409,4 +437,4 @@ function createReservationBoardHandler({ service, authorizeAdmin, logError = () 
   };
 }
 
-module.exports = { ITEMS, NOTES, NOTICES, CONFIG, SHARE_DOC, NAVER_CACHE_MS, SHARE_CACHE_MS, POLL_MS, createReservationBoardService, createReservationBoardHandler };
+module.exports = { BACKFILL_MAX, BACKFILL_BUDGET_MS, ITEMS, NOTES, NOTICES, CONFIG, SHARE_DOC, NAVER_CACHE_MS, SHARE_CACHE_MS, POLL_MS, createReservationBoardService, createReservationBoardHandler };

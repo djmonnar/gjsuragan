@@ -20,17 +20,24 @@ const TIMEOUT_MS = 25000;
 const BOOKING_ID = /^m_[0-9a-z]{16,32}$/;
 // 오너비스타 칸 길이(예약장보다 짧은 칸은 잘라 보낸다)
 const MAX = { name: 60, menu: 60, seat: 60, phone: 40 };
-// 네이버 예약을 손으로 옮겨 적은 줄(경로 「네이버」)은 이미 오너비스타에 있다. 시트에서 가져온 옛 예약도 넘기지 않는다.
+// 네이버 예약을 손으로 옮겨 적은 줄(경로 「네이버」)은 이미 오너비스타에 있다.
+// 구글 시트에서 가져온 예약도 넘긴다(예약비서 챗봇이 오너비스타 예약을 보고 답한다, 2026-12-10). 지난 예약은 일괄 넣기에서 빼고 고칠 때만 넘어간다.
 const SKIP_ROUTES = new Set(['네이버']);
 
 function syncable(data) {
-  return data?.source !== 'sheet' && !SKIP_ROUTES.has(String(data?.route || '')) && typeof data?.date === 'string';
+  return !SKIP_ROUTES.has(String(data?.route || '')) && typeof data?.date === 'string';
 }
 
-// 예약장 문서 번호 r_<32자> → 등록 때 쓴 requestId(UUID). 같은 예약을 다시 넣어도 오너비스타가 하나로 묶는다.
+// 예약장 문서 번호 → 등록 번호(UUID). 같은 예약을 다시 넣어도 오너비스타가 하나로 묶는다.
+// r_<32자>: 등록 때 쓴 UUID 그대로. s_<32자>(시트에서 가져온 줄): 그 글자로 UUID 모양을 만든다(버전 4·변형 자리만 맞춤, 늘 같은 값).
 function requestIdOf(docId) {
-  const hex = /^r_([0-9a-f]{32})$/.exec(String(docId || ''))?.[1];
-  return hex ? `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` : '';
+  const hex = /^[rs]_([0-9a-f]{32})$/.exec(String(docId || ''))?.[1];
+  if (!hex) return '';
+  const chars = hex.split('');
+  chars[12] = '4';
+  chars[16] = '89ab'[parseInt(chars[16], 16) & 3];
+  const h = chars.join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 function payload(data) {
