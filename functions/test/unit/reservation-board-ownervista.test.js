@@ -210,17 +210,17 @@ test('「오너비스타」 줄을 예약장에서 고치고 취소·삭제한�
   assert.equal(dayCalls, 2, '고친 날은 1분 기억을 버리고 다시 읽는다');
   await svc.deleteOwnerVista({ token: 'a'.repeat(64), bookingId: id, date: '2026-12-17' });
   assert.deepEqual(calls.at(-1), ['remove', id]);
-  await assert.rejects(svc.saveOwnerVista({ token: 'a'.repeat(64), bookingId: '123456789', date: '2026-12-17', item: { date: '2026-12-17', name: 'x' } }), /오너비스타 예약을 다시 선택/);
+  await assert.rejects(svc.saveOwnerVista({ token: 'a'.repeat(64), bookingId: '123456789', date: '2026-12-17', item: { date: '2026-12-17', name: 'x' } }), /예약을 다시 선택/);
   await assert.rejects(svc.saveOwnerVista({ token: 'b'.repeat(64), bookingId: id, item: { date: '2026-12-17', name: 'x' } }), /링크/);
 });
 
-test('오너비스타가 거절하면(포털에서 적은 예약 403) 그 까닭을 그대로 보인다', async () => {
+test('오너비스타가 거절하면(포털에서 적은 예약 403) 직원 말로 바꿔 알린다(「오너비스타」라는 말 없이)', async () => {
   const db = fakeDb();
   db.store.set('reservationBoardConfig/share', { hash: M.shareHash('a'.repeat(64)) });
   const svc = createReservationBoardService({ db, timestamp: () => 'ts', now: () => Date.parse('2026-12-09T08:00:00Z'),
     naver: { day: async () => ({}), calendar: async () => ({}), cancellations: async () => ({}) },
     ownervista: { async create() {}, async remove() {}, async update() { throw Object.assign(new Error('오너비스타에서 직접 적은 예약은 오너비스타에서 고쳐 주세요.'), { status: 403 }); } } });
   await assert.rejects(svc.saveOwnerVista({ token: 'a'.repeat(64), bookingId: 'm_0123456789abcdef01234567', item: { date: '2026-12-17', name: 'x' } }),
-    { status: 403, message: /오너비스타에서 고쳐 주세요/ });
+    { status: 403, message: /사장님이 따로 적은 예약이라 예약장에서는 고칠 수 없습니다/ });
   assert.equal(OV.TIMEOUT_MS, 25000, '오너비스타가 등록·알림톡까지 하는 동안 기다린다');
 });

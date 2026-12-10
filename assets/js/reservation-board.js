@@ -26,17 +26,17 @@
       '맨 위 「한 줄로 빠르게 입력」에 「홍길동 12월18일 금요일 6시 20~24명 1층 소고기 010-0000-0000」처럼 적거나 카톡 내용을 붙여 넣으면 날짜·시간·인원·룸·메뉴·연락처·예약자명이 칸에 나뉘어 들어갑니다. 「6시30분 홍길동4명 특수부위 오늘」처럼 순서가 달라도, 날짜를 오늘·내일·모레로 적어도 됩니다. 붙여 넣으면 바로, 직접 적었으면 「칸에 나눠 넣기」를 누르세요.',
       '오전·오후를 안 적은 1~9시는 저녁으로 봅니다(6시 → 18:00). 「20~24명」은 24명으로 넣고 비고에 범위를 남깁니다. 적은 요일이 날짜와 다르면 알려 줍니다. 채워진 칸을 확인하고 등록하세요.',
       '시간을 고르면 낮/밤이 저절로 맞춰집니다(16시 전 낮). 인원을 모르면 비워 두면 「인원 미정」으로 보입니다.',
-      '새 예약 창 아래 「📱 손님에게 예약 확정 알림톡 보내기」가 켜져 있으면, 저장할 때 오너비스타에도 같은 예약이 들어가고 손님 휴대폰으로 네이버 예약과 같은 「확정」 알림톡이 한 번 갑니다. 예약경로가 네이버이거나 휴대폰 번호가 없으면 보내지 않습니다. 보낸 예약 카드에는 「💬 알림톡」이 붙습니다.',
-      '연락처는 010을 빼고 「1234-5678」처럼 적어도 「010-1234-5678」로 저장됩니다. 예약을 고치거나 취소·삭제하면 오너비스타 예약도 따라 바뀌고, 알림톡은 다시 가지 않습니다. 카드에 「⚠ 오너비스타 안 됨」이 보이면 그 예약을 열어 한 번 더 저장하세요.',
+      '새 예약 창 아래 「📱 손님에게 예약 확정 알림톡 보내기」가 켜져 있으면, 저장할 때 손님 휴대폰으로 네이버 예약과 같은 「확정」 알림톡이 한 번 갑니다. 예약경로가 네이버이거나 휴대폰 번호가 없으면 보내지 않습니다. 보낸 예약 카드에는 「💬 알림톡」이 붙습니다.',
+      '연락처는 010을 빼고 「1234-5678」처럼 적어도 「010-1234-5678」로 저장됩니다. 예약장에 적은 예약은 태블릿 「오늘 예약」과 관리자 달력에도 나오고, 고치거나 취소·삭제하면 거기도 따라 바뀝니다. 알림톡은 다시 가지 않습니다. 카드에 「⚠ 다시 저장 필요」가 보이면 그 예약을 열어 한 번 더 저장하세요.',
       '예약 카드를 누르면 고칠 수 있습니다. 손님이 취소하면 예약상태를 「취소」로 바꾸세요. 기록이 남습니다.',
       '「삭제」는 잘못 적은 예약을 지울 때만 씁니다. 지운 예약도 기록은 남아 있어 관리자에게 말하면 되살릴 수 있습니다.',
       '다른 직원이 먼저 고친 예약을 저장하면 막힙니다. 새로고침해서 바뀐 내용을 보고 다시 저장하세요.']],
-    ['네이버 예약', ['네이버 예약은 초록색 「N 네이버예약」 표시로 자동으로 들어옵니다(오너비스타 수집, 몇 분 늦을 수 있음).',
+    ['네이버 예약', ['네이버 예약은 초록색 「N 네이버예약」 표시로 자동으로 들어옵니다(몇 분 늦을 수 있음).',
       '네이버 손님도 전화번호가 보입니다. 카드 오른쪽 ☎ 를 누르면 바로 전화가 걸립니다.',
       '손님이 네이버 쿠폰을 쓴 예약은 카드에 「🎟 쿠폰 · 리뷰 육사시미 증정」처럼 쿠폰 이름이 보입니다(일주일 보기는 🎟 표시). 증정 쿠폰이면 따로 챙겨 주세요.',
       '손님이 네이버 예약에 요청사항을 남겼으면 카드에 「💬 요청 · 창가 자리 부탁드려요」처럼 보입니다(길면 두 줄까지, 일주일 보기는 💬 표시). 카드를 누르면 전체 내용이 나옵니다. 손님 개인 사정이 적혀 있을 수 있으니 링크는 직원끼리만 나눠 주세요.',
-      '네이버 예약의 날짜·인원 변경과 취소는 네이버(스마트플레이스)나 오너비스타에서 합니다. 여기서는 룸과 비고만 적을 수 있습니다.',
-      '「오너비스타」 표시 예약(태블릿·관리자 달력·예약장에서 적은 것)은 눌러서 「예약 고치기 · 취소」로 날짜·시간·인원을 바꾸거나 취소합니다. 오너비스타 화면에서 직접 적은 예약은 오너비스타에서 고쳐 주세요.',
+      '네이버 예약의 날짜·인원 변경과 취소는 네이버(스마트플레이스)에서 합니다. 여기서는 룸과 비고만 적을 수 있습니다.',
+      '태블릿이나 관리자 달력에서 적은 예약도 예약장 예약처럼 눌러서 바로 고치거나 취소합니다. 사장님이 따로 적은 예약은 사장님께 말씀해 주세요.',
       '네이버 예약이 취소되면, 취소된 그날에만 이 화면을 열 때 경고 창이 뜹니다. 「오늘 그만 보기」를 누르면 이 휴대폰에서는 오늘 더 뜨지 않습니다(새로 취소된 예약은 다시 뜹니다).']],
     ['💰 장부 (선수금 · 외상)', ['맨 위 「💰 장부」 탭에서 업체마다 남은 선수금과 남은 외상을 봅니다. 위의 두 칸(선수금 · 외상)을 눌러 오갑니다. 예약장을 쓰는 직원은 누구나 보고 적을 수 있습니다.',
       '장부 첫 화면의 「📅 ○월 장부 내역」을 누르면 달력이 뜹니다. 날짜마다 받은 돈(+)·쓴 선수금(−)·생긴 외상이 보이고, 날짜를 누르면 그날 기록이 아래에 나옵니다. 「📋 목록」으로 바꾸면 날짜별로 모아 봅니다. 위쪽에는 그달 합계와, 받은 돈(선수금 입금 + 외상 받음)을 카드·현금·이체·기타별로 보여 줍니다. 선수금이 모자라 그 자리에서 더 받은 돈은 포스 매출이라 넣지 않습니다.',
@@ -188,7 +188,8 @@
 
   // ── 그리기 ──────────────────────────────────────────────────────────────
   function routeBadge(item) {
-    if (item.kind === 'naver') return item.origin === 'manual' ? `<span class="rb-badge rb-badge-ov">${t('오너비스타')}</span>` : `<span class="rb-badge rb-badge-naver"><b>N</b>${t('네이버예약')}</span>`;
+    // 태블릿·관리자 달력에서 적은 직접 예약(origin manual)은 예약장 예약처럼 보인다(표시 없음).
+    if (item.kind === 'naver') return item.origin === 'manual' ? '' : `<span class="rb-badge rb-badge-naver"><b>N</b>${t('네이버예약')}</span>`;
     if (!item.route) return '';
     return `<span class="rb-badge rb-badge-route">${esc(item.route === '네이버' ? t('네이버(직접 적음)') : routeText(item.route))}</span>`;
   }
@@ -199,11 +200,11 @@
     if (item.status === 'requested') return `<span class="rb-status rb-status-wait">${t('확정 대기')}</span>`;
     return '';
   }
-  // 오너비스타로 넘긴 직접 예약: 오너비스타에 못 갔으면(넣기·고치기·취소) 경고가 먼저, 아니면 확정 알림톡 표시.
-  // 다시 저장하면 다시 보낸다.
+  // 예약장 예약을 태블릿·관리자 달력(오너비스타)에 못 보냈으면(넣기·고치기·취소) 경고가 먼저, 아니면 확정 알림톡 표시.
+  // 다시 저장하면 다시 보낸다. 직원 화면에는 「오너비스타」라는 말을 쓰지 않는다.
   function ovBadge(item) {
     const ov = item.kind === 'manual' ? item.ownervista : null;
-    if (ov?.error) return `<span class="rb-badge rb-badge-route">${t('⚠ 오너비스타 안 됨')}</span>`;
+    if (ov?.error) return `<span class="rb-badge rb-badge-route">${t('⚠ 다시 저장 필요')}</span>`;
     if (ov?.alimtalk?.sent) return `<span class="rb-badge rb-badge-ov">${t('💬 알림톡')}</span>`;
     return '';
   }
@@ -215,8 +216,7 @@
   }
   function ovStatus(ov) {
     if (!ov) return '';
-    const parts = [ov.linked && ov.error ? t('오너비스타에 반영 못 함 · {why}', { why: ov.error })
-      : ov.linked ? t('오너비스타에 넣음') : ov.error ? t('오너비스타에 못 넣음 · {why}', { why: ov.error }) : ''];
+    const parts = [ov.error ? t('⚠ 태블릿·달력에 아직 반영 안 됨. 다시 저장해 주세요') : ''];
     if (ov.alimtalk) parts.push(ov.alimtalk.sent ? t('확정 알림톡 보냄') : t('알림톡 못 보냄 · {why}', { why: ov.alimtalk.message }));
     return parts.filter(Boolean).join(' · ');
   }
@@ -227,7 +227,7 @@
     const verb = item.kind === 'naver' ? t('메모') : item.revision > 1 ? t('수정') : t('등록');
     const meta = [item.kind === 'manual' && item.staff ? t('받은 직원 {name}', { name: item.staff }) : '',
       item.updatedAt ? `${verb} ${who}${stamp(item.updatedAt)}` : ''].filter(Boolean);
-    return `<article class="rb-card rb-${item.kind}${item.active ? '' : ' is-off'}${item.cancelledToday ? ' is-cancelled-today' : ''}" data-open="${esc(item.key)}" data-date="${esc(item.date)}" tabindex="0" role="button" aria-label="${esc(`${item.time || t('시간 미정')} ${nameText(item.name)} ${peopleText(item.people)} ${routeText(item.route)} ${statusText(item)}`)}">
+    return `<article class="rb-card rb-${item.kind === 'naver' && item.origin === 'manual' ? 'manual' : item.kind}${item.active ? '' : ' is-off'}${item.cancelledToday ? ' is-cancelled-today' : ''}" data-open="${esc(item.key)}" data-date="${esc(item.date)}" tabindex="0" role="button" aria-label="${esc(`${item.time || t('시간 미정')} ${nameText(item.name)} ${peopleText(item.people)} ${routeText(item.route)} ${statusText(item)}`)}">
       <div class="rb-card-time">${item.time ? esc(item.time) : `<small>${t('시간<br>미정')}</small>`}</div>
       <div class="rb-card-body">
         <div class="rb-card-top"><strong class="rb-card-name">${esc(nameText(item.name))}</strong><span class="rb-card-people">${esc(peopleText(item.people))}</span>${statusChip(item)}</div>
@@ -408,7 +408,7 @@
       const v = item || { date: S.date < S.today ? S.today : S.date, time: '', meal: 'dinner', name: '', phone: '', people: null, menu: '', room: '', route: '전화', status: 'booked', memo: '', staff: S.me };
       const routes = v.route && !ROUTES.includes(v.route) ? [...ROUTES, v.route] : ROUTES;
       const ov = Boolean(sheet.ov);
-      return `${head(ov ? t('오너비스타 예약 고치기') : item ? t('예약 수정') : t('예약 등록'), ov ? t('오너비스타 예약을 바로 고칩니다. 취소하려면 예약상태를 「취소」로 저장하세요. 손님에게 알림톡은 다시 가지 않습니다.') : item?.updatedAt ? esc(t('마지막 수정 {by} · {time}', { by: item.updatedBy, time: stamp(item.updatedAt) })) : t('아는 만큼만 적으세요. 빈 칸이 있어도 저장됩니다'))}
+      return `${head(item ? t('예약 수정') : t('예약 등록'), ov ? t('취소하려면 예약상태를 「취소」로 저장하세요. 손님에게 알림톡은 다시 가지 않습니다.') : item?.updatedAt ? esc(t('마지막 수정 {by} · {time}', { by: item.updatedBy, time: stamp(item.updatedAt) })) : t('아는 만큼만 적으세요. 빈 칸이 있어도 저장됩니다'))}
       <form class="rb-form" data-form="reservation" novalidate>
         ${item ? '' : `<div class="rb-quick"><label for="rb-quick-text">${t('한 줄로 빠르게 입력')}</label>
           <textarea id="rb-quick-text" rows="2" maxlength="500" autofocus placeholder="${esc(t('예: 홍길동 12월18일 금요일 6시 20~24명 1층 소고기 010-0000-0000'))}"></textarea>
@@ -428,7 +428,7 @@
         ${chips('room', frequent('room', ['2층']), v.room)}
         ${ov ? '' : `<fieldset class="rb-seg"><legend>${t('예약경로')}</legend>${routes.map(route => `<label><input type="radio" name="route" value="${esc(route)}"${v.route === route ? ' checked' : ''}><span>${esc(routeText(route))}</span></label>`).join('')}</fieldset>`}
         ${ov ? '' : item ? (ovStatus(item.ownervista) ? `<p class="rb-hint">${esc(ovStatus(item.ownervista))}</p>` : '') : `<label class="rb-check"><input type="checkbox" name="notify" checked> ${t('📱 손님에게 예약 확정 알림톡 보내기')}</label>
-        <p class="rb-hint">${t('오너비스타에도 같은 예약이 들어가고, 네이버 예약과 같은 「확정」 문구가 한 번 갑니다. 휴대폰 번호가 있어야 하고, 예약경로가 네이버면 보내지 않습니다. 고치거나 취소할 때는 다시 가지 않습니다.')}</p>`}
+        <p class="rb-hint">${t('네이버 예약과 같은 「확정」 알림톡이 손님에게 한 번 갑니다. 휴대폰 번호가 있어야 하고, 예약경로가 네이버면 보내지 않습니다. 고치거나 취소할 때는 다시 가지 않습니다.')}</p>`}
         ${item ? `<fieldset class="rb-seg rb-seg-status"><legend>${t('예약상태')}</legend>${STATUS.map(([key, label]) => `<label><input type="radio" name="status" value="${key}"${v.status === key ? ' checked' : ''}><span>${esc(isVi() ? I18N.STATUS_VI.manual[key] || label : label)}</span></label>`).join('')}</fieldset>` : ''}
         <label class="rb-field"><span>${t('비고')}</span><textarea name="memo" rows="3" maxlength="1000" placeholder="${esc(t('예: 유아의자 1, 콜키지, 칠순잔치'))}">${esc(v.memo)}</textarea></label>
         ${ov ? '' : `<label class="rb-field"><span>${t('받은 직원')}</span><input name="staff" value="${esc(v.staff)}" maxlength="20" autocomplete="off" placeholder="${t('내 이름')}"></label>`}
@@ -442,9 +442,7 @@
       const people = item.people ? `${t('{n}명', { n: item.people })}${item.children ? ` ${t('(어린이 {n})', { n: item.children })}` : ''}` : t('인원 미정');
       const rows = [[t('날짜'), `${mdw(item.date)} ${item.time || t('시간 미정')}`], [t('인원'), people],
         [t('메뉴'), item.menu], [t('쿠폰'), (item.coupons || []).join(', ')], [t('요청사항'), item.request], [t('상품'), item.itemName], [t('좌석'), item.seat], [t('상태'), item.cancelledToday ? t('오늘 취소 ({time})', { time: clock(item.cancelledAt) }) : statusText(item)]].filter(([, value]) => value);
-      const ovRow = item.origin === 'manual';
-      return `${head(`${ovRow ? t('오너비스타 예약') : `<span class="rb-badge rb-badge-naver"><b>N</b>${t('네이버예약')}</span>`} ${esc(nameText(item.name))}`, ovRow ? t('아래 「예약 고치기 · 취소」로 날짜·시간·인원을 바꾸거나 취소합니다. 오너비스타에서 직접 적은 예약은 오너비스타에서 고쳐 주세요.') : t('날짜·인원 변경과 취소는 네이버(스마트플레이스)나 오너비스타에서 해 주세요. 여기서는 룸과 비고만 적습니다.'))}
-      ${ovRow ? `<div style="margin:2px 0 14px"><button type="button" data-act="ov-edit" style="width:100%;min-height:52px;border-radius:14px;border:0;background:var(--rb-brand);color:#fff;font-weight:800;font-size:16px">✏️ ${t('예약 고치기 · 취소')}</button></div>` : ''}
+      return `${head(`<span class="rb-badge rb-badge-naver"><b>N</b>${t('네이버예약')}</span> ${esc(nameText(item.name))}`, t('날짜·인원 변경과 취소는 네이버(스마트플레이스)에서 해 주세요. 여기서는 룸과 비고만 적습니다.'))}
       <dl class="rb-info">${rows.map(([key, value]) => `<div><dt>${key}</dt><dd>${esc(value)}${key === t('메뉴') ? menuGloss(value) : ''}</dd></div>`).join('')}${item.phone ? `<div><dt>${t('연락처')}</dt><dd>${tel ? `<a class="rb-tel" href="tel:${esc(tel)}">☎ ${esc(item.phone)}</a>` : esc(item.phone)}</dd></div>` : ''}</dl>
       <form class="rb-form" data-form="naver">
         <label class="rb-field"><span>${t('룸')}</span><input name="room" value="${esc(item.room)}" maxlength="40" autocomplete="off" placeholder="${esc(item.seat || t('예: 2층, 7-9R'))}"></label>
@@ -524,7 +522,7 @@
           menu: data.menu, room: data.room, route: data.route || '', status: data.status || S.sheet.item?.status || 'booked', memo: data.memo, staff: data.staff };
         if (S.sheet.ov) {
           const saved = await api('ovSave', { bookingId: S.sheet.ov, date: S.sheet.ovDate, item, by: S.me });
-          toast(saved.status === 'cancelled' ? t('오너비스타 예약을 취소했습니다') : t('오너비스타 예약을 고쳤습니다'));
+          toast(saved.status === 'cancelled' ? t('예약을 취소했습니다') : t('저장했습니다'));
           closeSheet();
           if (S.view === 'week' ? weekStart(saved.date) !== weekStart(S.date) : saved.date !== S.date) S.date = saved.date;
           load(); return;
@@ -534,7 +532,7 @@
           : { requestId: S.sheet.requestId, item, by: S.me, notify: data.notify === 'on' && item.route !== '네이버' });
         if (!S.me && data.staff) { S.me = String(data.staff).trim().slice(0, 20); store.set('rb-name', S.me); }
         const ov = result.ownervista;
-        const after = ov?.error ? ` ${editing && ov.linked !== false ? t('· 오너비스타에는 반영하지 못했습니다. 다시 저장하면 다시 보냅니다') : t('· 오너비스타에 못 넣었습니다. 다시 저장하면 다시 넣습니다')}`
+        const after = ov?.error ? ` ${t('· 태블릿·달력에는 아직 반영 안 됨. 다시 저장해 주세요')}`
           : ov?.alimtalk ? ` ${ov.alimtalk.sent ? t('· 확정 알림톡을 보냈습니다') : t('· 알림톡 못 보냄: {why}', { why: ov.alimtalk.message })}` : '';
         toast((editing ? t('저장했습니다') : t('{date} 예약을 등록했습니다', { date: mdw(result.item.date) })) + after);
         closeSheet();
@@ -639,10 +637,10 @@
   async function removeReservation() {
     if (S.sheet?.ov) {
       const row = S.sheet.item;
-      if (!window.confirm(t('{what} 예약을 오너비스타에서 지울까요?\n손님이 취소한 것이면 지우지 말고 예약상태를 「취소」로 저장해 주세요.', { what: `${mdw(row.date)} ${row.time || ''} ${nameText(row.name)}` }))) return;
+      if (!window.confirm(t('{what} 예약을 삭제할까요?\n손님이 취소한 것이면 삭제 말고 예약상태를 「취소」로 바꿔 주세요.', { what: `${mdw(row.date)} ${row.time || ''} ${nameText(row.name)}` }))) return;
       try {
         await api('ovDelete', { bookingId: S.sheet.ov, date: S.sheet.ovDate, by: S.me });
-        toast(t('오너비스타 예약을 지웠습니다')); closeSheet(); load();
+        toast(t('삭제했습니다')); closeSheet(); load();
       } catch (err) { const box = layer.querySelector('.rb-form-error'); if (box) box.textContent = err.message; }
       return;
     }
@@ -650,8 +648,8 @@
     if (!item || !window.confirm(t('{what} 예약을 삭제할까요?\n손님이 취소한 것이면 삭제 말고 예약상태를 「취소」로 바꿔 주세요.', { what: `${mdw(item.date)} ${item.time || ''} ${nameText(item.name)}` }))) return;
     try {
       const result = await api('delete', { id: item.id, revision: item.revision, by: S.me });
-      // 오너비스타에서 못 지웠으면 알린다(예약장에서는 이미 지워져 다시 누를 곳이 없다).
-      toast(result.ownervista?.error ? t('삭제했습니다. 오너비스타에서는 아직 안 지워졌으니 오너비스타에서 지워 주세요') : t('삭제했습니다'));
+      // 태블릿·달력(오너비스타)에서 못 지웠으면 알린다(예약장에서는 이미 지워져 다시 누를 곳이 없다).
+      toast(result.ownervista?.error ? t('삭제했습니다. 태블릿·달력에서는 아직 안 지워졌으니 사장님께 말씀해 주세요') : t('삭제했습니다'));
       closeSheet(); render(); load();
     } catch (err) {
       const box = layer.querySelector('.rb-form-error'); if (box) box.textContent = err.message;
@@ -684,7 +682,8 @@
     if (goto) { go(goto, 'day'); return; }
     if (open) {
       const item = findItem(open, target.dataset.date);
-      if (item) openSheet(item.kind === 'naver' ? { type: 'naver', item } : { type: 'form', item });
+      if (item) openSheet(item.kind === 'naver' && item.origin === 'manual' ? { type: 'form', item: ovFormItem(item), ov: item.id, ovDate: item.date }
+        : item.kind === 'naver' ? { type: 'naver', item } : { type: 'form', item });
       return;
     }
     if (notice) { const found = S.notices.find(n => n.id === notice); if (found) openSheet({ type: 'notice', notice: found }); return; }
@@ -721,7 +720,6 @@
     if (target.hasAttribute('data-close')) { closeSheet(); return; }
     const form = layer.querySelector('form');
     if (target.dataset.act === 'delete') { removeReservation(); return; }
-    if (target.dataset.act === 'ov-edit') { const row = S.sheet?.item; if (row) openSheet({ type: 'form', item: ovFormItem(row), ov: row.id, ovDate: row.date }); return; }
     if (target.dataset.act === 'quick-fill' && form) { quickFill(form); return; }
     if (target.dataset.act === 'notice-delete') { removeNotice(); return; }
     if (target.dataset.act === 'cancel-mute') {

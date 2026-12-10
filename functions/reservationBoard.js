@@ -196,16 +196,20 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
     for (const date of new Set(dates.filter(Boolean))) { naverDay.forget(date); naverCalendar.forget(date.slice(0, 7)); }
   }
   function ovBookingId(value) {
-    if (typeof value !== 'string' || !OV.BOOKING_ID.test(value)) throw M.error(400, '오너비스타 예약을 다시 선택해 주세요.');
+    if (typeof value !== 'string' || !OV.BOOKING_ID.test(value)) throw M.error(400, '예약을 다시 선택해 주세요.');
     return value;
   }
   async function saveOwnerVista(body) {
     await authorize(body.token);
-    if (!ownervista) throw M.error(503, '오너비스타 연결이 없습니다.');
+    if (!ownervista) throw M.error(503, '예약 연결이 꺼져 있습니다. 사장님께 말씀해 주세요.');
     const bookingId = ovBookingId(body.bookingId);
     const value = M.reservationInput(body.item, now());
     const by = M.actorName(body.by);
-    await ownervista.update(bookingId, value);
+    try { await ownervista.update(bookingId, value); } catch (err) {
+      // 포털에서 사장님이 따로 적은 예약은 오너비스타가 막는다(403). 직원 화면에는 「오너비스타」라는 말 없이 알린다.
+      if (err?.status === 403) throw M.error(403, '사장님이 따로 적은 예약이라 예약장에서는 고칠 수 없습니다. 사장님께 말씀해 주세요.');
+      throw err;
+    }
     // 룸은 오너비스타 좌석으로 갔으니 예약장 메모의 룸은 비운다(남겨 두면 옛 룸이 좌석을 가린다). 비고는 예약장에만 둔다.
     const note = db.collection(NOTES).doc(bookingId);
     await db.runTransaction(async tx => {
@@ -219,9 +223,12 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
   }
   async function deleteOwnerVista(body) {
     await authorize(body.token);
-    if (!ownervista) throw M.error(503, '오너비스타 연결이 없습니다.');
+    if (!ownervista) throw M.error(503, '예약 연결이 꺼져 있습니다. 사장님께 말씀해 주세요.');
     const bookingId = ovBookingId(body.bookingId);
-    await ownervista.remove(bookingId);
+    try { await ownervista.remove(bookingId); } catch (err) {
+      if (err?.status === 403) throw M.error(403, '사장님이 따로 적은 예약이라 예약장에서는 지울 수 없습니다. 사장님께 말씀해 주세요.');
+      throw err;
+    }
     forgetFeeds(typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : '');
     return { bookingId, deleted: true };
   }

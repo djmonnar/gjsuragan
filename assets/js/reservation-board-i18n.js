@@ -10,31 +10,19 @@
     '인원 미정': 'Chưa rõ số người',
     '연결이 늦어지고 있습니다. 잠시 후 다시 시도해 주세요.': 'Kết nối đang chậm. Hãy thử lại sau ít phút.',
     '인터넷 연결을 확인해 주세요.': 'Hãy kiểm tra kết nối internet.',
-    '오너비스타': 'OwnerVista',
     '💬 알림톡': '💬 Đã nhắn',
-    '오너비스타 예약 고치기': 'Sửa đặt bàn OwnerVista',
-    '오너비스타 예약을 바로 고칩니다. 취소하려면 예약상태를 「취소」로 저장하세요. 손님에게 알림톡은 다시 가지 않습니다.':
-      'Sửa trực tiếp đặt bàn trên OwnerVista. Muốn hủy thì lưu trạng thái là "Đã hủy". Khách không nhận lại tin nhắn.',
-    '아래 「예약 고치기 · 취소」로 날짜·시간·인원을 바꾸거나 취소합니다. 오너비스타에서 직접 적은 예약은 오너비스타에서 고쳐 주세요.':
-      'Bấm "Sửa · Hủy đặt bàn" bên dưới để đổi ngày, giờ, số người hoặc hủy. Đặt bàn ghi trực tiếp trên OwnerVista thì sửa trên OwnerVista.',
-    '예약 고치기 · 취소': 'Sửa · Hủy đặt bàn',
-    '오너비스타 예약을 취소했습니다': 'Đã hủy đặt bàn trên OwnerVista',
-    '오너비스타 예약을 고쳤습니다': 'Đã sửa đặt bàn trên OwnerVista',
-    '{what} 예약을 오너비스타에서 지울까요?\n손님이 취소한 것이면 지우지 말고 예약상태를 「취소」로 저장해 주세요.':
-      'Xóa đặt bàn {what} trên OwnerVista?\nNếu khách hủy thì đừng xóa, hãy lưu trạng thái là "Đã hủy".',
-    '오너비스타 예약을 지웠습니다': 'Đã xóa đặt bàn trên OwnerVista',
-    '⚠ 오너비스타 안 됨': '⚠ Chưa vào OwnerVista',
-    '오너비스타에 넣음': 'Đã chuyển sang OwnerVista',
-    '오너비스타에 못 넣음 · {why}': 'Chưa chuyển sang OwnerVista · {why}',
-    '오너비스타에 반영 못 함 · {why}': 'Chưa cập nhật sang OwnerVista · {why}',
-    '· 오너비스타에는 반영하지 못했습니다. 다시 저장하면 다시 보냅니다': '· Chưa cập nhật được sang OwnerVista. Lưu lại thì sẽ gửi lại',
-    '삭제했습니다. 오너비스타에서는 아직 안 지워졌으니 오너비스타에서 지워 주세요': 'Đã xóa. Trên OwnerVista vẫn chưa xóa, hãy xóa trên OwnerVista',
+    '⚠ 다시 저장 필요': '⚠ Cần lưu lại',
+    '⚠ 태블릿·달력에 아직 반영 안 됨. 다시 저장해 주세요': '⚠ Chưa cập nhật lên tablet · lịch. Hãy lưu lại',
+    '· 태블릿·달력에는 아직 반영 안 됨. 다시 저장해 주세요': '· Chưa cập nhật lên tablet · lịch. Hãy lưu lại',
+    '삭제했습니다. 태블릿·달력에서는 아직 안 지워졌으니 사장님께 말씀해 주세요': 'Đã xóa. Trên tablet · lịch vẫn chưa xóa, hãy báo chủ quán',
+    '취소하려면 예약상태를 「취소」로 저장하세요. 손님에게 알림톡은 다시 가지 않습니다.': 'Muốn hủy thì lưu trạng thái là "Đã hủy". Khách không nhận lại tin nhắn.',
+    '예약을 취소했습니다': 'Đã hủy đặt bàn',
+    '네이버 예약과 같은 「확정」 알림톡이 손님에게 한 번 갑니다. 휴대폰 번호가 있어야 하고, 예약경로가 네이버면 보내지 않습니다. 고치거나 취소할 때는 다시 가지 않습니다.':
+      'Khách nhận một tin KakaoTalk "xác nhận" giống đặt bàn Naver. Cần có số di động; không gửi nếu nguồn đặt là Naver. Khi sửa hoặc hủy sẽ không gửi lại.',
+    '날짜·인원 변경과 취소는 네이버(스마트플레이스)에서 해 주세요. 여기서는 룸과 비고만 적습니다.': 'Đổi ngày, số người hoặc hủy thì làm trên Naver (Smart Place). Ở đây chỉ ghi phòng và ghi chú.',
     '확정 알림톡 보냄': 'Đã gửi tin xác nhận',
     '알림톡 못 보냄 · {why}': 'Chưa gửi tin · {why}',
     '📱 손님에게 예약 확정 알림톡 보내기': '📱 Gửi tin KakaoTalk xác nhận cho khách',
-    '오너비스타에도 같은 예약이 들어가고, 네이버 예약과 같은 「확정」 문구가 한 번 갑니다. 휴대폰 번호가 있어야 하고, 예약경로가 네이버면 보내지 않습니다. 고치거나 취소할 때는 다시 가지 않습니다.':
-      'Đặt bàn cũng được chuyển sang OwnerVista và khách nhận một tin "xác nhận" giống đặt bàn Naver. Cần có số di động; không gửi nếu nguồn đặt là Naver. Khi sửa hoặc hủy sẽ không gửi lại.',
-    '· 오너비스타에 못 넣었습니다. 다시 저장하면 다시 넣습니다': '· Chưa chuyển được sang OwnerVista. Lưu lại thì sẽ thử lại',
     '· 확정 알림톡을 보냈습니다': '· Đã gửi tin xác nhận cho khách',
     '· 알림톡 못 보냄: {why}': '· Chưa gửi tin: {why}',
     '네이버예약': 'Đặt qua Naver',
@@ -148,8 +136,6 @@
     '좌석': 'Chỗ ngồi',
     '상태': 'Trạng thái',
     '오늘 취소 ({time})': 'Hủy hôm nay ({time})',
-    '오너비스타 예약': 'Đặt bàn OwnerVista',
-    '날짜·인원 변경과 취소는 네이버(스마트플레이스)나 오너비스타에서 해 주세요. 여기서는 룸과 비고만 적습니다.': 'Đổi ngày, số người hoặc hủy thì làm trên Naver (Smart Place) hoặc OwnerVista. Ở đây chỉ ghi phòng và ghi chú.',
     '예: 유아의자 1': 'VD: 1 ghế trẻ em',
     '마지막 메모 {by} · {time}': 'Ghi chú lần cuối: {by} · {time}',
     '공지 고치기': 'Sửa thông báo',
@@ -475,17 +461,17 @@
       'Ở ô "Nhập nhanh một dòng" trên cùng, viết bằng tiếng Hàn như "홍길동 12월18일 금요일 6시 20~24명 1층 소고기 010-0000-0000" hoặc dán tin nhắn KakaoTalk, ngày · giờ · số người · phòng · món · số điện thoại · tên khách sẽ được tách vào các ô. Viết khác thứ tự như "6시30분 홍길동4명 특수부위 오늘" hoặc ghi ngày là 오늘 · 내일 · 모레 (hôm nay · ngày mai · ngày kia) cũng được. Dán vào thì tách ngay, tự gõ thì bấm "Tách vào các ô".',
       'Giờ từ 1 đến 9 không ghi sáng/chiều được hiểu là buổi tối (6시 → 18:00). "20~24명" được nhập là 24 người và khoảng số người được ghi vào ghi chú. Nếu thứ đã ghi khác với ngày thì sẽ báo. Kiểm tra các ô đã điền rồi bấm Thêm.',
       'Chọn giờ thì Trưa/Tối tự khớp theo (trước 16:00 là Trưa). Không biết số người thì để trống, sẽ hiện "Chưa rõ số người".',
-      'Nếu ô "📱 Gửi tin KakaoTalk xác nhận cho khách" ở cuối cửa sổ thêm đặt bàn đang bật, khi lưu đặt bàn sẽ được chuyển sang OwnerVista và khách nhận một tin KakaoTalk "xác nhận" giống đặt bàn Naver. Không gửi nếu nguồn đặt là Naver hoặc không có số di động. Thẻ đã gửi có nhãn "💬 Đã nhắn".',
-      'Số điện thoại ghi thiếu 010 như "1234-5678" vẫn được lưu thành "010-1234-5678". Sửa, hủy hoặc xóa đặt bàn thì đặt bàn trên OwnerVista cũng đổi theo, không gửi tin lại. Nếu thẻ hiện "⚠ Chưa vào OwnerVista" thì mở đặt bàn đó và lưu lại một lần nữa.',
+      'Nếu ô "📱 Gửi tin KakaoTalk xác nhận cho khách" ở cuối cửa sổ thêm đặt bàn đang bật, khi lưu khách nhận một tin KakaoTalk "xác nhận" giống đặt bàn Naver. Không gửi nếu nguồn đặt là Naver hoặc không có số di động. Thẻ đã gửi có nhãn "💬 Đã nhắn".',
+      'Số điện thoại ghi thiếu 010 như "1234-5678" vẫn được lưu thành "010-1234-5678". Đặt bàn ghi ở sổ này cũng hiện trên "Đặt bàn hôm nay" của tablet và lịch quản lý; sửa, hủy hoặc xóa thì ở đó cũng đổi theo. Không gửi tin lại. Nếu thẻ hiện "⚠ Cần lưu lại" thì mở đặt bàn đó và lưu lại một lần nữa.',
       'Bấm vào thẻ đặt bàn để sửa. Khách hủy thì đổi trạng thái thành "Đã hủy". Lịch sử vẫn được lưu.',
       'Chỉ dùng "Xóa" khi ghi nhầm đặt bàn. Đặt bàn đã xóa vẫn còn lịch sử, báo quản lý để khôi phục.',
       'Nếu nhân viên khác đã sửa trước thì không lưu được. Hãy làm mới để xem nội dung mới rồi lưu lại.']],
-    ['Đặt bàn Naver', ['Đặt bàn Naver tự động hiện với nhãn xanh lá "N Đặt qua Naver" (OwnerVista thu thập, có thể chậm vài phút).',
+    ['Đặt bàn Naver', ['Đặt bàn Naver tự động hiện với nhãn xanh lá "N Đặt qua Naver" (có thể chậm vài phút).',
       'Khách Naver cũng hiện số điện thoại. Bấm ☎ ở bên phải thẻ để gọi ngay.',
       'Đặt bàn mà khách dùng phiếu ưu đãi Naver sẽ hiện tên phiếu trên thẻ như "🎟 Phiếu ưu đãi · 리뷰 육사시미 증정" (xem theo tuần hiện 🎟). Nếu là phiếu tặng món thì nhớ chuẩn bị riêng.',
       'Nếu khách để lại yêu cầu khi đặt qua Naver, thẻ sẽ hiện như "💬 Yêu cầu · 창가 자리 부탁드려요" (dài thì hiện tối đa hai dòng, xem theo tuần hiện 💬). Bấm vào thẻ để xem toàn bộ. Có thể có chuyện riêng của khách nên chỉ chia sẻ link giữa nhân viên với nhau.',
-      'Đổi ngày, số người hoặc hủy đặt bàn Naver thì làm trên Naver (Smart Place) hoặc OwnerVista. Ở đây chỉ ghi được phòng và ghi chú.',
-      'Đặt bàn có nhãn "OwnerVista" (ghi trên tablet, lịch quản lý hoặc sổ đặt bàn) thì bấm vào rồi chọn "Sửa · Hủy đặt bàn" để đổi ngày, giờ, số người hoặc hủy. Đặt bàn ghi trực tiếp trên trang OwnerVista thì sửa trên OwnerVista.',
+      'Đổi ngày, số người hoặc hủy đặt bàn Naver thì làm trên Naver (Smart Place). Ở đây chỉ ghi được phòng và ghi chú.',
+      'Đặt bàn ghi trên tablet hoặc lịch quản lý cũng bấm vào để sửa hoặc hủy ngay như đặt bàn trong sổ. Đặt bàn do chủ quán ghi riêng thì hãy báo chủ quán.',
       'Khi đặt bàn Naver bị hủy, chỉ trong đúng ngày bị hủy, mở màn hình này sẽ hiện cửa sổ cảnh báo. Bấm "Hôm nay không hiện nữa" thì hôm nay điện thoại này không hiện nữa (đặt bàn mới bị hủy vẫn hiện lại).']],
     ['💰 Sổ tiền (tiền đặt trước · ghi nợ)', ['Ở tab "💰 Sổ tiền" trên cùng xem tiền đặt trước còn lại và nợ còn lại của từng khách. Bấm hai ô phía trên (Tiền đặt trước · Ghi nợ) để chuyển qua lại. Nhân viên dùng sổ đặt bàn đều xem và ghi được.',
       'Bấm thẻ "📅 Sổ tiền tháng ○" ở màn hình Sổ tiền để mở lịch. Mỗi ngày hiện tiền đã nhận (+), tiền đặt trước đã dùng (−) và nợ phát sinh; bấm vào ngày để xem các dòng của ngày đó, đổi sang "📋 Danh sách" để xem theo ngày. Phía trên là tổng của tháng và tiền đã nhận (nhận tiền đặt trước + thu nợ) theo Thẻ · Tiền mặt · Chuyển khoản · Khác. Phần thu thêm ngay tại chỗ khi thiếu tiền đặt trước là doanh thu trên máy POS nên không tính vào.',
@@ -514,7 +500,7 @@
       cancelled_by_change: 'Hủy do đổi lịch', noshowed: 'Khách không đến', unknown: 'Cần kiểm tra' },
   };
   // 예약경로(reservationBoardModel 의 ROUTES)와 네이버 예약의 경로 표시
-  const ROUTE_VI = { 전화: 'Điện thoại', 방문: 'Đến trực tiếp', 기타: 'Khác', 네이버: 'Naver', 오너비스타: 'OwnerVista', 네이버예약: 'Đặt qua Naver' };
+  const ROUTE_VI = { 전화: 'Điện thoại', 방문: 'Đến trực tiếp', 기타: 'Khác', 네이버: 'Naver', 네이버예약: 'Đặt qua Naver' };
   // 「빠진 정보가 있어요」 칸 이름(reservation-quick-entry.js 의 ASK_IF_EMPTY 열쇠)
   const MISSING_VI = { name: 'Tên khách', time: 'Giờ', people: 'Số người', phone: 'Số điện thoại', menu: 'Món' };
   // 메뉴 낱말 뜻. 메뉴 글자는 그대로 두고 옆에 작게 붙인다. 긴 낱말부터 찾는다.
