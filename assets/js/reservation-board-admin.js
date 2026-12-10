@@ -58,7 +58,7 @@
     const line = !s ? '오너비스타에 들어간 예약을 세는 중…' : s.error ? '' : s.pending
       ? `오늘(${esc(s.today.slice(5).replace('-', '/'))}) 이후 예약 ${s.total}건 중 <b>${s.pending}건</b>이 아직 오너비스타에 없습니다(들어감 ${s.linked}건${s.naver ? ` · 네이버를 옮겨 적은 ${s.naver}건은 이미 있음` : ''}).`
       : `오늘(${esc(s.today.slice(5).replace('-', '/'))}) 이후 예약 ${s.total}건이 모두 오너비스타에 있습니다${s.naver ? `(네이버를 옮겨 적은 ${s.naver}건은 네이버로 이미 있음)` : ''}.`;
-    return `<div class="rba-link"><p class="att-meta"><b>오너비스타로 한 번에 넣기</b> — 예약장에 직접 적은 예약은 저장할 때 오너비스타에도 들어가 예약비서 챗봇·태블릿·통계에서 보입니다. 이 기능 전에 적은 예약과 시트에서 가져온 예약은 여기서 한 번에 넣습니다(오늘 이후만, 손님 알림톡 없음).</p>
+    return `<div class="rba-link"><p class="att-meta"><b>오너비스타로 넣기</b> — 예약장에 직접 적은 예약은 저장할 때 오너비스타에도 들어가 예약비서 챗봇·태블릿·통계에서 보입니다. 이 기능 전에 적은 예약과 시트에서 가져온 예약도 서버가 <b>15분마다 저절로</b> 넣습니다(오늘 이후만, 손님 알림톡 없음). 바로 넣으려면 아래 버튼을 누르세요.</p>
       <p class="att-meta">${s?.error ? esc(s.error) : line}</p>
       ${r ? `<p class="att-meta">${r.done}건 넣었습니다${r.failedCount ? ` · <b>${r.failedCount}건 못 넣음</b>` : ''}${r.remaining ? ` · 남은 ${r.remaining}건은 다시 누르면 이어서 넣습니다` : ''}.</p>
         ${r.failed?.length ? `<ul class="rba-issues">${r.failed.map(f => `<li>${esc(f.date.slice(5).replace('-', '/'))} ${esc(f.time)} ${esc(f.name)} — ${esc(f.error)}</li>`).join('')}</ul>` : ''}` : ''}

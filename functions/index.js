@@ -60,17 +60,25 @@ const { createReservationBoardService, createReservationBoardHandler } = require
 const { createPhotoReader } = require('./reservationBoardLedger');
 const { createOwnerVistaBoard } = require('./reservationBoardOwnerVista');
 const boardBookings = createBookingReader({ token: () => ownervistaBookingsToken.value() });
+const boardService = createReservationBoardService({ db, timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
+  naver: { day: date => boardBookings(date), calendar: month => boardBookings.calendar(month), cancellations: () => boardBookings.cancellations() },
+  // 직접 받은 예약을 오너비스타 「직접 등록」으로 넘기고, 고르면 확정 알림톡을 보낸다(같은 열쇠).
+  ownervista: createOwnerVistaBoard({ token: () => ownervistaBookingsToken.value() }),
+  readPhoto: createPhotoReader({ apiKey: () => geminiApiKey.value() }),
+  logError: (message, detail) => logger.error(message, detail) });
 exports.reservationBoardApi = onRequest({ region: 'asia-northeast3', invoker: 'public', maxInstances: 3, timeoutSeconds: 120,
   secrets: [ownervistaBookingsToken, geminiApiKey] }, createReservationBoardHandler({
-  service: createReservationBoardService({ db, timestamp: () => admin.firestore.FieldValue.serverTimestamp(),
-    naver: { day: date => boardBookings(date), calendar: month => boardBookings.calendar(month), cancellations: () => boardBookings.cancellations() },
-    // 직접 받은 예약을 오너비스타 「직접 등록」으로 넘기고, 고르면 확정 알림톡을 보낸다(같은 열쇠).
-    ownervista: createOwnerVistaBoard({ token: () => ownervistaBookingsToken.value() }),
-    readPhoto: createPhotoReader({ apiKey: () => geminiApiKey.value() }),
-    logError: (message, detail) => logger.error(message, detail) }),
+  service: boardService,
   authorizeAdmin: req => verifyAdminRequest(req),
   logError: (message, detail) => logger.error(message, detail)
 }));
+// 예약장 예약 중 오너비스타에 아직 없는 것(이 기능 전에 적은 예약·시트에서 가져온 예약·응답이 끊긴 예약)을 15분마다 저절로 넣는다.
+// 예약비서 챗봇이 오너비스타 예약을 보고 답한다. 다 넣은 뒤에는 6시간에 한 번만 다시 센다(새 예약은 저장할 때 들어간다).
+exports.reservationBoardOwnervistaSync = onSchedule({ region: 'asia-northeast3', schedule: 'every 15 minutes', timeZone: 'Asia/Seoul',
+  maxInstances: 1, timeoutSeconds: 120, secrets: [ownervistaBookingsToken] }, async () => {
+  const result = await boardService.ownervistaAutoSync();
+  if (result.ran) logger.info('reservation board ownervista sync', { done: result.done, failed: result.failedCount, remaining: result.remaining });
+});
 // 아임웹 Open API 앱 「궁중수라간 상품 자동등록」 연결(docs/imweb-app.md). 개발자센터 [앱 테스트] → /connect → /callback.
 // 토큰은 Firestore imwebAppTokens 에만 두고 브라우저로 내보내지 않는다. Client Secret 은 Secret Manager.
 const imwebAppClientSecret = defineSecret('IMWEB_APP_CLIENT_SECRET');
