@@ -28,6 +28,9 @@ const POLL_MS = 120000;
 // 관리자 「오너비스타로 한 번에 넣기」 한 번에: 함수 시간(120초) 안에 끝나게 75초·80건까지.
 const BACKFILL_BUDGET_MS = 75000;
 const BACKFILL_MAX = 80;
+// 저절로 넣기(reservationBoardOwnervistaSync, 15분마다): 다 넣은 뒤에는 이 간격에 한 번만 다시 센다.
+const AUTO_SYNC_IDLE_MS = 6 * 3600 * 1000;
+const AUTO_SYNC_DOC = 'ownervistaSync';
 
 function same(a, b) {
   const left = Buffer.from(String(a)), right = Buffer.from(String(b));
@@ -214,6 +217,18 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
       else failed.push({ date: row.data.date, time: String(row.data.time || ''), name: String(row.data.name || ''), error: String(result?.error || '넣지 못했습니다.') });
     }
     return { ...summary, done, failed: failed.slice(0, 20), failedCount: failed.length, remaining: Math.max(pending.length - done, 0) };
+  }
+
+  // 15분마다(Cloud Scheduler) 오늘 이후 예약 중 오너비스타에 없는 것을 넣는다. 남은 것이 없으면 6시간 동안은 세지도 않는다
+  // (새 예약은 저장할 때 들어가고, 끊긴 것은 예약장을 읽을 때 다시 붙는다). 결과는 reservationBoardConfig/ownervistaSync.
+  async function ownervistaAutoSync() {
+    if (!ownervista) return { ran: false };
+    const ref = db.collection(CONFIG).doc(AUTO_SYNC_DOC);
+    const last = await ref.get();
+    if (last.exists && Number(last.get('remaining')) === 0 && now() - Number(last.get('at') || 0) < AUTO_SYNC_IDLE_MS) return { ran: false };
+    const result = await ownervistaBackfill({ run: true });
+    await ref.set({ at: now(), done: result.done, failedCount: result.failedCount, remaining: result.remaining, today: result.today, updatedAt: timestamp() });
+    return { ran: true, ...result };
   }
 
   // 오너비스타 「직접 등록」 예약(예약장·태블릿·관리자 달력에서 넣은 것)을 예약장에서 고치거나 취소한다.
@@ -403,7 +418,7 @@ function createReservationBoardService({ db, timestamp, naver, ownervista = null
   // 💰 장부(선수금·외상). 같은 링크 열쇠로 연다(reservationBoardLedger.js).
   const ledger = createLedgerService({ db, timestamp, now, authorize, readPhoto, logError });
 
-  return { read, month, save, remove, saveNaverNote, saveOwnerVista, deleteOwnerVista, ownervistaBackfill, saveNotice, deleteNotice, shareStatus, rotateShare, importSheet, ...ledger };
+  return { read, month, save, remove, saveNaverNote, saveOwnerVista, deleteOwnerVista, ownervistaBackfill, ownervistaAutoSync, saveNotice, deleteNotice, shareStatus, rotateShare, importSheet, ...ledger };
 }
 
 function createReservationBoardHandler({ service, authorizeAdmin, logError = () => {} }) {
@@ -437,4 +452,4 @@ function createReservationBoardHandler({ service, authorizeAdmin, logError = () 
   };
 }
 
-module.exports = { BACKFILL_MAX, BACKFILL_BUDGET_MS, ITEMS, NOTES, NOTICES, CONFIG, SHARE_DOC, NAVER_CACHE_MS, SHARE_CACHE_MS, POLL_MS, createReservationBoardService, createReservationBoardHandler };
+module.exports = { BACKFILL_MAX, BACKFILL_BUDGET_MS, AUTO_SYNC_IDLE_MS, AUTO_SYNC_DOC, ITEMS, NOTES, NOTICES, CONFIG, SHARE_DOC, NAVER_CACHE_MS, SHARE_CACHE_MS, POLL_MS, createReservationBoardService, createReservationBoardHandler };

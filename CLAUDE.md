@@ -53,7 +53,7 @@ npm run test:emulator  # 규칙·서비스 (firebase-tools 필요)
 | `functions/attendance*.js` | Deploy Functions → `functions:attendanceApi` |
 | `functions/imweb*.js` (`imwebApp*.js` 빼고) | Deploy Functions → `functions:syncImwebOrders` |
 | `functions/imwebApp.js`, `functions/imwebAppProducts.js` | Deploy Functions → `functions:imwebAppApi,functions:imwebAppSweep` (처음엔 Secret Manager `IMWEB_APP_CLIENT_SECRET` 과 그 접근 권한 먼저, `docs/imweb-app.md`) |
-| `functions/reservationBoard*.js` | Deploy Functions → `functions:reservationBoardApi` |
+| `functions/reservationBoard*.js` | Deploy Functions → `functions:reservationBoardApi,functions:reservationBoardOwnervistaSync` (둘이 같은 파일을 쓴다) |
 | `functions/attendanceBookings.js` | Deploy Functions → `functions:attendanceBookingsApi` 와 `functions:reservationBoardApi` (둘이 같이 쓴다) |
 | `functions/gemini.js` | Deploy Functions → `functions:geminiApi` (처음엔 Secret Manager `GEMINI_API_KEY` 먼저, `docs/gemini.md`) |
 | `functions/originNotion*.js` | Deploy Functions → `functions:originNotionOnPublish,functions:originNotionSweep` (처음엔 Secret Manager `NOTION_TOKEN` 먼저, `docs/origin-notion.md`) |

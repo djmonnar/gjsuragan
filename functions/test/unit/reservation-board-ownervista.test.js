@@ -267,3 +267,31 @@ test('매장 관리 매뉴얼의 한 번에 넣기 건수는 코드와 같다', 
   const manual = fs.readFileSync(path.join(__dirname, '../../../assets/js/staff-manual.js'), 'utf8');
   assert.ok(manual.includes(`한 번에 ${BACKFILL_MAX}건`), `한 번에 ${BACKFILL_MAX}건`);
 });
+
+test('저절로 넣기(15분마다): 남은 게 있으면 넣고, 다 넣었으면 6시간 동안은 세지도 않는다', async () => {
+  const db = fakeDb();
+  let clock = Date.parse('2026-12-10T03:00:00Z');
+  const calls = [];
+  const ownervista = { async create(docId) { calls.push(docId); return { bookingId: `m_${docId.slice(2, 26)}`, alimtalk: null }; }, async update() {}, async remove() {} };
+  const svc = createReservationBoardService({ db, timestamp: () => 'ts', now: () => clock,
+    naver: { day: async () => ({}), calendar: async () => ({}), cancellations: async () => ({}) }, ownervista });
+  db.store.set('reservationBoardItems/s_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', { source: 'sheet', date: '2026-12-11', name: '시트 손님', route: '전화', status: 'booked', deleted: false });
+  const first = await svc.ownervistaAutoSync();
+  assert.deepEqual([first.ran, first.done, first.remaining], [true, 1, 0]);
+  assert.deepEqual(db.store.get('reservationBoardConfig/ownervistaSync').remaining, 0);
+  clock += 15 * 60 * 1000;
+  assert.deepEqual(await svc.ownervistaAutoSync(), { ran: false }, '다 넣은 뒤에는 쉰다');
+  const { AUTO_SYNC_IDLE_MS } = require('../../reservationBoard');
+  clock += AUTO_SYNC_IDLE_MS;
+  assert.equal((await svc.ownervistaAutoSync()).ran, true, '6시간 뒤에는 다시 센다');
+  assert.equal(calls.length, 1);
+});
+
+test('index.js: 저절로 넣기는 15분마다, 오너비스타 열쇠만 묶고 예약장과 같은 서비스를 쓴다', () => {
+  const index = fs.readFileSync(path.join(__dirname, '../../index.js'), 'utf8');
+  assert.match(index, /exports\.reservationBoardOwnervistaSync = onSchedule\(\{ region: 'asia-northeast3', schedule: 'every 15 minutes', timeZone: 'Asia\/Seoul',\s+maxInstances: 1, timeoutSeconds: 120, secrets: \[ownervistaBookingsToken\] \}/);
+  assert.match(index, /const result = await boardService\.ownervistaAutoSync\(\);/);
+  assert.match(index, /createReservationBoardHandler\(\{\n  service: boardService,/);
+  const claude = fs.readFileSync(path.join(__dirname, '../../../CLAUDE.md'), 'utf8');
+  assert.ok(claude.includes('functions:reservationBoardApi,functions:reservationBoardOwnervistaSync'), 'CLAUDE.md 배포 표');
+});

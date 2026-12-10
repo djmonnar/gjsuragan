@@ -168,6 +168,9 @@
 - **한 번에 넣기(관리자)**: 매장 관리 → 돌담명가 예약 → 직원 공용 예약장 칸의 「N건 오너비스타에 넣기」(`adminOwnervista`, 관리자 로그인).
   오늘 이후·안 지운·네이버가 아닌 예약 중 오너비스타 번호가 없는 것을 날짜순으로 넣는다. 알림톡은 보내지 않는다(처음 등록 때 골랐다가 못 간 것만 그 뜻대로).
   함수 시간 안에 끝나게 한 번에 75초·80건까지 하고 남은 수를 알려 준다. 지난 예약은 넣지 않는다(고쳐서 저장하면 그때 넘어간다).
+- **저절로 넣기**: `reservationBoardOwnervistaSync`(Cloud Scheduler, 15분마다)가 같은 일을 한다. 남은 것이 0이면 6시간 동안은 세지도 않는다
+  (새 예약은 저장할 때 들어가고, 끊긴 것은 읽을 때 다시 붙는다). 결과는 `reservationBoardConfig/ownervistaSync`(언제·넣은 수·못 넣은 수·남은 수)와
+  함수 로그. 열쇠는 `OWNERVISTA_BOOKINGS_TOKEN` 하나만 묶는다. 배포: `functions:reservationBoardApi,functions:reservationBoardOwnervistaSync`.
 - **확정 알림톡**: 새 예약 창의 「📱 손님에게 예약 확정 알림톡 보내기」(처음부터 켜짐)를 켠 채 등록하면, 오너비스타가 **네이버예약 자동알림의 「확정」 문구**로
   손님 휴대폰에 한 번 보낸다(예약마다 한 번, 보내는 열쇠 `board-{오너비스타 예약번호}`). 휴대폰 번호가 없거나, 취소 상태거나, 지난 예약이거나,
   그 「확정」 알림이 꺼져 있으면 보내지 않고 까닭을 돌려준다. 결과는 예약 문서 `ownervista.alimtalk` 에 남고 카드에 「💬 알림톡」, 등록 알림에 까닭이 보인다.
@@ -234,7 +237,7 @@ gviz 는 숫자 칸의 글자 값(예: 인원 `15+@`)을 버린다. 그런 줄�
 ## 배포
 
 1. 오너비스타(jit-pro)에 `cancellations` 경로를 배포한다. 없으면 취소 경고만 빠진다.
-2. Deploy Functions → `functions:reservationBoardApi` (처음 한 번은 이 함수가 새로 생긴다). 💰 장부의 사진 읽기 때문에 이 함수도
+2. Deploy Functions → `functions:reservationBoardApi,functions:reservationBoardOwnervistaSync` (처음 한 번은 이 함수가 새로 생긴다). 💰 장부의 사진 읽기 때문에 이 함수도
    `GEMINI_API_KEY` 를 쓴다. 키와 읽기 권한은 `geminiApi` 때 이미 만들었으므로 따로 할 일은 없다(`docs/gemini.md`).
 3. 프론트는 머지하면 GitHub Pages 로 나간다.
 4. 매장 관리 → 돌담명가 예약 → **공유 링크 만들기** → **링크 복사** → 직원 단톡방.
