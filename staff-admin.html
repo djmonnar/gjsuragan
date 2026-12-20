@@ -13,6 +13,57 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
   <link rel="stylesheet" href="./assets/css/attendance.css?v=20261002-daily-once">
   <link rel="stylesheet" href="./assets/css/staff-admin.css?v=20261121-board">
+  <script>
+  // 화면이 「준비하고 있습니다」에서 멈추면 12초 뒤 까닭을 보인다(2026-12-20, 다른 PC 에서 멈춘 일).
+  // 오래된 브라우저에서도 돌게 이 칸만 옛 문법(ES5)으로 쓴다. 매장 관리 코드는 최신 문법이라 그런 브라우저에서는 아예 시작하지 못한다.
+  (function () {
+    var firstError = '';
+    window.addEventListener('error', function (event) {
+      if (firstError) return;
+      var src = event.target && event.target.src;
+      firstError = String(src ? '못 불러옴: ' + src : (event.message || '')).slice(0, 160);
+    }, true);
+    function browserName() {
+      var ua = navigator.userAgent, m;
+      if ((m = ua.match(/Edg\/(\d+)/))) return '엣지 ' + m[1];
+      if ((m = ua.match(/Whale\/(\d+)/))) return '웨일 ' + m[1];
+      if ((m = ua.match(/Chrome\/(\d+)/))) return '크롬 ' + m[1];
+      if ((m = ua.match(/Firefox\/(\d+)/))) return '파이어폭스 ' + m[1];
+      if (/Trident|MSIE/.test(ua)) return '인터넷 익스플로러';
+      if ((m = ua.match(/Version\/(\d+).*Safari/))) return '사파리 ' + m[1];
+      return ua.slice(0, 60);
+    }
+    setTimeout(function () {
+      var box = document.getElementById('staff-loading');
+      if (!box || box.hidden) return;
+      var modern = true;
+      try { new Function('var a = {}; return a?.b ?? 1;'); } catch (e) { modern = false; }
+      var reason = !modern ? '이 브라우저는 너무 오래돼 매장 관리 화면을 열 수 없습니다. 크롬이나 엣지 최신 버전으로 열어 주세요.'
+        : typeof window.firebase === 'undefined' ? '로그인 도구(www.gstatic.com)를 불러오지 못했습니다. 인터넷이 느리거나, 이 컴퓨터의 보안 프로그램·광고 차단·회사 방화벽이 막고 있을 수 있습니다. 다른 인터넷(휴대폰 핫스팟 등)으로 열어 보면 어느 쪽인지 알 수 있습니다.'
+        : '로그인 상태를 읽다가 멈췄습니다. 이 사이트 창·탭을 모두 닫고 브라우저를 완전히 껐다가 다시 열어 주세요. 그래도 안 되면 컴퓨터를 다시 켜 주세요.';
+      box.innerHTML = '';
+      box.className = 'staff-loading is-stuck';
+      var card = document.createElement('div');
+      card.style.cssText = 'max-width:460px;padding:24px;text-align:left;line-height:1.6;color:#3d332d';
+      var title = document.createElement('p');
+      title.style.cssText = 'font-weight:800;font-size:16px;margin:0 0 8px';
+      title.textContent = '매장 관리 화면을 열지 못했습니다';
+      var text = document.createElement('p');
+      text.style.cssText = 'margin:0 0 12px;font-size:14px';
+      text.textContent = reason;
+      var retry = document.createElement('button');
+      retry.type = 'button';
+      retry.style.cssText = 'min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid #703d2e;background:#703d2e;color:#fff;font-weight:700;cursor:pointer';
+      retry.textContent = '다시 열기';
+      retry.onclick = function () { location.reload(); };
+      var info = document.createElement('p');
+      info.style.cssText = 'margin:12px 0 0;font-size:12px;color:#81756c;word-break:break-all';
+      info.textContent = '브라우저: ' + browserName() + (firstError ? ' · ' + firstError : '') + ' — 안 되면 이 화면을 찍어 보내 주세요.';
+      card.appendChild(title); card.appendChild(text); card.appendChild(retry); card.appendChild(info);
+      box.appendChild(card);
+    }, 12000);
+  })();
+  </script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js" defer></script>
   <script src="./assets/js/attendance-ui.js?v=20260910-calendar" defer></script>
@@ -20,7 +71,7 @@
   <script src="./assets/js/attendance-booking-form.js?v=20260910" defer></script>
   <script src="./assets/js/attendance-bookings-admin.js?v=20260910-calendar" defer></script>
   <script src="./assets/js/reservation-board-admin.js?v=20261210-ovauto" defer></script>
-  <script src="./assets/js/staff-manual.js?v=20261210-ovauto" defer></script>
+  <script src="./assets/js/staff-manual.js?v=20261220-stuck2" defer></script>
   <script src="./assets/js/staff-admin.js?v=20261121-board" defer></script>
 </head>
 <body class="staff-app">
