@@ -574,3 +574,21 @@ test('다른 매장 추가 근무 안내의 예시 금액이 실제 계산과 �
   assert.match(html, /따로 설정하지 않아도 <b>두 매장 태블릿에 모두<\/b>/);
   assert.match(html, /초과 시급이 비어 있으면<\/b> 다른 매장 출근이 막히니/);
 });
+
+// 매장 관리가 「준비하고 있습니다」에서 멈추면(로그인 도구를 못 불러옴·오래된 브라우저) 까닭을 보이는 칸(staff-admin.html).
+test('매장 관리 멈춤 안내: 옛 문법으로만 쓰고, 매뉴얼의 기다리는 초는 코드와 같다', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '../../../staff-admin.html'), 'utf8');
+  const start = html.indexOf('<script>\n  // 화면이 「준비하고 있습니다」에서 멈추면');
+  assert.ok(start > 0 && start < html.indexOf('firebase-app-compat.js'), '로그인 도구보다 먼저 실린다');
+  const script = html.slice(start + '<script>'.length, html.indexOf('</script>', start));
+  // 오래된 브라우저에서도 이 칸은 돌아야 한다: 화살표 함수·let/const·템플릿 문자열·?.(문자열 속 검사 하나 빼고)를 쓰지 않는다.
+  const code = script.replace(/new Function\('[^']*'\)/, '').replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /=>|\blet\b|\bconst\b|`|\?\.|\?\?/);
+  new (require('node:vm').Script)(script);
+  const seconds = Number(/}, (\d+)000\);\n  }\)\(\);/.exec(script)?.[1]);
+  assert.equal(seconds, 12);
+  const manual = fs.readFileSync(path.join(__dirname, '../../../assets/js/staff-manual.js'), 'utf8');
+  assert.ok(manual.includes(`<b>${seconds}초</b> 뒤 화면에 까닭과 브라우저 이름이 뜹니다`));
+});
