@@ -40,7 +40,7 @@
       try { new Function('var a = {}; return a?.b ?? 1;'); } catch (e) { modern = false; }
       var reason = !modern ? '이 브라우저는 너무 오래돼 매장 관리 화면을 열 수 없습니다. 크롬이나 엣지 최신 버전으로 열어 주세요.'
         : typeof window.firebase === 'undefined' ? '로그인 도구(www.gstatic.com)를 불러오지 못했습니다. 인터넷이 느리거나, 이 컴퓨터의 보안 프로그램·광고 차단·회사 방화벽이 막고 있을 수 있습니다. 다른 인터넷(휴대폰 핫스팟 등)으로 열어 보면 어느 쪽인지 알 수 있습니다.'
-        : '화면을 여는 데 문제가 생겼습니다. Ctrl + F5 로 새로고침해 주세요.';
+        : '로그인 상태를 읽다가 멈췄습니다. 이 사이트 창·탭을 모두 닫고 브라우저를 완전히 껐다가 다시 열어 주세요. 그래도 안 되면 컴퓨터를 다시 켜 주세요.';
       box.innerHTML = '';
       box.className = 'staff-loading is-stuck';
       var card = document.createElement('div');
@@ -71,7 +71,7 @@
   <script src="./assets/js/attendance-booking-form.js?v=20260910" defer></script>
   <script src="./assets/js/attendance-bookings-admin.js?v=20260910-calendar" defer></script>
   <script src="./assets/js/reservation-board-admin.js?v=20261210-ovauto" defer></script>
-  <script src="./assets/js/staff-manual.js?v=20261220-stuck" defer></script>
+  <script src="./assets/js/staff-manual.js?v=20261220-stuck2" defer></script>
   <script src="./assets/js/staff-admin.js?v=20261121-board" defer></script>
 </head>
 <body class="staff-app">
