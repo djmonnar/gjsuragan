@@ -218,6 +218,7 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .ip-result{font-size:12px;font-weight:700;line-height:1.5;}
 .ip-result.is-error{color:#DC2626;}
 .ip-result.is-done{color:#047857;}
+.ip-result.is-hint{color:#3730A3;background:#EEF2FF;border-radius:8px;padding:5px 8px;margin-top:4px;}
 .ip-result button{margin-left:6px;border:1px solid #D1D5DB;background:#fff;border-radius:8px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;}
 .ip-hidden-opt{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#374151;margin-right:auto;}
 .ip-hidden-opt input{width:18px;height:18px;}
@@ -3805,6 +3806,19 @@ function imwebPrefixCount(name){
   while(String(name || '').charAt(count) === IMWEB_ORDER_PREFIX) count++;
   return count;
 }
+// 숨김 상품 줄의 안내 한 줄. 이미 올라간 날짜는 체크가 막혀 있어 「선택이 안 된다」고 헷갈리기 쉽다.
+function imwebHiddenHint(item){
+  const own = item.own;
+  let text = '';
+  if(own){
+    if(own.status === 'nosale') text = own.pricesOk
+      ? '이미 올라가 있어요. 숨김이라 손님에게 안 보여요. 보이게 하려면 [판매 시작]을 누르세요(다시 올릴 필요 없음).'
+      : '이미 올라가 있지만 옵션 가격이 확인되지 않아 숨겨 두었어요. 아임웹에서 옵션 가격을 확인한 뒤 판매중으로 바꿔 주세요.';
+  } else if(item.existing.length && item.existing.every(p=>p.status === 'nosale')){
+    text = '이미 올라가 있어요. 숨김이라 손님에게 안 보여요. 보이게 하려면 아임웹에서 판매중으로 바꿔 주세요.';
+  }
+  return text ? '<div class="ip-result is-hint">' + escapeHtml(text) + '</div>' : '';
+}
 // 이 화면에서 만든 상품: [판매 시작]·[숨기기], 식단이 바뀌었으면 [이미지 다시 올리기]
 function imwebOwnActions(item, index){
   const own = item.own;
@@ -3847,6 +3861,7 @@ function renderImwebProductList(){
         result = '<div class="ip-result is-done">✅ 만들었어요 · 상품번호 ' + item.result.prodNo + ' ' + imwebStatusTag(item.own ? item.own.status : item.result.status) +
           imwebOwnActions(item, index) + '</div>' + warn;
       }
+      if(item.state !== 'sending' && !item.result?.skipped && (item.own || (item.existing.length && !item.result))) result += imwebHiddenHint(item);
       if(item.note) result += '<div class="ip-result is-done">' + escapeHtml(item.note) + '</div>';
       if(item.error) result += '<div class="ip-result is-error">⚠️ ' + escapeHtml(item.error) + '</div>';
       const cls = 'ip-row' + (index === imwebPreviewIndex ? ' on' : '') + (!editable && !item.result && !item.own ? ' off' : '');

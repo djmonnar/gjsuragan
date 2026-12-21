@@ -347,6 +347,15 @@ test('index.js: imwebAppSweep 은 매일 낮 12시 10분(한국 시간), 같은 
   assert.ok(doc.includes(`${P.ORDER_PREFIX_MAX}개까지`) && doc.includes(`U+${P.ORDER_PREFIX.codePointAt(0).toString(16).toUpperCase()}`), '빈 글자 종류·개수');
 });
 
+test('편집기: 숨김으로 올려 둔 날짜 줄에 「이미 올라가 있어요 … [판매 시작]」 안내, 매뉴얼에도 같은 말', () => {
+  const editor = fs.readFileSync(path.join(__dirname, '../../../editor.html'), 'utf8');
+  const manual = fs.readFileSync(path.join(__dirname, '../../../imwebmanual.html'), 'utf8');
+  const hint = '이미 올라가 있어요. 숨김이라 손님에게 안 보여요';
+  assert.ok(editor.includes(`${hint}. 보이게 하려면 [판매 시작]을 누르세요(다시 올릴 필요 없음).`));
+  assert.match(editor, /result \+= imwebHiddenHint\(item\);/);
+  assert.ok(manual.includes(`「${hint}」`) && manual.includes('<b>[판매 시작]</b>을 누르세요'));
+});
+
 // 9월 → 10월처럼 이름순이 뒤집히는 자리: 지금 팔고 있는 상품을 보고 이름 앞에 빈 글자를 붙인다(손으로 하던 U+3164).
 const named = (date, prefix = 0) => ({ date, name: P.ORDER_PREFIX.repeat(prefix) + P.productName(date, nextDay(date)) });
 test('이름순 맞추기: 9월을 팔고 있으면 10월 앞에 빈 글자, 그 뒤로도 이어 붙이고, 비면 다시 뺀다', () => {
