@@ -212,6 +212,7 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .ip-tag.is-sale{background:#DCFCE7;color:#166534;}
 .ip-tag.is-hidden{background:#E0E7FF;color:#3730A3;}
 .ip-tag.is-error{background:#FEE2E2;color:#B91C1C;}
+.ip-tag.is-holiday{background:#FFF7ED;color:#9A3412;}
 .ip-name{width:100%;padding:7px 9px;border:1px solid #D1D5DB;border-radius:8px;font-family:inherit;font-size:13px;font-weight:700;background:#fff;}
 .ip-name:disabled{background:#F3F4F6;color:#6B7280;}
 .ip-main small{font-size:11px;color:#6B7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -1028,7 +1029,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <button class="mx" onclick="closeImwebProductModal()">✕</button>
     </div>
     <div class="mb">
-      <div class="mini-help" style="margin:0 0 10px;">식단표의 날짜마다 1회주문 상품을 하나씩 만듭니다. 이미지는 🖼 메뉴 이미지와 같은 그림이고, 판매는 올리는 즉시 시작해 상품 날짜 하루 전 낮 12시에 끝나고, 끝난 뒤에도 1주일 동안은 보이기만 하다가(주문은 안 받음) 숨겨집니다. 이미 있는 날짜는 만들지 않습니다. 주문 마감이 지난 날짜는 직접 체크하면 판매가 끝난 채로 올라가 보이기만 합니다.</div>
+      <div class="mini-help" style="margin:0 0 10px;">식단표의 날짜마다 1회주문 상품을 하나씩 만듭니다. 이미지는 🖼 메뉴 이미지와 같은 그림이고, 판매는 올리는 즉시 시작해 상품 날짜 하루 전 낮 12시에 끝나고, 끝난 뒤에도 1주일 동안은 보이기만 하다가(주문은 안 받음) 숨겨집니다. 이미 있는 날짜는 만들지 않습니다. 주문 마감이 지난 날짜는 직접 체크하면 판매가 끝난 채로 올라가 보이기만 합니다. 달력에 휴무 카드가 있는 날(성탄절 등)은 「휴무 안내」로 올라가 휴무 그림이 보이고 주문은 받지 않습니다.</div>
       <div id="ip-info" class="ip-info">아임웹 상품을 확인하는 중…</div>
       <div id="ip-ended" class="ip-warn" hidden></div>
       <div id="ip-order" class="ip-warn" hidden></div>
@@ -1114,7 +1115,7 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="./assets/js/gemini-proxy.js?v=20261202-gemini"></script>
-<script src="./assets/js/menu-image.js?v=20261203-editor"></script>
+<script src="./assets/js/menu-image.js?v=20261221-holiday"></script>
 <script src="./assets/js/weekly-menu.js?v=20261203-weekly"></script>
 <script>
 const IC = {
@@ -2624,7 +2625,8 @@ function buildHolidayCard(dt, labelOverride){
       </div>
     </div>`;
 }
-function buildMonthCards(monthObj){
+// 한 달 달력 칸(월~금): 식단 칸(entry), 휴무 칸(closedLabel), 빈 칸. 미리보기와 1회주문 「휴무 안내」가 같이 쓴다.
+function monthGridCells(monthObj){
   const valid = (monthObj.menuData || []).filter(entry=>!shouldSkipMenuEntry(entry, monthObj.year, monthObj.month));
   // 휴무로 걸러낸 항목(여름휴가 등)은 날짜별 라벨로 남겨 휴무 카드로 그린다
   const closedLabels = new Map();
@@ -2636,23 +2638,26 @@ function buildMonthCards(monthObj){
   });
   const parsedItems = valid.map(entry=>({entry, parsed:parseDateParts(entry.date, monthObj.year, monthObj.month)})).filter(item=>item.parsed);
   const unparsed = valid.filter(entry=>!parseDateParts(entry.date, monthObj.year, monthObj.month));
-  if(!parsedItems.length){
-    return unparsed.map(buildMenuCard).join('');
-  }
+  if(!parsedItems.length) return {cells:[], unparsed};
   parsedItems.sort((a,b)=>a.parsed.date - b.parsed.date);
   const byDate = new Map(parsedItems.map(item=>[getParsedDateKey(item.parsed), item.entry]));
   const start = getCalendarGridStart(parsedItems[0].parsed.date);
   const end = gridEndWithClosedDays(parsedItems[parsedItems.length - 1].parsed.date, dt=>closedLabels.has(getDateKey(dt)) || isBusinessClosedDate(dt));
-  let html = '';
+  const cells = [];
   for(let cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate()+1)){
     if(!isWeekdayDate(cursor)) continue;
-    const entry = byDate.get(getDateKey(cursor));
-    const closedLabel = closedLabels.get(getDateKey(cursor))
-      || (isBusinessClosedDate(cursor) ? getBusinessClosedName(cursor) : '');
-    html += entry ? buildMenuCard(entry) : (closedLabel ? buildHolidayCard(cursor, closedLabel) : '<div class="ksura-dummy"></div>');
+    const entry = byDate.get(getDateKey(cursor)) || null;
+    const closedLabel = entry ? '' : (closedLabels.get(getDateKey(cursor))
+      || (isBusinessClosedDate(cursor) ? getBusinessClosedName(cursor) : ''));
+    cells.push({date:new Date(cursor), entry, closedLabel});
   }
-  html += unparsed.map(buildMenuCard).join('');
-  return html;
+  return {cells, unparsed};
+}
+function buildMonthCards(monthObj){
+  const grid = monthGridCells(monthObj);
+  return grid.cells.map(cell=>cell.entry ? buildMenuCard(cell.entry)
+    : (cell.closedLabel ? buildHolidayCard(cell.date, cell.closedLabel) : '<div class="ksura-dummy"></div>')).join('')
+    + grid.unparsed.map(buildMenuCard).join('');
 }
 
 function isAiTabActive(){
@@ -3676,7 +3681,7 @@ async function shareMenuImages(){
 // 관리자 로그인 토큰이 있어야 열린다(docs/imweb-app.md).
 const IMWEB_APP_URL = 'https://asia-northeast3-gjsuragan-60505.cloudfunctions.net/imwebAppApi';
 const IMWEB_HIDDEN_KEY = 'gjs-imweb-product-hidden';
-const IMWEB_STATUS_KO = {sale:'판매중', nosale:'숨김', soldout:'품절'};
+const IMWEB_STATUS_KO = {sale:'판매중', nosale:'숨김', soldout:'품절(보이는 중)'};
 const IMWEB_ORDER_PREFIX = 'ㅤ';
 let imwebItems = [];
 let imwebEnded = [];
@@ -3695,9 +3700,10 @@ async function imwebPost(route, body){
 }
 // 올릴 때의 식단 글자. 나중에 식단을 고쳤는지 이것으로 본다.
 function imwebMenuText(menu){
-  return JSON.stringify({date:menu.date, delivery:menu.delivery, main1:menu.main1, main2:menu.main2, sides:menu.sides, bottom:menu.bottom});
+  return JSON.stringify({date:menu.date, delivery:menu.delivery, main1:menu.main1, main2:menu.main2, sides:menu.sides, bottom:menu.bottom, holiday:menu.holiday || undefined});
 }
-// 오늘 이후 식단(모든 달). 휴무일·공휴일 칸은 뺀다. 도착일이 날짜보다 앞이면(12/31 → 1/1) 다음 해로 읽는다.
+// 오늘 이후 식단(모든 달). 도착일이 날짜보다 앞이면(12/31 → 1/1) 다음 해로 읽는다.
+// 달력에 휴무 카드가 그려지는 날(12/25 성탄절 등)은 「휴무 안내」 줄로 넣는다(휴무 그림, 주문 안 받음).
 function imwebEntries(){
   const today = new Date(); today.setHours(0,0,0,0);
   const seen = new Set();
@@ -3713,8 +3719,18 @@ function imwebEntries(){
       if(arrival && arrival.date <= parsed.date) arrival = parseDateParts(entry.arrival, parsed.year + 1, parsed.month);
       if(!arrival){ const next = new Date(parsed.date.getTime()); next.setDate(next.getDate() + 1); arrival = {date:next}; }
       seen.add(key);
-      out.push({entry, menu:GjsMenuImage.fromEntry(entry), date:key, arrival:getDateKey(arrival.date), name:'', prefix:0, conflict:false,
+      out.push({entry, menu:GjsMenuImage.fromEntry(entry), date:key, arrival:getDateKey(arrival.date), holiday:'', name:'', prefix:0, conflict:false,
         closed:false, tooEarly:false, existing:[], own:null, checked:false, state:'', result:null, error:''});
+    }
+  }
+  for(const month of state.months){
+    for(const cell of monthGridCells(month).cells){
+      if(cell.entry || !cell.closedLabel || cell.date < today) continue;
+      const key = getDateKey(cell.date);
+      if(seen.has(key)) continue;
+      seen.add(key);
+      out.push({entry:null, menu:GjsMenuImage.holidayMenu(formatDateObj(cell.date), cell.closedLabel), date:key, arrival:'', holiday:cell.closedLabel, name:'',
+        prefix:0, conflict:false, closed:false, tooEarly:false, existing:[], own:null, checked:false, state:'', result:null, error:''});
     }
   }
   return out.sort((a, b)=>a.date.localeCompare(b.date)).slice(0, 31);
@@ -3740,7 +3756,7 @@ async function openImwebProductModal(){
   GjsMenuImage.ensureFonts().then(renderImwebPreview);
   if(!imwebItems.length){ info.textContent = '오늘 이후 식단이 없습니다. 식단을 먼저 넣어 주세요.'; return; }
   try{
-    const view = await imwebPost('/products/preview', {items:imwebItems.map(item=>({date:item.date, arrival:item.arrival}))});
+    const view = await imwebPost('/products/preview', {items:imwebItems.map(item=>(item.holiday ? {date:item.date, holiday:item.holiday} : {date:item.date, arrival:item.arrival}))});
     const byDate = new Map((view.items || []).map(row=>[row.date, row]));
     imwebItems.forEach(item=>{
       const row = byDate.get(item.date) || {};
@@ -3753,7 +3769,7 @@ async function openImwebProductModal(){
       item.existing = row.existing || [];
       item.error = row.error || '';
       const own = item.existing.find(p=>p.own);
-      item.own = own ? {prodNo:own.prodNo, status:own.status, pricesOk:own.pricesOk === true, menuText:own.menuText || ''} : null;
+      item.own = own ? {prodNo:own.prodNo, status:own.status, pricesOk:own.pricesOk === true, menuText:own.menuText || '', holiday:own.holiday || item.holiday} : null;
       // 마감이 지난 날짜는 직접 체크해야 올라간다(올리면 보이기만 하고 주문은 안 받는다).
       item.checked = imwebEditable(item) && !item.closed;
     });
@@ -3765,7 +3781,8 @@ async function openImwebProductModal(){
     const won = n=>Number(n || 0).toLocaleString('ko-KR');
     info.innerHTML = '<b>1회주문</b> · 판매가 ' + won(view.price) + '원 · 옵션 ' +
       (view.options || []).map(option=>escapeHtml(option.name) + ' ' + won(option.price) + '원').join(' / ') +
-      '<br>판매기간: 올리는 즉시 ~ 상품 날짜 하루 전 낮 12시. 끝난 뒤 1주일은 보이기만 하고 그다음 숨깁니다. 다음 달 상품까지만 올립니다.' + imwebSweepLine();
+      '<br>판매기간: 올리는 즉시 ~ 상품 날짜 하루 전 낮 12시. 끝난 뒤 1주일은 보이기만 하고 그다음 숨깁니다. 다음 달 상품까지만 올립니다.' +
+      '<br>휴무일(🎄 성탄절 등)은 「휴무 안내」로 올라갑니다: 휴무 그림, 옵션 없이, 보여도 품절이라 주문은 안 받습니다.' + imwebSweepLine();
   }catch(err){
     info.innerHTML = '<span style="color:#DC2626;font-weight:800;">' + escapeHtml(err.message || String(err)) + '</span>';
     imwebItems.forEach(item=>{ item.checked = false; });
@@ -3810,7 +3827,9 @@ function imwebPrefixCount(name){
 function imwebHiddenHint(item){
   const own = item.own;
   let text = '';
-  if(own){
+  if(own && own.holiday){
+    if(own.status === 'nosale') text = '이미 올라가 있어요. 숨김이라 손님에게 안 보여요. 보이게 하려면 [보이기]를 누르세요(품절로 보여 주문은 안 받아요).';
+  } else if(own){
     if(own.status === 'nosale') text = own.pricesOk
       ? '이미 올라가 있어요. 숨김이라 손님에게 안 보여요. 보이게 하려면 [판매 시작]을 누르세요(다시 올릴 필요 없음).'
       : '이미 올라가 있지만 옵션 가격이 확인되지 않아 숨겨 두었어요. 아임웹에서 옵션 가격을 확인한 뒤 판매중으로 바꿔 주세요.';
@@ -3824,8 +3843,14 @@ function imwebOwnActions(item, index){
   const own = item.own;
   if(!own) return '';
   let html = '';
-  if(own.status === 'nosale' && own.pricesOk) html += '<button type="button" onclick="event.stopPropagation();setImwebProductStatus(' + index + ',\'sale\')">판매 시작</button>';
-  if(own.status === 'sale') html += '<button type="button" onclick="event.stopPropagation();setImwebProductStatus(' + index + ',\'nosale\')">숨기기</button>';
+  if(own.holiday){
+    // 휴무 안내: 보이기 = 품절(주문 안 받음). 판매중으로는 못 바꾼다.
+    if(own.status === 'nosale') html += '<button type="button" onclick="event.stopPropagation();setImwebProductStatus(' + index + ',\'soldout\')">보이기</button>';
+    if(own.status === 'soldout') html += '<button type="button" onclick="event.stopPropagation();setImwebProductStatus(' + index + ',\'nosale\')">숨기기</button>';
+  } else {
+    if(own.status === 'nosale' && own.pricesOk) html += '<button type="button" onclick="event.stopPropagation();setImwebProductStatus(' + index + ',\'sale\')">판매 시작</button>';
+    if(own.status === 'sale') html += '<button type="button" onclick="event.stopPropagation();setImwebProductStatus(' + index + ',\'nosale\')">숨기기</button>';
+  }
   const now = imwebMenuText(item.menu);
   if(own.menuText !== now){
     html += (own.menuText ? ' <span class="ip-tag is-error">식단이 바뀜</span>' : '') +
@@ -3841,7 +3866,8 @@ function renderImwebProductList(){
     list.innerHTML = imwebItems.map((item, index)=>{
       const editable = imwebEditable(item);
       let tags = '';
-      if(item.closed) tags += '<span class="ip-tag">주문 마감 지남 · 올리면 보이기만</span>';
+      if(item.holiday) tags += '<span class="ip-tag is-holiday">휴무 안내 · 주문 안 받음</span>';
+      else if(item.closed) tags += '<span class="ip-tag">주문 마감 지남 · 올리면 보이기만</span>';
       else if(item.tooEarly) tags += '<span class="ip-tag">다음 달 상품까지만</span>';
       else if(item.salesEnd) tags += '<span class="ip-tag">마감 ' + escapeHtml(imwebKstLabel(Date.parse(item.salesEnd))) + '</span>';
       const prefix = editable ? imwebPrefixCount(item.name) : 0;
@@ -3870,7 +3896,7 @@ function renderImwebProductList(){
         '<div class="ip-main"><div class="ip-head"><b>' + escapeHtml(item.menu.date) + '</b>' + tags + '</div>' +
         '<input class="ip-name" lang="ko" value="' + escapeHtml(item.name || item.existing[0]?.name || '') + '"' + (editable ? '' : ' disabled') +
         ' onclick="event.stopPropagation()" oninput="renameImwebProduct(' + index + ', this.value)">' +
-        '<small>' + escapeHtml([item.menu.main1, item.menu.main2].filter(Boolean).join(' · ')) + '</small>' + result + '</div></div>';
+        '<small>' + escapeHtml(item.holiday ? '휴무 그림으로 올립니다' : [item.menu.main1, item.menu.main2].filter(Boolean).join(' · ')) + '</small>' + result + '</div></div>';
     }).join('');
   }
   const count = imwebItems.filter(item=>item.checked && imwebEditable(item)).length;
@@ -3938,7 +3964,7 @@ async function sendImwebProducts(){
   if(picked.some(item=>!item.name.trim())){ toast('상품 이름이 빈 날짜가 있습니다'); return; }
   const late = picked.filter(item=>item.closed);
   if(late.length && !confirm(late.map(item=>item.menu.date).join(', ') + '\n\n주문 마감이 지난 날짜입니다. 판매기간이 끝난 채로 올라가 손님에게 보이기만 하고 주문은 받지 않습니다. 1주일 뒤 저절로 숨겨집니다. 올릴까요?')) return;
-  if(!hidden && !confirm('옵션 가격을 확인한 뒤 바로 판매중으로 올립니다. 손님에게 바로 보입니다. ' + picked.length + '개를 올릴까요?')) return;
+  if(!hidden && !confirm('옵션 가격을 확인한 뒤 바로 판매중으로 올립니다(휴무 안내는 품절로). 손님에게 바로 보입니다. ' + picked.length + '개를 올릴까요?')) return;
   imwebBusy = true;
   let made = 0, failed = 0;
   try{
@@ -3949,12 +3975,15 @@ async function sendImwebProducts(){
       try{
         const image = GjsMenuImage.render(item.menu).toDataURL('image/png');
         const menu = imwebMenuText(item.menu);
-        item.result = await imwebPost('/products/create', {date:item.date, arrival:item.arrival, name:item.name, image, hidden, menu});
+        item.result = await imwebPost('/products/create', item.holiday
+          ? {date:item.date, holiday:item.holiday, name:item.name, image, hidden, menu}
+          : {date:item.date, arrival:item.arrival, name:item.name, image, hidden, menu});
         item.checked = false;
         if(!item.result.skipped){
           made++;
           if(item.result.closed) item.note = '주문 마감이 지나 보이기만 해요(주문은 안 받음)';
-          item.own = {prodNo:item.result.prodNo, status:item.result.status, pricesOk:!(item.result.warnings || []).length, menuText:menu};
+          if(item.holiday) item.note = '휴무 안내로 올렸어요(주문은 안 받음)';
+          item.own = {prodNo:item.result.prodNo, status:item.result.status, pricesOk:!(item.result.warnings || []).length, menuText:menu, holiday:item.holiday};
         }
       }catch(err){
         item.error = err.message || String(err);
@@ -3973,6 +4002,7 @@ async function setImwebProductStatus(index, status){
   const item = imwebItems[index];
   if(!item?.own?.prodNo) return;
   if(status === 'sale' && !confirm((item.name || item.existing[0]?.name || '') + '\n\n판매를 시작할까요? 손님에게 바로 보입니다.')) return;
+  if(status === 'soldout' && !confirm((item.name || item.existing[0]?.name || '') + '\n\n휴무 안내를 손님에게 보일까요? 품절로 보여 주문은 안 받습니다.')) return;
   try{
     const r = await imwebPost('/products/status', {date:item.date, prodNo:item.own.prodNo, status});
     item.own.status = r.status;

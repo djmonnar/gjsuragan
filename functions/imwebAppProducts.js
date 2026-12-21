@@ -10,6 +10,9 @@
 //           만들어져 보이기만 하고 주문은 받지 않는다(쇼핑몰이 비어 보이지 않게).
 //   - 가격  27,900원. 옵션 「선택주문 세트(3~4인분)」 A 34,900 · B 27,900 · C 41,000 (옵션 가격은 판매가와 같은 「최종 가격」으로 적는다).
 //   - 카테고리 1회주문, 재고 관리 안 함, 진열함.
+// 휴무 안내: 식단표에 휴무 카드가 그려지는 날(12/25 성탄절 등)은 「12월25일 금요일 성탄절 휴무」 상품을 휴무 그림으로 올릴 수 있다.
+// 옵션 없이 만들고, 보일 때도 「품절」이라 주문이 들어오지 않는다(판매중으로는 못 바꾼다). 판매기간·숨김은 다른 상품과 같다.
+//
 // 판매가 끝난 상품은 1주일 동안 그대로 보이게 두고(주문은 판매기간이 끝나 안 받는다), 그 뒤 매일 낮 12시 10분에 숨기고
 // 판매기간을 끈다(imwebAppSweep). 쇼핑몰에 보이는 상품이 하나도 없으면 손님이 문 닫은 줄 안다.
 //
@@ -33,6 +36,8 @@ const CLOSE_HOUR_KST = 12;
 const HIDE_AFTER_DAYS = 7;
 const KST_HOURS = 9;
 const NAME_MAX = 100;
+// 휴무 이름(「성탄절」, 「여름휴가」) 길이
+const HOLIDAY_LABEL_MAX = 20;
 const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
 // 같은 날짜 상품이 이 기간 안에 만들어져 있으면 또 만들지 않는다(작년 같은 날짜는 상관없다).
 const SAME_WINDOW_DAYS = 60;
@@ -79,6 +84,24 @@ function productName(date, arrival) {
   const pad = d.day < 10 ? ' ' : '';
   const arrivalMonth = a.month !== d.month ? `${a.month}월 ` : '';
   return `${d.month}월${pad}${d.day}일 ${WEEKDAYS[d.weekday]} (${arrivalMonth}${a.day}일 ${WEEKDAYS[a.weekday]} 배송완료)`;
+}
+
+// 휴무 안내 상품 이름: 「12월25일 금요일 성탄절 휴무」. 날짜 쓰는 법은 productName 과 같아 이름순·날짜 읽기가 그대로 맞다.
+function holidayName(date, label) {
+  const d = typeof date === 'string' ? ymd(date) : date;
+  if (!d) throw fail(400, '날짜를 읽지 못했습니다.');
+  const pad = d.day < 10 ? ' ' : '';
+  // 「임시 휴무」처럼 이미 「휴무」로 끝나면 한 번만
+  return `${d.month}월${pad}${d.day}일 ${WEEKDAYS[d.weekday]} ${/휴무$/.test(label) ? label : `${label} 휴무`}`;
+}
+
+// 편집기가 보낸 휴무 이름. 없으면 ''(보통 상품)
+function holidayInput(value) {
+  if (value === undefined || value === null || value === '' || value === false) return '';
+  const label = String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!label) return '';
+  if (label.length > HOLIDAY_LABEL_MAX) throw fail(400, `휴무 이름은 ${HOLIDAY_LABEL_MAX}자까지입니다.`);
+  return label;
 }
 
 // 판매 끝: 상품 날짜 하루 전 낮 12시(한국 시간) → ISO(UTC)
@@ -173,9 +196,10 @@ function menuTextInput(value) {
 // 편집기에서 보낸 한 날짜를 확인한다.
 function createInput(body, now) {
   const date = ymd(body?.date);
-  const arrival = ymd(body?.arrival);
+  const holiday = holidayInput(body?.holiday);
+  const arrival = holiday ? null : ymd(body?.arrival);
   if (!date) throw fail(400, '상품 날짜가 올바르지 않습니다.');
-  if (!arrival || arrival.utc <= date.utc || arrival.utc - date.utc > 7 * DAY_MS) throw fail(400, '배송 날짜가 올바르지 않습니다. 식단표의 도착일을 확인해 주세요.');
+  if (!holiday && (!arrival || arrival.utc <= date.utc || arrival.utc - date.utc > 7 * DAY_MS)) throw fail(400, '배송 날짜가 올바르지 않습니다. 식단표의 도착일을 확인해 주세요.');
   const name = String(body?.name ?? '').replace(/[\r\n\t]/g, ' ');
   if (!name.trim()) throw fail(400, '상품 이름이 비어 있습니다.');
   if (name.length > NAME_MAX) throw fail(400, `상품 이름은 ${NAME_MAX}자까지입니다.`);
@@ -186,7 +210,9 @@ function createInput(body, now) {
   // 주문 마감이 지났으면 판매기간이 이미 끝난 채로 만든다(마감 하루 전 ~ 마감). 보이기만 하고 주문은 안 받는다.
   const closed = Date.parse(end) <= now;
   const salesStart = new Date(closed ? Date.parse(end) - DAY_MS : now).toISOString();
-  return { date, arrival, name, status: body?.hidden === false ? 'sale' : 'nosale', salesStart, salesEnd: end, closed, image,
+  // 휴무 안내는 보이게 올려도 「품절」(주문 안 받음)
+  const shown = holiday ? 'soldout' : 'sale';
+  return { date, arrival, name, holiday, status: body?.hidden === false ? shown : 'nosale', salesStart, salesEnd: end, closed: !holiday && closed, image,
     menuText: menuTextInput(body?.menu) };
 }
 
@@ -247,8 +273,9 @@ function createFields({ unitCode, categoryCode, item, template }) {
     productPriceInfo: [{ unitCode, price: PRICE, originalPrice: 0 }],
     productDiscountInfo: [{ unitCode, ...discountFrom(template) }],
     productExhibitionInfo: [{ unitCode, isDisplay: 'Y' }],
-    productOptionInfo: { optionMixType: 'SINGLE', optionList: [{ type: 'default', isRequire: 'Y',
-      optionData: [{ unitCode, name: OPTION_NAME, valueList: OPTION_VALUES.map(option => ({ valueName: option.name })) }] }] },
+    // 휴무 안내는 옵션 없이(고를 세트가 없다)
+    ...(item.holiday ? {} : { productOptionInfo: { optionMixType: 'SINGLE', optionList: [{ type: 'default', isRequire: 'Y',
+      optionData: [{ unitCode, name: OPTION_NAME, valueList: OPTION_VALUES.map(option => ({ valueName: option.name })) }] }] } }),
   });
 }
 
@@ -327,27 +354,32 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     const products = await recent(ctx);
     const at = now();
     const active = activeProducts(products, at);
-    const parsed = raws.map(raw => ({ raw, date: ymd(raw?.date), arrival: ymd(raw?.arrival) }));
+    const parsed = raws.map(raw => {
+      let holiday = '';
+      try { holiday = holidayInput(raw?.holiday); } catch (_) { holiday = ''; }
+      return { raw, holiday, date: ymd(raw?.date), arrival: holiday ? null : ymd(raw?.arrival) };
+    });
     const records = new Map(await Promise.all(parsed.filter(row => row.date).map(async row => [row.date.key, await records_().doc(row.date.key).get()])));
     // 앞 날짜부터 이름을 정한다. 같이 올릴 앞 날짜의 이름도 「팔고 있는 상품」처럼 본다.
     const planned = [];
-    const items = parsed.sort((a, b) => String(a.date?.key || '').localeCompare(String(b.date?.key || ''))).map(({ raw, date, arrival }) => {
-      if (!date || !arrival) return { date: String(raw?.date || ''), error: '날짜를 읽지 못했습니다.' };
+    const items = parsed.sort((a, b) => String(a.date?.key || '').localeCompare(String(b.date?.key || ''))).map(({ raw, holiday, date, arrival }) => {
+      if (!date || (!holiday && !arrival)) return { date: String(raw?.date || ''), error: '날짜를 읽지 못했습니다.' };
       const end = saleEnd(date);
       const record = records.get(date.key);
       const existing = sameDay(products, date).map(product => {
         const view = productView(product);
         const own = record?.exists && Number(record.get('prodNo')) === view.prodNo;
-        return own ? { ...view, own: true, pricesOk: record.get('pricesOk') === true, menuText: String(record.get('menuText') || '') } : view;
+        return own ? { ...view, own: true, pricesOk: record.get('pricesOk') === true, menuText: String(record.get('menuText') || ''), holiday: String(record.get('holiday') || '') } : view;
       });
-      const closed = Date.parse(end) <= at;
+      // 휴무 안내는 주문을 받지 않으므로 「마감 지남」이 없다
+      const closed = !holiday && Date.parse(end) <= at;
       const tooEarly = monthsAhead(date, at) > AHEAD_MONTHS_MAX;
-      let name = productName(date, arrival), prefix = 0, conflict = false;
+      let name = holiday ? holidayName(date, holiday) : productName(date, arrival), prefix = 0, conflict = false;
       if (!tooEarly && !existing.length) {
         ({ name, prefix, conflict } = orderedName(name, date, [...active.filter(other => other.date !== date.key), ...planned]));
         planned.push({ date: date.key, name });
       }
-      return { date: date.key, arrival: arrival.key, name, prefix, conflict, salesEnd: end, closed, tooEarly, existing };
+      return { date: date.key, arrival: arrival ? arrival.key : '', holiday, name, prefix, conflict, salesEnd: end, closed, tooEarly, existing };
     });
     return {
       items, active: active.map(({ date, name }) => ({ date, name })),
@@ -368,7 +400,8 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     const products = await recent(ctx);
     const same = sameDay(products, item.date);
     if (same.length) return { ok: true, skipped: true, date: item.date.key, existing: same.map(productView) };
-    await lockRef.set({ state: 'creating', date: item.date.key, name: item.name, startedAt: now(), by: String(actor || ''), menuText: item.menuText, updatedAt: timestamp() });
+    await lockRef.set({ state: 'creating', date: item.date.key, name: item.name, holiday: item.holiday, startedAt: now(), by: String(actor || ''), menuText: item.menuText,
+      updatedAt: timestamp() });
     try {
       const base = await template(ctx, products);
       const form = new FormData();
@@ -382,17 +415,18 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
       if (Array.isArray(made?.failUploadImages) && made.failUploadImages.length) warnings.push('이미지가 올라가지 않았습니다. 아임웹에서 이미지를 넣어 주세요.');
       await lockRef.set({ state: 'created', prodNo, prodCode: String(made?.prodCode || ''), status: 'nosale', salesStart: item.salesStart, salesEnd: item.salesEnd,
         createdAt: timestamp(), updatedAt: timestamp() }, { merge: true });
-      const prices = await setOptionPrices(ctx, prodNo);
+      // 휴무 안내는 옵션이 없어 가격을 넣지 않는다. 보이게 하면 「품절」.
+      const prices = item.holiday ? { ok: true, rows: [] } : await setOptionPrices(ctx, prodNo);
       let status = 'nosale';
       if (!prices.ok) {
         warnings.push('옵션 가격이 맞지 않아 숨겨 두었습니다. 아임웹에서 옵션 가격을 확인해 주세요.');
-      } else if (item.status === 'sale') {
-        await app.call(`/products/${prodNo}/status`, { method: 'PATCH', token: ctx.token, json: { status: 'sale' } });
-        status = 'sale';
+      } else if (item.status !== 'nosale') {
+        await app.call(`/products/${prodNo}/status`, { method: 'PATCH', token: ctx.token, json: { status: item.status } });
+        status = item.status;
       }
       await lockRef.set({ status, prices: prices.rows, pricesOk: prices.ok, warnings, updatedAt: timestamp() }, { merge: true });
       return { ok: true, date: item.date.key, prodNo, prodCode: String(made?.prodCode || ''), name: item.name, status, salesEnd: item.salesEnd, closed: item.closed,
-        prices: prices.rows, warnings };
+        holiday: item.holiday, prices: prices.rows, warnings };
     } catch (err) {
       const created = (await lockRef.get()).get('state') === 'created';
       if (!created) await lockRef.delete();
@@ -428,10 +462,14 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     const prodNo = Number(body?.prodNo);
     const status = String(body?.status || '');
     if (!Number.isInteger(prodNo) || prodNo <= 0) throw fail(400, '상품 번호가 올바르지 않습니다.');
-    if (!['sale', 'nosale'].includes(status)) throw fail(400, '판매중 또는 숨김만 고를 수 있습니다.');
+    if (!['sale', 'nosale', 'soldout'].includes(status)) throw fail(400, '판매중 또는 숨김만 고를 수 있습니다.');
     const date = ymd(body?.date);
     const record = date ? await records_().doc(date.key).get() : null;
     if (!record?.exists || Number(record.get('prodNo')) !== prodNo) throw fail(403, '이 화면에서 만든 상품만 바꿀 수 있습니다. 다른 상품은 아임웹에서 바꿔 주세요.');
+    // 휴무 안내는 「품절」(보이기)·숨김만. 판매중이면 옵션 없이 주문이 들어온다.
+    const holiday = !!record.get('holiday');
+    if (holiday && status === 'sale') throw fail(409, '휴무 안내 상품은 판매중으로 바꿀 수 없습니다. [보이기]는 품절로 보입니다.');
+    if (!holiday && status === 'soldout') throw fail(400, '판매중 또는 숨김만 고를 수 있습니다.');
     if (status === 'sale' && record.get('pricesOk') !== true) throw fail(409, '옵션 가격이 확인되지 않은 상품입니다. 아임웹에서 확인한 뒤 판매해 주세요.');
     const { token } = await app.accessToken();
     await app.call(`/products/${prodNo}/status`, { method: 'PATCH', token, json: { status } });
@@ -509,7 +547,7 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
   return { preview, create, setStatus, replaceImage, sweep, lastSweep };
 }
 
-module.exports = { CATEGORY_NAME, CATEGORY_CODE, PRICE, OPTION_NAME, OPTION_VALUES, CLOSE_DAYS_BEFORE, CLOSE_HOUR_KST, HIDE_AFTER_DAYS, NAME_MAX, IMAGE_MAX_BYTES,
+module.exports = { CATEGORY_NAME, CATEGORY_CODE, PRICE, OPTION_NAME, OPTION_VALUES, CLOSE_DAYS_BEFORE, CLOSE_HOUR_KST, HIDE_AFTER_DAYS, NAME_MAX, HOLIDAY_LABEL_MAX, IMAGE_MAX_BYTES,
   SAME_WINDOW_DAYS, LIST_MAX, SWEEP_MAX, SWEEP_SCHEDULE, RECORDS, ORDER_PREFIX, ORDER_PREFIX_MAX, AHEAD_MONTHS_MAX, MENU_TEXT_MAX, SWEEP_DOC,
-  ymd, productName, saleEnd, nameDate, sameDay, endedProducts, productDate, activeProducts, orderedName, orderFlips, monthsAhead, createInput, imageInput,
+  ymd, productName, holidayName, holidayInput, saleEnd, nameDate, sameDay, endedProducts, productDate, activeProducts, orderedName, orderFlips, monthsAhead, createInput, imageInput,
   flatten, discountFrom, noticeFrom, createFields, optionPlan, createProductService };
