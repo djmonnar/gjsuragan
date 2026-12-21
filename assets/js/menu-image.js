@@ -26,6 +26,12 @@
     };
   }
 
+  // 휴무일 안내 그림에 넣을 글자(1회주문 「휴무 안내」 상품). label 은 「성탄절」처럼 휴무 이름.
+  function holidayMenu(date, label){
+    const text = value => (value === null || value === undefined ? '' : String(value)).replace(/\s+/g, ' ').trim();
+    return { date: text(date), delivery: '', main1: '', main2: '', sides: '', bottom: '', holiday: text(label) || '휴무' };
+  }
+
   // 템플릿.html 과 같은 파일 이름: 메뉴_01_127월.png
   function fileName(menu, index){
     const safeDateStr = String(menu && menu.date || '').replace(/[\/\(\)\s]/g, '');
@@ -212,8 +218,66 @@
       return canvas;
   }
 
+  // 휴무일 안내: 메뉴 이미지와 같은 크기·테두리, 식단표의 휴무 카드와 같은 색
+  function renderHolidayCanvas(menu){
+    const scale = 3;
+    const canvas = document.createElement('canvas');
+    canvas.width = 400 * scale;
+    canvas.height = 400 * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    const roundRect = (x, y, w, h, radius) => {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    };
+    const fit = (text, maxWidth, size, weight) => {
+      let fontSize = size;
+      ctx.font = weight + ' ' + fontSize + 'px "Noto Sans KR"';
+      while(ctx.measureText(text).width > maxWidth && fontSize > 14){
+        fontSize -= 1;
+        ctx.font = weight + ' ' + fontSize + 'px "Noto Sans KR"';
+      }
+    };
+    roundRect(1, 1, 398, 398, 16);
+    ctx.fillStyle = '#FFFBEB';
+    ctx.fill();
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = '#FBBF24';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#FFF7ED';
+    ctx.fillRect(0, 0, 400, 60);
+    ctx.restore();
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#1f2937';
+    ctx.font = '800 24px "Noto Sans KR"';
+    ctx.fillText(menu.date, 20, 30);
+    ctx.textAlign = 'center';
+    const label = menu.holiday || '휴무';
+    const title = /휴무$/.test(label) ? label : label + ' 휴무';
+    fit(title, 340, 40, '800');
+    ctx.fillStyle = '#9A3412';
+    ctx.fillText(title, 200, 200);
+    ctx.font = '700 17px "Noto Sans KR"';
+    ctx.fillStyle = '#B45309';
+    ctx.fillText('이날은 식단을 운영하지 않습니다.', 200, 252);
+    ctx.font = '700 14px "Noto Sans KR"';
+    ctx.fillStyle = '#92400E';
+    ctx.fillText('주문은 다른 날짜 상품에서 해 주세요.', 200, 282);
+    ctx.textAlign = 'left';
+    return canvas;
+  }
+
   function render(menu){
-    return renderMenuCanvas(menu);
+    return menu && menu.holiday ? renderHolidayCanvas(menu) : renderMenuCanvas(menu);
   }
 
   function toBlob(canvas){
@@ -232,5 +296,5 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
-  return { FONT_FAMILY, FONT_WEIGHTS, fromEntry, fileName, ensureFonts, render, toBlob, download };
+  return { FONT_FAMILY, FONT_WEIGHTS, fromEntry, holidayMenu, fileName, ensureFonts, render, toBlob, download };
 });

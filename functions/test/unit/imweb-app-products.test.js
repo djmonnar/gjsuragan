@@ -202,6 +202,47 @@ test('마감 지난 날짜 만들기: 판매기간이 이미 끝난 채로 보�
   assert.equal(db.store.get('imwebAppProducts/2026-12-10').salesEnd, '2026-12-09T03:00:00.000Z');
 });
 
+test('휴무 안내 상품: 이름 「12월25일 금요일 성탄절 휴무」, 도착일 없이, 옵션 없이, 보이면 품절(판매중 불가)', async () => {
+  assert.equal(P.holidayName('2026-12-25', '성탄절'), '12월25일 금요일 성탄절 휴무');
+  assert.equal(P.holidayName('2027-01-01', '신정'), '1월 1일 금요일 신정 휴무');
+  assert.equal(P.holidayName('2026-12-24', '임시 휴무'), '12월24일 목요일 임시 휴무', '「휴무」를 두 번 쓰지 않는다');
+  assert.deepEqual(P.nameDate(P.holidayName('2026-12-25', '성탄절')), { month: 12, day: 25 }, '날짜 읽기(주문 연동·같은 날짜·정리)');
+  const names = [P.productName('2026-12-24', '2026-12-26'), P.holidayName('2026-12-25', '성탄절'), P.productName('2026-12-28', '2026-12-29')];
+  assert.deepEqual([...names].sort(), names, '이름순 = 날짜순');
+  assert.throws(() => P.holidayInput('가'.repeat(P.HOLIDAY_LABEL_MAX + 1)), /20자/);
+  assert.equal(P.holidayInput(''), '');
+  const holidayBody = extra => ({ date: '2026-12-25', holiday: '성탄절', name: P.holidayName('2026-12-25', '성탄절'), image: PNG, ...extra });
+  const input = P.createInput(holidayBody({ hidden: false }), NOW);
+  assert.deepEqual([input.holiday, input.arrival, input.status, input.closed], ['성탄절', null, 'soldout', false]);
+  assert.equal(P.createInput(holidayBody(), NOW).status, 'nosale');
+  const fields = P.createFields({ unitCode: 'u1', categoryCode: 'cat1', item: input, template: null }).map(([key]) => key);
+  assert.ok(!fields.some(key => key.startsWith('productOptionInfo')), '옵션 없이');
+  assert.ok(fields.includes('productBaseInfo[useSalesPeriod]'), '판매기간은 다른 상품과 같다(1주일 뒤 숨김)');
+
+  const shop = fakeShop();
+  const { db, svc } = service(shop);
+  const made = await svc.create(holidayBody({ hidden: false }));
+  assert.deepEqual([made.status, made.holiday, made.warnings], ['soldout', '성탄절', []]);
+  assert.ok(!shop.calls.some(c => c.path.includes('/option-details')), '옵션 가격을 넣지 않는다');
+  assert.deepEqual(shop.calls.at(-1).json, { status: 'soldout' });
+  assert.equal(db.store.get('imwebAppProducts/2026-12-25').holiday, '성탄절');
+  await assert.rejects(svc.setStatus({ date: '2026-12-25', prodNo: made.prodNo, status: 'sale' }), /판매중으로 바꿀 수 없습니다/);
+  assert.equal((await svc.setStatus({ date: '2026-12-25', prodNo: made.prodNo, status: 'nosale' })).status, 'nosale');
+  assert.equal((await svc.setStatus({ date: '2026-12-25', prodNo: made.prodNo, status: 'soldout' })).status, 'soldout');
+  // 보통 상품은 품절로 못 바꾼다(이 화면은 판매중·숨김만)
+  const normal = await svc.create(body('2026-12-11'));
+  await assert.rejects(svc.setStatus({ date: '2026-12-11', prodNo: normal.prodNo, status: 'soldout' }), /판매중 또는 숨김/);
+
+  const view = await svc.preview({ items: [{ date: '2026-12-25', holiday: '성탄절' }, { date: '2026-12-24', arrival: '2026-12-26' }] });
+  const row = view.items.find(i => i.date === '2026-12-25');
+  assert.deepEqual([row.name, row.holiday, row.arrival, row.closed, row.error], ['12월25일 금요일 성탄절 휴무', '성탄절', '', false, undefined]);
+  // 판매가 끝나고 1주일이 지나면 품절이어도 숨긴다
+  const ended = { prodNo: 9, name: P.holidayName('2026-11-27', '임시'), usePreSale: 'Y', preSaleEndDate: P.saleEnd('2026-11-27'), prodStatus: 'soldout' };
+  const sweepShop = fakeShop({ products: [ended] });
+  await service(sweepShop).svc.sweep();
+  assert.deepEqual(sweepShop.calls.filter(c => c.method === 'PATCH').map(c => c.json?.status || 'period'), ['nosale', 'period']);
+});
+
 test('같은 날짜 상품이 있으면 만들지 않는다(두 번 눌러도 하나)', async () => {
   const shop = fakeShop({ products: [{ prodNo: 290, name: '12월11일 금요일 (12일 토요일 배송완료)', addTime: '2026-12-08T00:00:00Z', prodStatus: 'sale' }] });
   const { svc } = service(shop);
@@ -340,6 +381,7 @@ test('index.js: imwebAppSweep 은 매일 낮 12시 10분(한국 시간), 같은 
     assert.ok(doc.includes(`낮 ${P.CLOSE_HOUR_KST}시`), `${file}: 마감 시각`);
     assert.ok(doc.includes('12시 10분'), `${file}: 지난 상품 정리 시각`);
     assert.ok(P.HIDE_AFTER_DAYS === 7 && doc.includes('1주일'), `${file}: 판매가 끝나고 1주일 뒤 숨긴다`);
+    assert.ok(doc.includes(P.holidayName('2026-12-25', '성탄절')) && doc.includes('품절') && doc.includes('옵션'), `${file}: 휴무 안내 이름·품절·옵션 없음`);
     assert.ok(doc.includes('다음 달 상품까지만') && P.AHEAD_MONTHS_MAX === 1, `${file}: 다음 달까지만`);
     assert.ok(doc.includes('이미지 다시 올리기'), `${file}: 이미지 다시 올리기`);
   }
@@ -425,7 +467,7 @@ test('미리보기: 판매 중인 9월 상품을 보고 같이 올릴 10월 이�
   const byDate = Object.fromEntries(view.items.map(item => [item.date, item]));
   assert.equal(byDate['2026-10-01'].prefix, 1);
   assert.equal(byDate['2026-10-05'].prefix, 1, '같이 올릴 앞 날짜(빈 글자 붙은 10/1)보다 뒤에 오게');
-  assert.deepEqual(byDate['2026-10-02'].existing, [{ prodNo: 182, name: oct2.name, status: 'nosale', usePreSale: 'Y', salesEnd: oct2.preSaleEndDate, isDisplay: '', own: true, pricesOk: true, menuText: '{"main1":"갈비찜"}' }]);
+  assert.deepEqual(byDate['2026-10-02'].existing, [{ prodNo: 182, name: oct2.name, status: 'nosale', usePreSale: 'Y', salesEnd: oct2.preSaleEndDate, isDisplay: '', own: true, pricesOk: true, menuText: '{"main1":"갈비찜"}', holiday: '' }]);
   assert.equal(byDate['2026-11-30'].tooEarly, true, '9월에 11월 상품은 안 된다');
   assert.deepEqual(view.active.map(row => row.date), ['2026-09-30', '2026-10-02']);
   assert.deepEqual([view.lastSweep.at, view.lastSweep.by, view.lastSweep.done.length], ['2026-09-25T03:10:00.000Z', 'schedule', 1]);
