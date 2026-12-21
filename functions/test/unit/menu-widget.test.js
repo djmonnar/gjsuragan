@@ -52,6 +52,36 @@ test('달 탭·카드·휴무 카드·안내·원산지·전화번호를 그리�
   assert.doesNotMatch(html, /onclick=/, '아임웹 화면에 전역 함수를 만들지 않는다');
 });
 
+test('식단이 목요일에 끝나고 금요일이 휴무면 금요일 휴무 카드까지 그린다(2026-12-25 성탄절)', () => {
+  const month = (menuData, closedDated = {}) => widget.normalizePayload({
+    months: [{ id: 'm', year: 2026, month: 12, title: 't', menuData }], closedFixed: { '12-25': '성탄절' }, closedDated,
+  });
+  const day = (date, main) => ({ date, arrival: '', main, soup: '국', sides: [], salad: '' });
+  const html = widget.renderHtml(month([day('12/21 (월)', '짜장'), day('12/24 (목)', '미트볼')]), 'm');
+  assert.match(html, /12\/25 \(금\)<\/span><\/div><div class="ksura-holiday-body"><div><div class="ksura-holiday-title">성탄절 휴무/);
+  assert.doesNotMatch(html, /12\/26|12\/28/, '토요일·다음 주로는 넘어가지 않는다');
+  // 「크리스마스 휴무」라고 적어 둔 칸도 같은 휴무 카드로
+  const typed = widget.renderHtml(month([day('12/24 (목)', '미트볼'), day('12/25 (금)', '크리스마스 휴무')]), 'm');
+  assert.equal((typed.match(/ksura-holiday-title">성탄절 휴무/g) || []).length, 1);
+  // 휴무가 아닌 날을 만나면 멈춘다: 수요일에 끝나고 목요일은 영업일, 금요일만 휴무면 늘리지 않는다
+  const wed = widget.renderHtml(month([day('12/23 (수)', '제육')]), 'm');
+  assert.doesNotMatch(wed, /성탄절 휴무/);
+  // 목·금 연달아 휴무면 둘 다
+  const both = widget.renderHtml(month([day('12/23 (수)', '제육')], { '2026-12-24': '임시 휴무' }), 'm');
+  assert.match(both, /임시 휴무 휴무[\s\S]*성탄절 휴무/);
+});
+
+test('편집기 미리보기와 홈페이지 위젯이 같은 방법으로 마지막 주 휴무 칸을 늘린다', () => {
+  const widgetSource = fs.readFileSync(path.join(root, 'assets/js/menu-widget.js'), 'utf8');
+  const body = source => {
+    const match = /function gridEndWithClosedDays\(lastDate, isClosed\)\{([\s\S]*?)\n\s*\}\n/.exec(source);
+    assert.ok(match, 'gridEndWithClosedDays');
+    return match[1].replace(/\s+/g, ' ').trim();
+  };
+  assert.equal(body(editor), body(widgetSource));
+  assert.match(editor, /const end = gridEndWithClosedDays\(parsedItems\[parsedItems\.length - 1\]\.parsed\.date, dt=>closedLabels\.has\(getDateKey\(dt\)\) \|\| isBusinessClosedDate\(dt\)\);/);
+});
+
 test('값이 빠진 식단이 와도 undefined·NaN 을 내보내지 않는다', () => {
   const payload = widget.normalizePayload({
     months: [{ id: 'x', year: '2026', month: '12', menuData: [{ date: '12/2' }, null, { main: '날짜 없음' }] }],

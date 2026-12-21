@@ -164,6 +164,16 @@
     const day = dt.getDay();
     return day >= 1 && day <= 5;
   }
+  // 마지막 식단 뒤로 같은 주 평일이 휴무면 거기까지 칸을 늘린다(목요일까지 식단, 금요일 성탄절 → 금요일 휴무 카드).
+  // 휴무가 아닌 날을 만나면 멈춘다. 다음 주로는 넘어가지 않는다. editor.html 과 같게.
+  function gridEndWithClosedDays(lastDate, isClosed){
+    const end = new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate());
+    for(;;){
+      const next = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+      if(!isWeekdayDate(next) || !isClosed(next)) return end;
+      end.setTime(next.getTime());
+    }
+  }
   function monthShortLabel(monthObj){ return monthObj.month + '월'; }
 
   // 받아 온 식단표를 그릴 수 있는 모양으로 다듬는다. 이상한 값이 와도 화면이 깨지지 않게 한다.
@@ -250,7 +260,7 @@
     parsedItems.sort((a, b) => a.parsed.date - b.parsed.date);
     const byDate = new Map(parsedItems.map(item => [getDateKey(item.parsed.date), item.day]));
     const start = getCalendarGridStart(parsedItems[0].parsed.date);
-    const end = parsedItems[parsedItems.length - 1].parsed.date;
+    const end = gridEndWithClosedDays(parsedItems[parsedItems.length - 1].parsed.date, dt => closedLabels.has(getDateKey(dt)) || isBusinessClosedDate(dt, h));
     let cards = '';
     for(let cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate() + 1)){
       if(!isWeekdayDate(cursor)) continue;

@@ -116,12 +116,20 @@ test('예전 상품 이름의 날짜도 읽고, 같은 날짜는 60일 안에 �
   assert.deepEqual(P.sameDay(products, '2026-12-11').map(p => p.prodNo), [1]);
 });
 
-test('보낸 날짜 확인: 마감 지난 날은 거절, 기본은 숨김으로, 이미지·도착일 확인', () => {
-  assert.throws(() => P.createInput(body('2026-12-10'), NOW), /주문 마감\(12\/9 낮 12시\)이 지나/);
+test('보낸 날짜 확인: 마감 지난 날은 판매기간이 끝난 채로(보이기만), 기본은 숨김으로, 이미지·도착일 확인', () => {
   const item = P.createInput(body('2026-12-11'), NOW);
   assert.equal(item.status, 'nosale');
+  assert.equal(item.closed, false);
   assert.equal(item.salesStart, new Date(NOW).toISOString(), '판매 시작은 보낸 즉시');
   assert.equal(item.salesEnd, '2026-12-10T03:00:00.000Z');
+  // 12/10 상품: 마감 12/9 낮 12시가 지났다. 판매기간은 그대로(마감 하루 전 ~ 마감)라 주문은 안 받는다.
+  const late = P.createInput(body('2026-12-10'), NOW);
+  assert.deepEqual([late.closed, late.salesStart, late.salesEnd], [true, '2026-12-08T03:00:00.000Z', '2026-12-09T03:00:00.000Z']);
+  assert.ok(Date.parse(late.salesEnd) <= NOW && Date.parse(late.salesStart) < Date.parse(late.salesEnd));
+  // 판매가 끝나고 1주일이 지난 날짜는 올려도 바로 숨겨지므로 받지 않는다(12/4 상품: 마감 12/3 낮 12시 + 7일 = 12/10 낮 12시 전이라 된다).
+  assert.equal(P.HIDE_AFTER_DAYS, 7);
+  assert.equal(P.createInput(body('2026-12-04'), NOW).closed, true);
+  assert.throws(() => P.createInput(body('2026-12-03'), NOW), /1주일이 지난/);
   assert.equal(P.createInput(body('2026-12-11', { hidden: false }), NOW).status, 'sale');
   assert.throws(() => P.createInput(body('2026-12-11', { image: 'data:image/png;base64,AAAA' }), NOW), /형식/);
   assert.throws(() => P.createInput(body('2026-12-11', { image: '' }), NOW), /이미지가 없습니다/);
@@ -181,6 +189,19 @@ test('만들기: 상품 → 옵션 가격 넣기 → 다시 읽어 맞으면 끝
   await assert.rejects(svc.setStatus({ date: '2026-12-11', prodNo: 300, status: 'soldout' }), /판매중 또는 숨김/);
 });
 
+test('마감 지난 날짜 만들기: 판매기간이 이미 끝난 채로 보낸다(주문은 안 받음)', async () => {
+  const shop = fakeShop();
+  const { db, svc } = service(shop);
+  const result = await svc.create(body('2026-12-10', { hidden: false }));
+  assert.equal(result.closed, true);
+  assert.equal(result.status, 'sale', '보이게 올리라 했으면 보인다');
+  const fields = new Map(shop.calls.find(c => c.method === 'POST' && c.path === '/products').fields);
+  assert.equal(fields.get('productBaseInfo[useSalesPeriod]'), 'Y');
+  assert.equal(fields.get('productBaseInfo[salesStartDate]'), '2026-12-08T03:00:00.000Z');
+  assert.equal(fields.get('productBaseInfo[salesEndDate]'), '2026-12-09T03:00:00.000Z');
+  assert.equal(db.store.get('imwebAppProducts/2026-12-10').salesEnd, '2026-12-09T03:00:00.000Z');
+});
+
 test('같은 날짜 상품이 있으면 만들지 않는다(두 번 눌러도 하나)', async () => {
   const shop = fakeShop({ products: [{ prodNo: 290, name: '12월11일 금요일 (12일 토요일 배송완료)', addTime: '2026-12-08T00:00:00Z', prodStatus: 'sale' }] });
   const { svc } = service(shop);
@@ -221,22 +242,29 @@ test('옵션 가격: 사이트가 차액 방식이면 고쳐 넣고, 그래도 �
   assert.equal(f.db.store.has('imwebAppProducts/2026-12-11'), false, '다시 시도할 수 있게 기록을 지운다');
 });
 
-test('미리보기: 날짜별 이름·마감·이미 있는 상품, 지금 끌 지난 상품', async () => {
+test('미리보기: 날짜별 이름·마감·이미 있는 상품, 지금 숨길 지난 상품(판매 끝 + 1주일)', async () => {
   const shop = fakeShop({ products: [
+    { prodNo: 220, name: '12월 2일 수요일 (3일 목요일 배송완료)', addTime: '2026-11-30T03:00:00Z', usePreSale: 'Y', preSaleEndDate: '2026-12-01T03:00:00Z', prodStatus: 'sale' },
     { prodNo: 226, name: '12월 4일 금요일 (5일 토요일 배송완료)', addTime: '2026-12-02T03:26:27Z', usePreSale: 'Y', preSaleEndDate: '2026-12-03T03:00:00Z', prodStatus: 'sale' },
     { prodNo: 291, name: '12월14일 월요일 (15일 화요일 배송완료)', addTime: '2026-12-09T01:00:00Z', usePreSale: 'Y', preSaleEndDate: '2026-12-13T03:00:00Z', prodStatus: 'sale' },
   ] });
   const view = await service(shop).svc.preview({ items: [{ date: '2026-12-10', arrival: '2026-12-11' }, { date: '2026-12-11', arrival: '2026-12-12' }, { date: '2026-12-14', arrival: '2026-12-15' }] });
   assert.deepEqual(view.items.map(i => [i.date, i.closed, i.existing.map(p => p.prodNo)]), [['2026-12-10', true, []], ['2026-12-11', false, []], ['2026-12-14', false, [291]]]);
+  // 마감이 지난 12/10 도 올릴 수 있으므로 이름을 정해 준다
+  assert.equal(view.items[0].name, '12월10일 목요일 (11일 금요일 배송완료)');
   assert.equal(view.items[1].name, '12월11일 금요일 (12일 토요일 배송완료)');
-  assert.deepEqual(view.ended.map(p => p.prodNo), [226]);
+  // 12/2 상품은 판매가 끝나고 1주일이 지나 숨길 차례, 12/4 상품은 아직 1주일이 안 돼 보이는 상품(이름순에도 같이 본다)
+  assert.deepEqual(view.ended.map(p => p.prodNo), [220]);
+  assert.deepEqual(view.active.map(p => p.date), ['2026-12-04', '2026-12-14']);
   assert.equal(view.price, P.PRICE);
 });
 
-test('지난 상품 정리: 판매기간이 끝난 1회주문 상품만 판매기간을 끄고 숨긴다', async () => {
+test('지난 상품 정리: 판매가 끝나고 1주일이 지난 1회주문 상품만 숨기고 판매기간을 끈다(숨김 먼저)', async () => {
   const shop = fakeShop({ products: [
     { prodNo: 223, name: '12월 1일 화요일 (2일 수요일 배송완료) ', usePreSale: 'Y', preSaleEndDate: '2026-12-01T03:00:00Z', prodStatus: 'sale' },
     { prodNo: 224, name: '12월 2일 수요일 (3일 목요일 배송완료)', usePreSale: 'Y', preSaleEndDate: '2026-12-01T03:00:00Z', prodStatus: 'nosale' },
+    // 판매는 끝났지만 1주일이 안 됐다(12/3 낮 12시 + 7일 = 12/10 낮 12시): 그대로 보이게 둔다
+    { prodNo: 226, name: '12월 4일 금요일 (5일 토요일 배송완료)', usePreSale: 'Y', preSaleEndDate: '2026-12-03T03:00:00Z', prodStatus: 'sale' },
     { prodNo: 299, name: '12월11일 금요일 (12일 토요일 배송완료)', usePreSale: 'Y', preSaleEndDate: '2026-12-10T03:00:00Z', prodStatus: 'sale' },
     { prodNo: 200, name: '10월 5일 월요일', usePreSale: 'N', preSaleEndDate: '2026-10-04T03:00:00Z', prodStatus: 'nosale' },
     { prodNo: 150, name: '반찬 세트', usePreSale: 'Y', preSaleEndDate: '2026-11-01T03:00:00Z', prodStatus: 'sale' },
@@ -249,9 +277,14 @@ test('지난 상품 정리: 판매기간이 끝난 1회주문 상품만 판매�
   assert.equal(list.query.categoryCode, 'cat1');
   const changes = shop.calls.filter(c => c.method === 'PATCH').map(c => [c.path, c.json?.status || Object.fromEntries(c.fields)]);
   assert.deepEqual(changes, [
-    ['/products/223', { unitCode: 'u1', useSalesPeriod: 'N' }], ['/products/223/status', 'nosale'],
+    ['/products/223/status', 'nosale'], ['/products/223', { unitCode: 'u1', useSalesPeriod: 'N' }],
     ['/products/224', { unitCode: 'u1', useSalesPeriod: 'N' }], // 이미 숨김이면 상태는 그대로
   ]);
+  // 1주일 경계: 판매 끝 + 7일 바로 전에는 남기고, 그때가 되면 숨긴다
+  const edge = { prodNo: 226, name: '12월 4일 금요일 (5일 토요일 배송완료)', usePreSale: 'Y', preSaleEndDate: '2026-12-03T03:00:00Z' };
+  const hideAt = Date.parse('2026-12-10T03:00:00Z');
+  assert.deepEqual([P.endedProducts([edge], hideAt - 1).length, P.endedProducts([edge], hideAt).length], [0, 1]);
+  assert.deepEqual([P.activeProducts([edge], hideAt - 1).length, P.activeProducts([edge], hideAt).length], [1, 0]);
 });
 
 test('핸들러: 상품 주소는 모두 관리자만. 로그인 없으면 아임웹을 부르지 않는다', async () => {
@@ -273,9 +306,9 @@ test('핸들러: 상품 주소는 모두 관리자만. 로그인 없으면 아�
   const ok = await run('/products/create', async () => ({ email: 'boss@example.com' }), body('2026-12-11'));
   assert.equal(ok.status, 200);
   assert.equal(ok.body.prodNo, 300);
-  const bad = await run('/products/create', async () => ({}), body('2026-12-10'));
+  const bad = await run('/products/create', async () => ({}), body('2026-12-01'));
   assert.equal(bad.status, 400);
-  assert.match(bad.body.error, /주문 마감/);
+  assert.match(bad.body.error, /1주일이 지난/);
 });
 
 test('실제 연결(createImwebApp)로 multipart 가 그대로 간다: Content-Type 은 fetch 가 붙인다', async () => {
@@ -306,6 +339,7 @@ test('index.js: imwebAppSweep 은 매일 낮 12시 10분(한국 시간), 같은 
     for (const option of P.OPTION_VALUES) assert.ok(doc.includes(option.name) && doc.includes(won(option.price)), `${file}: ${option.name} ${won(option.price)}`);
     assert.ok(doc.includes(`낮 ${P.CLOSE_HOUR_KST}시`), `${file}: 마감 시각`);
     assert.ok(doc.includes('12시 10분'), `${file}: 지난 상품 정리 시각`);
+    assert.ok(P.HIDE_AFTER_DAYS === 7 && doc.includes('1주일'), `${file}: 판매가 끝나고 1주일 뒤 숨긴다`);
     assert.ok(doc.includes('다음 달 상품까지만') && P.AHEAD_MONTHS_MAX === 1, `${file}: 다음 달까지만`);
     assert.ok(doc.includes('이미지 다시 올리기'), `${file}: 이미지 다시 올리기`);
   }

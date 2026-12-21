@@ -1027,13 +1027,13 @@ button.di-info{border:0;background:none;text-align:left;font-family:inherit;curs
       <button class="mx" onclick="closeImwebProductModal()">✕</button>
     </div>
     <div class="mb">
-      <div class="mini-help" style="margin:0 0 10px;">식단표의 날짜마다 1회주문 상품을 하나씩 만듭니다. 이미지는 🖼 메뉴 이미지와 같은 그림이고, 판매는 올리는 즉시 시작해 상품 날짜 하루 전 낮 12시에 끝납니다. 이미 있는 날짜와 주문 마감이 지난 날짜는 만들지 않습니다.</div>
+      <div class="mini-help" style="margin:0 0 10px;">식단표의 날짜마다 1회주문 상품을 하나씩 만듭니다. 이미지는 🖼 메뉴 이미지와 같은 그림이고, 판매는 올리는 즉시 시작해 상품 날짜 하루 전 낮 12시에 끝나고, 끝난 뒤에도 1주일 동안은 보이기만 하다가(주문은 안 받음) 숨겨집니다. 이미 있는 날짜는 만들지 않습니다. 주문 마감이 지난 날짜는 직접 체크하면 판매가 끝난 채로 올라가 보이기만 합니다.</div>
       <div id="ip-info" class="ip-info">아임웹 상품을 확인하는 중…</div>
       <div id="ip-ended" class="ip-warn" hidden></div>
       <div id="ip-order" class="ip-warn" hidden></div>
       <div class="mi-tools">
         <span id="ip-count"></span>
-        <button type="button" class="btn-sec" onclick="selectImwebProducts(true)">만들 수 있는 날 전부</button>
+        <button type="button" class="btn-sec" onclick="selectImwebProducts(true)">마감 전인 날 전부</button>
         <button type="button" class="btn-sec" onclick="selectImwebProducts(false)">해제</button>
       </div>
       <div class="mi-body">
@@ -2581,6 +2581,16 @@ function isWeekdayDate(dt){
   const day = dt.getDay();
   return day >= 1 && day <= 5;
 }
+// 마지막 식단 뒤로 같은 주 평일이 휴무면 거기까지 칸을 늘린다(목요일까지 식단, 금요일 성탄절 → 금요일 휴무 카드).
+// 휴무가 아닌 날을 만나면 멈춘다. 다음 주로는 넘어가지 않는다. assets/js/menu-widget.js 와 같게.
+function gridEndWithClosedDays(lastDate, isClosed){
+  const end = new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate());
+  for(;;){
+    const next = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
+    if(!isWeekdayDate(next) || !isClosed(next)) return end;
+    end.setTime(next.getTime());
+  }
+}
 function buildMenuCard(day){
   return `<div class="ksura-card">
       <div class="ksura-card-head">
@@ -2631,7 +2641,7 @@ function buildMonthCards(monthObj){
   parsedItems.sort((a,b)=>a.parsed.date - b.parsed.date);
   const byDate = new Map(parsedItems.map(item=>[getParsedDateKey(item.parsed), item.entry]));
   const start = getCalendarGridStart(parsedItems[0].parsed.date);
-  const end = parsedItems[parsedItems.length - 1].parsed.date;
+  const end = gridEndWithClosedDays(parsedItems[parsedItems.length - 1].parsed.date, dt=>closedLabels.has(getDateKey(dt)) || isBusinessClosedDate(dt));
   let html = '';
   for(let cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate()+1)){
     if(!isWeekdayDate(cursor)) continue;
@@ -3743,7 +3753,8 @@ async function openImwebProductModal(){
       item.error = row.error || '';
       const own = item.existing.find(p=>p.own);
       item.own = own ? {prodNo:own.prodNo, status:own.status, pricesOk:own.pricesOk === true, menuText:own.menuText || ''} : null;
-      item.checked = imwebEditable(item);
+      // 마감이 지난 날짜는 직접 체크해야 올라간다(올리면 보이기만 하고 주문은 안 받는다).
+      item.checked = imwebEditable(item) && !item.closed;
     });
     imwebEnded = view.ended || [];
     imwebActive = view.active || [];
@@ -3753,7 +3764,7 @@ async function openImwebProductModal(){
     const won = n=>Number(n || 0).toLocaleString('ko-KR');
     info.innerHTML = '<b>1회주문</b> · 판매가 ' + won(view.price) + '원 · 옵션 ' +
       (view.options || []).map(option=>escapeHtml(option.name) + ' ' + won(option.price) + '원').join(' / ') +
-      '<br>판매기간: 올리는 즉시 ~ 상품 날짜 하루 전 낮 12시. 다음 달 상품까지만 올립니다.' + imwebSweepLine();
+      '<br>판매기간: 올리는 즉시 ~ 상품 날짜 하루 전 낮 12시. 끝난 뒤 1주일은 보이기만 하고 그다음 숨깁니다. 다음 달 상품까지만 올립니다.' + imwebSweepLine();
   }catch(err){
     info.innerHTML = '<span style="color:#DC2626;font-weight:800;">' + escapeHtml(err.message || String(err)) + '</span>';
     imwebItems.forEach(item=>{ item.checked = false; });
@@ -3766,11 +3777,11 @@ function imwebSweepLine(){
   const s = imwebLastSweep;
   if(!s) return '<br>자동 정리(매일 낮 12시 10분): 아직 기록이 없습니다.';
   const at = Date.parse(s.at);
-  const when = imwebKstLabel(at) + (s.by === 'manual' ? ' [지금 끄기]' : '');
+  const when = imwebKstLabel(at) + (s.by === 'manual' ? ' [지금 숨기기]' : '');
   if(s.error) return '<br><span style="color:#DC2626;font-weight:800;">자동 정리 실패 ' + escapeHtml(when) + ': ' + escapeHtml(s.error) + '</span>';
   const failed = (s.failed || []).length;
   const stale = Date.now() - at > 30 * 3600 * 1000;
-  const text = '자동 정리 ' + when + ' · ' + (s.done || []).length + '개 끔' + (failed ? ' · ' + failed + '개 실패' : '');
+  const text = '자동 정리 ' + when + ' · ' + (s.done || []).length + '개 숨김' + (failed ? ' · ' + failed + '개 실패' : '');
   if(failed || stale) return '<br><span style="color:#B45309;font-weight:800;">' + escapeHtml(text) + (stale ? ' · 하루 넘게 안 돌았습니다. 아임웹 연결을 확인해 주세요' : '') + '</span>';
   return '<br>' + escapeHtml(text);
 }
@@ -3778,7 +3789,8 @@ function closeImwebProductModal(){
   if(imwebBusy && !confirm('아직 올리는 중입니다. 창을 닫아도 지금 올리는 상품은 끝까지 만들어집니다. 닫을까요?')) return;
   document.getElementById('imweb-product-modal').classList.remove('on');
 }
-function imwebEditable(item){ return !item.closed && !item.tooEarly && !item.existing.length && !item.error && !item.result && item.state !== 'sending' && !!item.name; }
+// 마감이 지난 날짜도 고를 수 있다(판매기간이 끝난 채로 올라가 보이기만 한다). 서버가 1주일 넘게 지난 날짜는 막는다.
+function imwebEditable(item){ return !item.tooEarly && !item.existing.length && !item.error && !item.result && item.state !== 'sending' && !!item.name; }
 function imwebStatusTag(status){
   const cls = status === 'sale' ? ' is-sale' : status === 'nosale' ? ' is-hidden' : '';
   return '<span class="ip-tag' + cls + '">' + escapeHtml(IMWEB_STATUS_KO[status] || status || '') + '</span>';
@@ -3801,7 +3813,7 @@ function imwebOwnActions(item, index){
   if(own.status === 'nosale' && own.pricesOk) html += '<button type="button" onclick="event.stopPropagation();setImwebProductStatus(' + index + ',\'sale\')">판매 시작</button>';
   if(own.status === 'sale') html += '<button type="button" onclick="event.stopPropagation();setImwebProductStatus(' + index + ',\'nosale\')">숨기기</button>';
   const now = imwebMenuText(item.menu);
-  if(!item.closed && own.menuText !== now){
+  if(own.menuText !== now){
     html += (own.menuText ? ' <span class="ip-tag is-error">식단이 바뀜</span>' : '') +
       '<button type="button" onclick="event.stopPropagation();replaceImwebImage(' + index + ')">이미지 다시 올리기</button>';
   }
@@ -3815,7 +3827,7 @@ function renderImwebProductList(){
     list.innerHTML = imwebItems.map((item, index)=>{
       const editable = imwebEditable(item);
       let tags = '';
-      if(item.closed) tags += '<span class="ip-tag">주문 마감 지남</span>';
+      if(item.closed) tags += '<span class="ip-tag">주문 마감 지남 · 올리면 보이기만</span>';
       else if(item.tooEarly) tags += '<span class="ip-tag">다음 달 상품까지만</span>';
       else if(item.salesEnd) tags += '<span class="ip-tag">마감 ' + escapeHtml(imwebKstLabel(Date.parse(item.salesEnd))) + '</span>';
       const prefix = editable ? imwebPrefixCount(item.name) : 0;
@@ -3873,9 +3885,9 @@ function renderImwebEnded(){
   const box = document.getElementById('ip-ended');
   box.hidden = !imwebEnded.length;
   if(!imwebEnded.length) return;
-  box.innerHTML = '판매기간이 끝났는데 아직 켜져 있는 1회주문 상품 ' + imwebEnded.length + '개: ' +
+  box.innerHTML = '판매가 끝나고 1주일이 지났는데 아직 보이는 1회주문 상품 ' + imwebEnded.length + '개: ' +
     imwebEnded.slice(0, 6).map(p=>escapeHtml(p.name)).join(', ') + (imwebEnded.length > 6 ? ' 외' : '') +
-    '. 매일 낮 12시 10분에 저절로 꺼집니다.<button type="button" class="btn-sec" id="ip-sweep" onclick="sweepImwebProducts()">지금 끄기</button>';
+    '. 매일 낮 12시 10분에 저절로 숨겨집니다.<button type="button" class="btn-sec" id="ip-sweep" onclick="sweepImwebProducts()">지금 숨기기</button>';
 }
 function previewImwebProduct(index){
   imwebPreviewIndex = index;
@@ -3901,7 +3913,7 @@ function renameImwebProduct(index, value){
   checkImwebNameOrder();
 }
 function selectImwebProducts(all){
-  imwebItems.forEach(item=>{ item.checked = all && imwebEditable(item); });
+  imwebItems.forEach(item=>{ item.checked = all && imwebEditable(item) && !item.closed; });
   renderImwebProductList();
 }
 async function sendImwebProducts(){
@@ -3909,6 +3921,8 @@ async function sendImwebProducts(){
   if(!picked.length || imwebBusy) return;
   const hidden = document.getElementById('ip-hidden').checked;
   if(picked.some(item=>!item.name.trim())){ toast('상품 이름이 빈 날짜가 있습니다'); return; }
+  const late = picked.filter(item=>item.closed);
+  if(late.length && !confirm(late.map(item=>item.menu.date).join(', ') + '\n\n주문 마감이 지난 날짜입니다. 판매기간이 끝난 채로 올라가 손님에게 보이기만 하고 주문은 받지 않습니다. 1주일 뒤 저절로 숨겨집니다. 올릴까요?')) return;
   if(!hidden && !confirm('옵션 가격을 확인한 뒤 바로 판매중으로 올립니다. 손님에게 바로 보입니다. ' + picked.length + '개를 올릴까요?')) return;
   imwebBusy = true;
   let made = 0, failed = 0;
@@ -3924,6 +3938,7 @@ async function sendImwebProducts(){
         item.checked = false;
         if(!item.result.skipped){
           made++;
+          if(item.result.closed) item.note = '주문 마감이 지나 보이기만 해요(주문은 안 받음)';
           item.own = {prodNo:item.result.prodNo, status:item.result.status, pricesOk:!(item.result.warnings || []).length, menuText:menu};
         }
       }catch(err){
@@ -3982,12 +3997,12 @@ async function sweepImwebProducts(){
   if(button) button.disabled = true;
   try{
     const r = await imwebPost('/products/sweep', {});
-    toast((r.done || []).length + '개 판매기간을 끄고 숨겼습니다' + ((r.failed || []).length ? ' · ' + r.failed.length + '개 실패' : ''));
+    toast((r.done || []).length + '개 숨겼습니다' + ((r.failed || []).length ? ' · ' + r.failed.length + '개 실패' : ''));
     const failedNos = new Set((r.failed || []).map(p=>p.prodNo));
     imwebEnded = imwebEnded.filter(p=>failedNos.has(p.prodNo));
     imwebLastSweep = {at:new Date().toISOString(), by:'manual', ok:!failedNos.size, error:'', done:r.done || [], failed:r.failed || []};
   }catch(err){
-    toast('끄지 못했습니다: ' + (err.message || err));
+    toast('숨기지 못했습니다: ' + (err.message || err));
     imwebLastSweep = {at:new Date().toISOString(), by:'manual', ok:false, error:err.message || String(err), done:[], failed:[]};
   }
   renderImwebEnded();
