@@ -1,4 +1,4 @@
-const CACHE = 'gjsuragan-v133-admin-stuck';
+const CACHE = 'gjsuragan-v134-admin-reach';
 const PRECACHE = [
   './customer.html',
   './admin.html',
@@ -11,7 +11,7 @@ const PRECACHE = [
   './staff-admin-manifest.json',
   './assets/css/staff-admin.css?v=20261121-board',
   './assets/js/staff-admin.js?v=20261121-board',
-  './assets/js/staff-manual.js?v=20261220-stuck2',
+  './assets/js/staff-manual.js?v=20261221-reach',
   './assets/js/reservation-board-admin.js?v=20261210-ovauto',
   './reservations.html',
   './assets/css/reservation-board.css?v=20261209-hangul',
