@@ -16,11 +16,14 @@
   <script>
   // 화면이 「준비하고 있습니다」에서 멈추면 12초 뒤 까닭을 보인다(2026-12-20, 다른 PC 에서 멈춘 일).
   // 오래된 브라우저에서도 돌게 이 칸만 옛 문법(ES5)으로 쓴다. 매장 관리 코드는 최신 문법이라 그런 브라우저에서는 아예 시작하지 못한다.
+  // 멈춘 화면은 전에 저장해 둔 것(서비스워커)일 수 있어서, 인터넷이 끊겨도 사이트가 고장 난 것처럼 보인다.
+  // 그래서 이 사이트와 구글 로그인 서버에 실제로 닿는지 물어보고 까닭을 가린다(2026-12-21, 매장 PC 가 www.gstatic.com 을 못 받은 일).
   (function () {
     var firstError = '';
     window.addEventListener('error', function (event) {
       if (firstError) return;
-      var src = event.target && event.target.src;
+      var target = event.target || {};
+      var src = target.src || target.href;
       firstError = String(src ? '못 불러옴: ' + src : (event.message || '')).slice(0, 160);
     }, true);
     function browserName() {
@@ -33,14 +36,40 @@
       if ((m = ua.match(/Version\/(\d+).*Safari/))) return '사파리 ' + m[1];
       return ua.slice(0, 60);
     }
+    function two(n) { return n < 10 ? '0' + n : String(n); }
+    function clockText() {
+      var d = new Date();
+      return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
+    }
+    // 8초 안에 답이 오면 닿는 것(true), 못 닿으면 false, fetch 가 없는 낡은 브라우저라 물어볼 수 없으면 null.
+    function reach(url, done) {
+      if (typeof window.fetch !== 'function') { done(null); return; }
+      var settled = false;
+      var timer = setTimeout(function () { finish(false); }, 8000);
+      function finish(ok) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        done(ok);
+      }
+      try {
+        window.fetch(url, { mode: 'no-cors', cache: 'no-store' }).then(function () { finish(true); }, function () { finish(false); });
+      } catch (e) { finish(false); }
+    }
+    function reasonFor(site, google) {
+      if (site === false) return '이 컴퓨터에서 인터넷이 되지 않습니다. 지금 보이는 화면은 전에 저장해 둔 것이라 사이트가 고장 난 것처럼 보입니다. 인터넷 선·와이파이를 확인하고, 네이버 같은 다른 사이트도 새로고침하면 안 열리는지 보세요. 컴퓨터 날짜·시간이 틀려도 이렇게 됩니다(아래 「이 컴퓨터 시각」을 확인해 주세요).';
+      if (typeof window.firebase === 'undefined') return '로그인 도구를 불러오지 못했습니다. 인터넷이 아주 느리거나, 이 컴퓨터의 보안 프로그램·광고 차단이 막고 있을 수 있습니다. 브라우저를 완전히 껐다가 다시 열고, 그래도 안 되면 휴대폰 핫스팟으로 열어 보세요. 핫스팟에서 열리면 그 컴퓨터나 매장 인터넷이 막는 것입니다.';
+      if (google === false) return '구글 로그인 서버(googleapis.com)에 닿지 못합니다. 이 컴퓨터의 보안 프로그램·광고 차단이나 매장 인터넷(공유기)이 구글을 막고 있을 수 있습니다. 휴대폰 핫스팟으로 열어 보면 어느 쪽인지 알 수 있습니다.';
+      return '로그인 상태를 읽다가 멈췄습니다. 이 사이트 창·탭을 모두 닫고 브라우저를 완전히 껐다가 다시 열어 주세요. 그래도 안 되면 컴퓨터를 다시 켜 주세요.';
+    }
+    function mark(ok) { return ok === true ? '됨' : ok === false ? '안 됨' : '모름'; }
     setTimeout(function () {
       var box = document.getElementById('staff-loading');
       if (!box || box.hidden) return;
       var modern = true;
       try { new Function('var a = {}; return a?.b ?? 1;'); } catch (e) { modern = false; }
-      var reason = !modern ? '이 브라우저는 너무 오래돼 매장 관리 화면을 열 수 없습니다. 크롬이나 엣지 최신 버전으로 열어 주세요.'
-        : typeof window.firebase === 'undefined' ? '로그인 도구(www.gstatic.com)를 불러오지 못했습니다. 인터넷이 느리거나, 이 컴퓨터의 보안 프로그램·광고 차단·회사 방화벽이 막고 있을 수 있습니다. 다른 인터넷(휴대폰 핫스팟 등)으로 열어 보면 어느 쪽인지 알 수 있습니다.'
-        : '로그인 상태를 읽다가 멈췄습니다. 이 사이트 창·탭을 모두 닫고 브라우저를 완전히 껐다가 다시 열어 주세요. 그래도 안 되면 컴퓨터를 다시 켜 주세요.';
+      var reason = modern ? '까닭을 확인하고 있습니다… (8초쯤 걸립니다)'
+        : '이 브라우저는 너무 오래돼 매장 관리 화면을 열 수 없습니다. 크롬이나 엣지 최신 버전으로 열어 주세요.';
       box.innerHTML = '';
       box.className = 'staff-loading is-stuck';
       var card = document.createElement('div');
@@ -58,20 +87,36 @@
       retry.onclick = function () { location.reload(); };
       var info = document.createElement('p');
       info.style.cssText = 'margin:12px 0 0;font-size:12px;color:#81756c;word-break:break-all';
-      info.textContent = '브라우저: ' + browserName() + (firstError ? ' · ' + firstError : '') + ' — 안 되면 이 화면을 찍어 보내 주세요.';
+      function infoText(checks) {
+        return '브라우저: ' + browserName() + ' · 이 컴퓨터 시각: ' + clockText() + (checks ? ' · ' + checks : '')
+          + (firstError ? ' · ' + firstError : '') + ' — 안 되면 이 화면을 찍어 보내 주세요.';
+      }
+      info.textContent = infoText('');
       card.appendChild(title); card.appendChild(text); card.appendChild(retry); card.appendChild(info);
       box.appendChild(card);
+      if (!modern) return;
+      // 이 사이트는 저장해 두지 않은 주소(?probe=)로 물어야 진짜 인터넷을 탄다.
+      var site, google, left = 2;
+      function settle() {
+        left -= 1;
+        if (left > 0 || box.hidden) return;
+        text.textContent = reasonFor(site, google);
+        info.textContent = infoText('이 사이트 연결: ' + mark(site) + ' · 구글 로그인 서버: ' + mark(google));
+      }
+      reach('./staff-admin-manifest.json?probe=' + new Date().getTime(), function (ok) { site = ok; settle(); });
+      reach('https://identitytoolkit.googleapis.com/?probe=' + new Date().getTime(), function (ok) { google = ok; settle(); });
     }, 12000);
   })();
   </script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js" defer></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js" defer></script>
+  <!-- 로그인 도구(Firebase 9.22.0)는 www.gstatic.com 대신 이 사이트에 같이 둔다. 그 주소를 막는 매장 PC 가 있었다(2026-12-21). -->
+  <script src="./assets/vendor/firebase/9.22.0/firebase-app-compat.js" defer></script>
+  <script src="./assets/vendor/firebase/9.22.0/firebase-auth-compat.js" defer></script>
   <script src="./assets/js/attendance-ui.js?v=20260910-calendar" defer></script>
   <script src="./assets/js/attendance-admin.js?v=20261027-perdiem-twice" defer></script>
   <script src="./assets/js/attendance-booking-form.js?v=20260910" defer></script>
   <script src="./assets/js/attendance-bookings-admin.js?v=20260910-calendar" defer></script>
   <script src="./assets/js/reservation-board-admin.js?v=20261210-ovauto" defer></script>
-  <script src="./assets/js/staff-manual.js?v=20261220-stuck2" defer></script>
+  <script src="./assets/js/staff-manual.js?v=20261221-reach" defer></script>
   <script src="./assets/js/staff-admin.js?v=20261121-board" defer></script>
 </head>
 <body class="staff-app">

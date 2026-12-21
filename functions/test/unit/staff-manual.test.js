@@ -575,20 +575,116 @@ test('다른 매장 추가 근무 안내의 예시 금액이 실제 계산과 �
   assert.match(html, /초과 시급이 비어 있으면<\/b> 다른 매장 출근이 막히니/);
 });
 
-// 매장 관리가 「준비하고 있습니다」에서 멈추면(로그인 도구를 못 불러옴·오래된 브라우저) 까닭을 보이는 칸(staff-admin.html).
-test('매장 관리 멈춤 안내: 옛 문법으로만 쓰고, 매뉴얼의 기다리는 초는 코드와 같다', () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const html = fs.readFileSync(path.join(__dirname, '../../../staff-admin.html'), 'utf8');
+// 매장 관리가 「준비하고 있습니다」에서 멈추면(인터넷 끊김·구글 막힘·오래된 브라우저) 까닭을 보이는 칸(staff-admin.html).
+function staffAdminHtml() {
+  // 윈도에서 받은 사본은 줄 끝이 \r\n 이라 맞춰 읽는다.
+  return fs.readFileSync(path.join(root, 'staff-admin.html'), 'utf8').replace(/\r\n/g, '\n');
+}
+function stuckScript(html = staffAdminHtml()) {
   const start = html.indexOf('<script>\n  // 화면이 「준비하고 있습니다」에서 멈추면');
   assert.ok(start > 0 && start < html.indexOf('firebase-app-compat.js'), '로그인 도구보다 먼저 실린다');
-  const script = html.slice(start + '<script>'.length, html.indexOf('</script>', start));
+  return html.slice(start + '<script>'.length, html.indexOf('</script>', start));
+}
+
+test('매장 관리 멈춤 안내: 옛 문법으로만 쓰고, 매뉴얼의 기다리는 초는 코드와 같다', () => {
+  const script = stuckScript();
   // 오래된 브라우저에서도 이 칸은 돌아야 한다: 화살표 함수·let/const·템플릿 문자열·?.(문자열 속 검사 하나 빼고)를 쓰지 않는다.
   const code = script.replace(/new Function\('[^']*'\)/, '').replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(code, /=>|\blet\b|\bconst\b|`|\?\.|\?\?/);
-  new (require('node:vm').Script)(script);
+  new vm.Script(script);
   const seconds = Number(/}, (\d+)000\);\n  }\)\(\);/.exec(script)?.[1]);
   assert.equal(seconds, 12);
-  const manual = fs.readFileSync(path.join(__dirname, '../../../assets/js/staff-manual.js'), 'utf8');
-  assert.ok(manual.includes(`<b>${seconds}초</b> 뒤 화면에 까닭과 브라우저 이름이 뜹니다`));
+  const manual = fs.readFileSync(path.join(root, 'assets/js/staff-manual.js'), 'utf8');
+  assert.ok(manual.includes(`<b>${seconds}초</b> 뒤 화면에 까닭과 브라우저 이름, <b>그 컴퓨터 시각</b>이 뜨고`));
+});
+
+// 멈춘 화면에서 이 사이트·구글 로그인 서버에 닿는지 물어보고 까닭을 가르는지, 가짜 브라우저로 돌려 본다.
+// net: 주소 → 'ok' | 'fail' | 'hang'(답이 없음)
+async function runStuck({ firebase, net }) {
+  const timers = [];
+  const element = () => ({ style: {}, textContent: '', children: [], appendChild(child) { this.children.push(child); } });
+  const box = Object.assign(element(), { hidden: false, innerHTML: '…', className: '' });
+  const asked = [];
+  const window = {
+    addEventListener() {},
+    firebase,
+    fetch(url, options) {
+      asked.push({ url, options });
+      const how = net(url);
+      if (how === 'ok') return Promise.resolve({ type: 'opaque' });
+      if (how === 'fail') return Promise.reject(new TypeError('Failed to fetch'));
+      return new Promise(() => {});
+    },
+  };
+  vm.runInNewContext(stuckScript(), {
+    window,
+    document: { getElementById: id => (id === 'staff-loading' ? box : null), createElement: element },
+    navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/135.0.0.0 Safari/537.36 Edg/135.0.0.0' },
+    location: { reload() {} },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms, done: false }); return timers.length; },
+    clearTimeout: id => { if (timers[id - 1]) timers[id - 1].done = true; },
+  });
+  const fire = ms => timers.filter(t => t.ms === ms && !t.done).forEach(t => { t.done = true; t.fn(); });
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  fire(12000);
+  const [card] = box.children;
+  const [title, text, , info] = card.children;
+  const waiting = text.textContent;
+  await flush();
+  fire(8000); // 답이 없던 곳은 8초에 「안 됨」으로 친다
+  await flush();
+  return { title: title.textContent, waiting, reason: text.textContent, info: info.textContent, asked };
+}
+
+test('매장 관리 멈춤 안내: 인터넷이 끊겼는지, 구글 로그인 서버가 막혔는지 가려서 알린다', async () => {
+  const site = url => url.startsWith('./');
+  const offline = await runStuck({ firebase: undefined, net: () => 'fail' });
+  assert.equal(offline.title, '매장 관리 화면을 열지 못했습니다');
+  assert.match(offline.waiting, /까닭을 확인하고 있습니다/);
+  assert.match(offline.reason, /^이 컴퓨터에서 인터넷이 되지 않습니다/);
+  assert.match(offline.info, /엣지 135 · 이 컴퓨터 시각: \d{4}-\d\d-\d\d \d\d:\d\d · 이 사이트 연결: 안 됨 · 구글 로그인 서버: 안 됨/);
+
+  // 이 사이트 확인은 서비스워커가 저장해 둔 사본으로 답하지 못하게 저장 안 된 주소(?probe=)로, 저장하지 말고 묻는다.
+  const [siteAsk, googleAsk] = offline.asked;
+  assert.match(siteAsk.url, /^\.\/staff-admin-manifest\.json\?probe=\d+$/);
+  assert.equal(siteAsk.options.cache, 'no-store');
+  assert.match(googleAsk.url, /^https:\/\/identitytoolkit\.googleapis\.com\/\?probe=\d+$/);
+  const precache = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.ok(!precache.includes("'./staff-admin-manifest.json?"), '확인용 주소가 precache 에 있으면 끊겨도 「됨」이 된다');
+
+  const googleBlocked = await runStuck({ firebase: {}, net: url => (site(url) ? 'ok' : 'hang') });
+  assert.match(googleBlocked.reason, /^구글 로그인 서버\(googleapis\.com\)에 닿지 못합니다/);
+  assert.match(googleBlocked.info, /이 사이트 연결: 됨 · 구글 로그인 서버: 안 됨/);
+
+  const noSdk = await runStuck({ firebase: undefined, net: () => 'ok' });
+  assert.match(noSdk.reason, /^로그인 도구를 불러오지 못했습니다/);
+
+  const authStuck = await runStuck({ firebase: {}, net: () => 'ok' });
+  assert.match(authStuck.reason, /^로그인 상태를 읽다가 멈췄습니다/);
+  assert.match(authStuck.info, /이 사이트 연결: 됨 · 구글 로그인 서버: 됨/);
+
+  // 매뉴얼은 화면에 뜨는 까닭 문구를 그대로 가리킨다.
+  const manual = fs.readFileSync(path.join(root, 'assets/js/staff-manual.js'), 'utf8');
+  for (const words of ['인터넷이 되지 않습니다', '구글 로그인 서버에 닿지 못합니다', '로그인 상태를 읽다가 멈췄습니다']) {
+    assert.ok(manual.includes(`「<b>${words}</b>」가 뜨면`), words);
+    assert.ok([offline, googleBlocked, authStuck].some(r => r.reason.replace(/\(googleapis\.com\)/, '').includes(words)), words);
+  }
+});
+
+// 2026-12-21 매장 PC 가 www.gstatic.com 에서 로그인 도구를 못 받아 매장 관리가 열리지 않았다.
+test('매장 관리는 로그인 도구(Firebase)를 www.gstatic.com 이 아니라 이 사이트에서 싣는다', () => {
+  const html = staffAdminHtml();
+  assert.doesNotMatch(html, /src="https?:\/\/www\.gstatic\.com/);
+  const srcs = [...html.matchAll(/<script src="(\.\/assets\/vendor\/firebase\/([\d.]+)\/[^"]+)"/g)];
+  assert.deepEqual(srcs.map(m => path.basename(m[1])), ['firebase-app-compat.js', 'firebase-auth-compat.js']);
+  for (const [, src, version] of srcs) {
+    const file = path.join(root, src);
+    assert.ok(fs.existsSync(file), src);
+    assert.ok(fs.statSync(file).size > 20000, `${src} 가 비었거나 잘렸다`);
+  }
+  // 폴더 이름의 판 번호와 파일 안의 판 번호가 같아야 한다(다른 판을 잘못 넣지 않게).
+  const app = fs.readFileSync(path.join(root, srcs[0][1]), 'utf8');
+  assert.ok(app.includes(`"${srcs[0][2]}"`), '앱 파일 안의 판 번호');
+  // 로그인 도구가 매장 관리 코드보다 먼저 실린다.
+  assert.ok(html.indexOf('firebase-auth-compat.js') < html.indexOf('assets/js/staff-admin.js'));
 });
