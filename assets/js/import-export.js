@@ -14,7 +14,7 @@ function genExport(){
     return;
   }
   tb.innerHTML=list.map((c,i)=>`<tr>
-    <td style="color:var(--text3);">${i+1}</td><td><strong>${escHtml(c.name)}</strong></td>
+    <td style="color:var(--text3);">${i+1}</td><td style="white-space:nowrap;"><strong>${escHtml(c.name)}</strong></td>
     <td style="white-space:nowrap;">${escHtml(c.phone)}</td>
     <td style="font-size:11px;">${escHtml(c.addr)}</td>
     <td><span class="badge ${productBadgeClass(c.productId||c.set)}">${escHtml(productLabel(c.productId||c.set))}</span></td>
