@@ -18,7 +18,7 @@
   ],
   "summary": {
     "files": 13,
-    "normalizedBytes": 352491,
+    "normalizedBytes": 352519,
     "lines": 8019,
     "functionDeclarations": 470,
     "uniqueCallableGlobals": 419,
@@ -1265,7 +1265,7 @@
     {
       "path": "assets/js/import-export.js",
       "metrics": {
-        "bytes": 44231,
+        "bytes": 44259,
         "lines": 916,
         "functionDeclarations": 39,
         "asyncFunctions": 2
