@@ -54,7 +54,12 @@
     if (button.disabled) return;
     button.disabled = true; button.textContent = '로그인 중…'; $('staff-auth-error').textContent = '';
     try { await auth.signInWithEmailAndPassword('sun1562@naver.com', $('staff-password').value); }
-    catch (_) { $('staff-auth-error').textContent = '관리자 비밀번호와 인터넷 연결을 확인해 주세요.'; }
+    catch (err) {
+      // 비밀번호가 아니라 로그인 서버(구글 identitytoolkit.googleapis.com)에 못 닿은 경우를 따로 알린다
+      $('staff-auth-error').textContent = err && err.code === 'auth/network-request-failed'
+        ? '로그인 서버(구글)에 연결하지 못했습니다. 이 컴퓨터의 보안 프로그램·광고 차단이나 매장 인터넷이 막는지 휴대폰 핫스팟으로 열어 확인해 주세요.'
+        : '관리자 비밀번호와 인터넷 연결을 확인해 주세요.';
+    }
     finally { $('staff-password').value = ''; button.disabled = false; button.textContent = '관리 페이지 열기 →'; }
   };
   $('staff-logout').onclick = async () => {
