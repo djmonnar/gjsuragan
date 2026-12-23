@@ -592,3 +592,32 @@ test('매장 관리 멈춤 안내: 옛 문법으로만 쓰고, 매뉴얼의 기�
   const manual = fs.readFileSync(path.join(__dirname, '../../../assets/js/staff-manual.js'), 'utf8');
   assert.ok(manual.includes(`<b>${seconds}초</b> 뒤 화면에 까닭과 브라우저 이름이 뜹니다`));
 });
+
+// 매장 관리는 로그인 도구(Firebase 9.22.0)를 우리 사이트에서 불러온다. www.gstatic.com 을 막는 컴퓨터가 있었다(2026-12-21, 엣지 135).
+// 파일은 npm firebase@9.22.0(무결성 sha512-Ay1u8IOf…) 의 firebase-app-compat.js·firebase-auth-compat.js 그대로다. 바꾸면 여기 해시가 깨진다.
+test('매장 관리 로그인 도구: gstatic 대신 우리 사이트의 고정 파일, 서비스워커도 같은 파일', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const crypto = require('node:crypto');
+  const root = path.join(__dirname, '../../..');
+  const html = fs.readFileSync(path.join(root, 'staff-admin.html'), 'utf8');
+  assert.doesNotMatch(html, /<script[^>]+gstatic\.com/, 'gstatic 에서 불러오지 않는다');
+  const pinned = {
+    'firebase-app-compat.js': '2d038b9f99cdc28119b4e5c2a4ed86d561fc36c051e515ef35176b1cabe780c1',
+    'firebase-auth-compat.js': '1451e1285d1a09eed6c9f71b07ba01fb097add66b024d13e2454ba07d50a53c6',
+  };
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  for (const [file, sha] of Object.entries(pinned)) {
+    const rel = `./assets/vendor/firebase/9.22.0/${file}`;
+    assert.ok(html.includes(`<script src="${rel}" defer></script>`), `${file} 를 싣는다`);
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root, rel))).digest('hex'), sha, `${file} 는 npm 9.22.0 그대로`);
+    assert.ok(sw.includes(`'${rel}'`), `${file} 를 서비스워커가 미리 받아 둔다`);
+  }
+  // 로그인 도구 → 앱 코드 순서(앱 코드가 firebase 를 바로 쓴다)
+  assert.ok(html.indexOf('firebase-auth-compat.js') < html.indexOf('assets/js/staff-admin.js'));
+  // 로그인 서버에 못 닿으면 비밀번호 탓으로 보이지 않게 따로 알리고, 매뉴얼에도 같은 말
+  const js = fs.readFileSync(path.join(root, 'assets/js/staff-admin.js'), 'utf8');
+  assert.match(js, /auth\/network-request-failed'\s*\n?\s*\? '로그인 서버\(구글\)에 연결하지 못했습니다/);
+  const manual = fs.readFileSync(path.join(root, 'assets/js/staff-manual.js'), 'utf8');
+  assert.ok(manual.includes('<b>로그인 서버(구글)에 연결하지 못했습니다</b>'));
+});
