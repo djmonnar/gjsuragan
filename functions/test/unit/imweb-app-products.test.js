@@ -30,7 +30,9 @@ function fakeDb() {
 }
 
 // 아임웹 흉내: 상품 목록, 카테고리, 상품 상세, 만들기, 옵션 상세(가격 방식 고를 수 있음), 상태·판매기간 바꾸기.
-function fakeShop({ products = [], mode = 'final', template = {}, createError = null, imageError = null, ignoreImages = false, listError = null } = {}) {
+// unit: 유닛 설정 useRelativeOptionPrice('Y'·'N'). 안 주면 유닛 정보가 404(예전 짐작으로 넣는다).
+// mode: final = 넣은 값 그대로 돌려줌, relative-final = 판매가 + 넣은 값을 돌려줌, broken = 엉뚱한 값
+function fakeShop({ products = [], mode = 'final', unit, template = {}, createError = null, imageError = null, ignoreImages = false, listError = null } = {}) {
   const calls = [];
   const made = new Map();
   const images = new Map();
@@ -43,6 +45,7 @@ function fakeShop({ products = [], mode = 'final', template = {}, createError = 
       const { pathname, searchParams } = new URL(url, 'https://openapi.imweb.me');
       const fields = options.multipart ? [...options.multipart.entries()] : null;
       calls.push({ method, path: pathname, query: Object.fromEntries(searchParams), json: options.json, fields });
+      if (method === 'GET' && pathname === '/site-info/unit/u1' && unit) return { unitCode: 'u1', useRelativeOptionPrice: unit };
       if (method === 'GET' && pathname === '/products/shop-categories') return [{ name: '궁중마켓', categoryCode: 'c0', children: [] }, { name: '1회주문', categoryCode: 'cat1', children: [] }];
       if (method === 'GET' && pathname === '/products') {
         if (listError) throw listError;
@@ -243,6 +246,50 @@ test('휴무 안내 상품: 이름 「12월25일 금요일 성탄절 휴무」, 
   assert.deepEqual(sweepShop.calls.filter(c => c.method === 'PATCH').map(c => c.json?.status || 'period'), ['nosale', 'period']);
 });
 
+test('옵션 가격은 사이트 설정(useRelativeOptionPrice)을 읽고 그 방식으로 넣는다', async () => {
+  const optionWrites = shop => shop.calls.filter(c => c.method === 'PATCH' && c.path.includes('/option-details/')).map(c => c.json.price);
+  const finals = P.OPTION_VALUES.map(o => o.price);
+  const diffs = P.OPTION_VALUES.map(o => o.price - P.PRICE);
+  assert.deepEqual(diffs, [7000, 0, 13100]);
+  // 실제 결제 금액 방식(N): 34,900 · 27,900 · 41,000 그대로
+  const absolute = fakeShop({ unit: 'N' });
+  const a = await service(absolute).svc.create(body('2026-12-11'));
+  assert.deepEqual(optionWrites(absolute), finals);
+  assert.deepEqual([a.warnings, a.prices.map(p => p.final)], [[], finals]);
+  // 차액 방식(Y)에서 아임웹이 차액을 그대로 돌려주는 경우: 차액만 넣고, 다시 읽은 차액 + 판매가로 확인한다.
+  // 예전 짐작은 여기서 34,900 을 차액으로 넣고(손님 62,800) 「맞다」고 봤다.
+  const raw = fakeShop({ unit: 'Y' });
+  const r = await service(raw).svc.create(body('2026-12-11'));
+  assert.deepEqual(optionWrites(raw), diffs);
+  assert.deepEqual([r.warnings, r.prices.map(p => p.price), r.prices.map(p => p.final)], [[], diffs, finals]);
+  // 차액 방식(Y)에서 최종 금액을 돌려주는 경우도 맞다고 본다
+  const relFinal = fakeShop({ unit: 'Y', mode: 'relative-final' });
+  const f = await service(relFinal).svc.create(body('2026-12-11'));
+  assert.deepEqual(optionWrites(relFinal), diffs);
+  assert.deepEqual([f.warnings, f.prices.map(p => p.final)], [[], finals]);
+  // 기록에 방식이 남는다
+  const { db, svc } = service(fakeShop({ unit: 'Y' }));
+  await svc.create(body('2026-12-11'));
+  assert.deepEqual([db.store.get('imwebAppProducts/2026-12-11').optionMode, db.store.get('imwebAppProducts/2026-12-11').optionReadAs], ['relative', 'diff']);
+});
+
+test('옵션 가격 확인: 아임웹에서 다시 읽어 손님이 내는 금액으로 보인다(1회주문 상품만)', async () => {
+  const editor = fs.readFileSync(path.join(__dirname, '../../../editor.html'), 'utf8');
+  assert.match(editor, /imwebPost\('\/products\/options', \{prodNo\}\)/);
+  const doc = fs.readFileSync(path.join(__dirname, '../../../docs/imweb-app.md'), 'utf8');
+  assert.ok(doc.includes('useRelativeOptionPrice') && doc.includes(`A ${(P.OPTION_VALUES[0].price - P.PRICE).toLocaleString('en-US')}`), '문서: 설정과 차액');
+  const products = [];
+  const shop = fakeShop({ unit: 'Y', products });
+  const { svc } = service(shop);
+  const made = await svc.create(body('2026-12-11'));
+  products.push({ prodNo: made.prodNo, name: made.name, price: P.PRICE, prodStatus: 'nosale' });
+  const view = await svc.inspectOptions({ prodNo: made.prodNo });
+  assert.deepEqual([view.mode, view.readAs, view.price], ['relative', 'diff', P.PRICE]);
+  assert.deepEqual(view.options.map(o => [o.name, o.price, o.final, o.target]), P.OPTION_VALUES.map(o => [o.name, o.price - P.PRICE, o.price, o.price]));
+  await assert.rejects(svc.inspectOptions({ prodNo: 9999 }), /찾지 못했습니다/);
+  await assert.rejects(svc.inspectOptions({ prodNo: 'x' }), /상품 번호/);
+});
+
 test('같은 날짜 상품이 있으면 만들지 않는다(두 번 눌러도 하나)', async () => {
   const shop = fakeShop({ products: [{ prodNo: 290, name: '12월11일 금요일 (12일 토요일 배송완료)', addTime: '2026-12-08T00:00:00Z', prodStatus: 'sale' }] });
   const { svc } = service(shop);
@@ -339,7 +386,7 @@ test('핸들러: 상품 주소는 모두 관리자만. 로그인 없으면 아�
     return { status, body: JSON.parse(out) };
   };
   const noToken = async () => { throw Object.assign(new Error('Missing'), { status: 401 }); };
-  for (const route of ['/products/preview', '/products/create', '/products/status', '/products/image', '/products/sweep']) {
+  for (const route of ['/products/preview', '/products/create', '/products/status', '/products/image', '/products/sweep', '/products/options']) {
     assert.ok(A.ADMIN_ROUTES.includes(route));
     assert.equal((await run(route, noToken)).status, 401);
   }
@@ -347,6 +394,9 @@ test('핸들러: 상품 주소는 모두 관리자만. 로그인 없으면 아�
   const ok = await run('/products/create', async () => ({ email: 'boss@example.com' }), body('2026-12-11'));
   assert.equal(ok.status, 200);
   assert.equal(ok.body.prodNo, 300);
+  // [옵션 가격 확인]은 정리(sweep)가 아니라 다시 읽기로 간다
+  const inspected = await run('/products/options', async () => ({}), { prodNo: 'x' });
+  assert.deepEqual([inspected.status, inspected.body.error], [400, '상품 번호가 올바르지 않습니다.']);
   const bad = await run('/products/create', async () => ({}), body('2026-12-01'));
   assert.equal(bad.status, 400);
   assert.match(bad.body.error, /1주일이 지난/);
@@ -382,6 +432,7 @@ test('index.js: imwebAppSweep 은 매일 낮 12시 10분(한국 시간), 같은 
     assert.ok(doc.includes('12시 10분'), `${file}: 지난 상품 정리 시각`);
     assert.ok(P.HIDE_AFTER_DAYS === 7 && doc.includes('1주일'), `${file}: 판매가 끝나고 1주일 뒤 숨긴다`);
     assert.ok(doc.includes(P.holidayName('2026-12-25', '성탄절')) && doc.includes('품절') && doc.includes('옵션'), `${file}: 휴무 안내 이름·품절·옵션 없음`);
+    assert.ok(doc.includes('옵션 가격 확인'), `${file}: [옵션 가격 확인]`);
     assert.ok(doc.includes('다음 달 상품까지만') && P.AHEAD_MONTHS_MAX === 1, `${file}: 다음 달까지만`);
     assert.ok(doc.includes('이미지 다시 올리기'), `${file}: 이미지 다시 올리기`);
   }
