@@ -424,7 +424,8 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
         await app.call(`/products/${prodNo}/status`, { method: 'PATCH', token: ctx.token, json: { status: item.status } });
         status = item.status;
       }
-      await lockRef.set({ status, prices: prices.rows, pricesOk: prices.ok, warnings, updatedAt: timestamp() }, { merge: true });
+      await lockRef.set({ status, prices: prices.rows, pricesOk: prices.ok, optionMode: prices.mode || '', optionReadAs: prices.readAs || '', warnings, updatedAt: timestamp() },
+        { merge: true });
       return { ok: true, date: item.date.key, prodNo, prodCode: String(made?.prodCode || ''), name: item.name, status, salesEnd: item.salesEnd, closed: item.closed,
         holiday: item.holiday, prices: prices.rows, warnings };
     } catch (err) {
@@ -436,6 +437,29 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
 
   // 옵션은 이름만 만들어지므로 가격을 따로 넣고 다시 읽어 맞는지 본다.
   // 옵션 가격은 「최종 가격」(B = 판매가)으로 적는다. 사이트가 차액 방식이면 다시 읽은 값이 판매가만큼 크게 나오므로 차액으로 고쳐 넣는다.
+  // 사이트의 옵션 가격 방식(유닛 설정 useRelativeOptionPrice). relative: 판매가에 더할 차액, absolute: 손님이 내는 금액, '': 못 읽음.
+  // 2026-12-28 A·B·C 세트가 같은 가격으로 보인 일: 이 설정을 읽지 않고 다시 읽은 값으로 짐작했다.
+  let modeCache = { at: 0, unitCode: '', mode: '' };
+  async function optionMode(ctx) {
+    if (modeCache.unitCode === ctx.unitCode && modeCache.mode && now() - modeCache.at < CACHE_MS) return modeCache.mode;
+    let mode = '';
+    try {
+      const unit = await app.call(`/site-info/unit/${encodeURIComponent(ctx.unitCode)}`, { token: ctx.token });
+      const flag = String(unit?.useRelativeOptionPrice || '').toUpperCase();
+      mode = flag === 'Y' ? 'relative' : flag === 'N' ? 'absolute' : '';
+    } catch (err) { logError('Imweb unit info failed', { message: String(err?.message || '').slice(0, 200) }); }
+    modeCache = { at: now(), unitCode: ctx.unitCode, mode };
+    return mode;
+  }
+  // 다시 읽은 옵션 값 → 손님이 내는 금액. 차액 방식에서 아임웹이 차액(7,000)을 돌려주는지 최종 금액(34,900)을 돌려주는지
+  // 문서에 없어, 세 값이 모두 한쪽으로 맞을 때만 그쪽으로 읽는다.
+  function finalPrices(rows, mode) {
+    if (mode === 'relative') {
+      if (rows.every(row => row.price === row.target - PRICE)) return { readAs: 'diff', finals: rows.map(row => row.price + PRICE) };
+      return { readAs: 'final', finals: rows.map(row => row.price) };
+    }
+    return { readAs: 'final', finals: rows.map(row => row.price) };
+  }
   async function setOptionPrices(ctx, prodNo) {
     const path = `/products/${prodNo}/option-details`;
     const read = async () => optionPlan(await app.call(`${path}?${new URLSearchParams({ page: '1', limit: '50', unitCode: ctx.unitCode })}`, { token: ctx.token }));
@@ -445,16 +469,46 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
         await app.call(`${path}/${encodeURIComponent(row.code)}`, { method: 'PATCH', token: ctx.token, json: { unitCode: ctx.unitCode, price: price(row) } });
       }
     };
+    const mode = await optionMode(ctx);
     await pause(PAUSE_MS);
     let rows = await read();
-    await write(rows, row => row.target);
-    rows = await read();
-    if (rows.every(row => row.price === row.target + PRICE) && rows.some(row => row.target !== 0)) {
-      await write(rows, row => row.target - PRICE);
+    if (mode) {
+      // 차액 방식이면 판매가에서 뺀 값(A 7,000 · B 0 · C 13,100), 아니면 손님이 내는 금액 그대로
+      await write(rows, row => (mode === 'relative' ? row.target - PRICE : row.target));
       rows = await read();
+    } else {
+      // 설정을 못 읽으면 예전처럼: 최종 금액으로 넣고, 다시 읽은 값이 판매가만큼 크면 차액 방식으로 보고 고쳐 넣는다
+      await write(rows, row => row.target);
+      rows = await read();
+      if (rows.every(row => row.price === row.target + PRICE) && rows.some(row => row.target !== 0)) {
+        await write(rows, row => row.target - PRICE);
+        rows = await read();
+      }
     }
-    const view = rows.map(row => ({ name: row.name, price: row.price, target: row.target }));
-    return { ok: rows.every(row => row.price === row.target), rows: view };
+    const { readAs, finals } = finalPrices(rows, mode);
+    const view = rows.map((row, i) => ({ name: row.name, price: row.price, final: finals[i], target: row.target }));
+    return { ok: rows.every((row, i) => finals[i] === row.target), rows: view, mode, readAs };
+  }
+
+  // 아임웹에서 상품의 옵션 가격을 다시 읽는다(편집기 [옵션 가격 확인]). 1회주문 상품만.
+  async function inspectOptions(body) {
+    const prodNo = Number(body?.prodNo);
+    if (!Number.isInteger(prodNo) || prodNo <= 0) throw fail(400, '상품 번호가 올바르지 않습니다.');
+    const ctx = await context();
+    const product = (await recent(ctx)).find(item => Number(item.prodNo) === prodNo);
+    if (!product) throw fail(404, '최근 1회주문 상품에서 찾지 못했습니다.');
+    const mode = await optionMode(ctx);
+    const data = await app.call(`/products/${prodNo}/option-details?${new URLSearchParams({ page: '1', limit: '50', unitCode: ctx.unitCode })}`, { token: ctx.token });
+    const options = list(data).map(detail => ({
+      name: String((detail?.optionDetailInfoList || []).map(info => info?.optionValue?.optionValueName || '').filter(Boolean).join(' / ')),
+      price: Number(detail?.price), status: String(detail?.status || ''), combine: String(detail?.isCombine || ''),
+    }));
+    const target = new Map(OPTION_VALUES.map(option => [option.name, option.price]));
+    const known = options.filter(option => target.has(option.name));
+    let readAs = 'final';
+    if (mode === 'relative' && known.length && known.every(option => option.price === target.get(option.name) - PRICE)) readAs = 'diff';
+    return { prodNo, name: String(product.name || ''), price: Number(product.price), status: String(product.prodStatus || ''), mode, readAs, unitCode: ctx.unitCode,
+      options: options.map(option => ({ ...option, final: readAs === 'diff' ? option.price + PRICE : option.price, target: target.has(option.name) ? target.get(option.name) : null })) };
   }
 
   // 이 기능으로 만든 상품만 판매중·숨김을 바꾼다.
@@ -544,7 +598,7 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     return { ok: failed.length === 0, done, failed };
   }
 
-  return { preview, create, setStatus, replaceImage, sweep, lastSweep };
+  return { preview, create, setStatus, replaceImage, sweep, lastSweep, inspectOptions };
 }
 
 module.exports = { CATEGORY_NAME, CATEGORY_CODE, PRICE, OPTION_NAME, OPTION_VALUES, CLOSE_DAYS_BEFORE, CLOSE_HOUR_KST, HIDE_AFTER_DAYS, NAME_MAX, HOLIDAY_LABEL_MAX, IMAGE_MAX_BYTES,

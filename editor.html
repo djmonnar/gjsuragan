@@ -3823,6 +3823,33 @@ function imwebPrefixCount(name){
   while(String(name || '').charAt(count) === IMWEB_ORDER_PREFIX) count++;
   return count;
 }
+// [옵션 가격 확인]: 아임웹에서 다시 읽은 옵션 가격을 손님이 내는 금액으로 보인다. 맞는 값과 다르면 빨간 글씨.
+async function inspectImwebOptions(index, prodNo){
+  const item = imwebItems[index];
+  if(!item) return;
+  item.optionNote = '아임웹에서 옵션 가격을 읽는 중…';
+  item.optionView = null;
+  renderImwebProductList();
+  try{
+    item.optionView = await imwebPost('/products/options', {prodNo});
+    item.optionNote = '';
+  }catch(err){
+    item.optionNote = '옵션 가격을 읽지 못했어요: ' + (err.message || String(err));
+  }
+  renderImwebProductList();
+}
+function imwebOptionLine(item){
+  const v = item.optionView;
+  if(!v) return item.optionNote ? '<div class="ip-result">' + escapeHtml(item.optionNote) + '</div>' : '';
+  const won = n=>Number.isFinite(Number(n)) ? Number(n).toLocaleString('ko-KR') + '원' : '?';
+  const options = v.options || [];
+  const bad = options.some(o=>o.target !== null && o.final !== o.target);
+  const parts = options.map(o=>escapeHtml(String(o.name || '').split('-')[0]) + ' ' + won(o.final) +
+    (o.target === null ? '' : o.final === o.target ? ' ✓' : ' ✗(맞는 값 ' + won(o.target) + ')'));
+  const mode = v.mode === 'relative' ? '아임웹 설정: 차액 방식' : v.mode === 'absolute' ? '아임웹 설정: 실제 금액 방식' : '아임웹 설정을 못 읽음';
+  return '<div class="ip-result ' + (bad ? 'is-error' : 'is-done') + '">손님이 내는 금액: ' + (parts.join(' · ') || '옵션 없음') +
+    ' · 판매가 ' + won(v.price) + ' · ' + mode + (bad ? '. 아임웹에서 옵션 가격을 고쳐 주세요.' : '') + '</div>';
+}
 // 숨김 상품 줄의 안내 한 줄. 이미 올라간 날짜는 체크가 막혀 있어 「선택이 안 된다」고 헷갈리기 쉽다.
 function imwebHiddenHint(item){
   const own = item.own;
@@ -3888,6 +3915,11 @@ function renderImwebProductList(){
           imwebOwnActions(item, index) + '</div>' + warn;
       }
       if(item.state !== 'sending' && !item.result?.skipped && (item.own || (item.existing.length && !item.result))) result += imwebHiddenHint(item);
+      // 아임웹에 실제로 들어간 옵션 가격을 다시 읽어 본다(휴무 안내는 옵션이 없다)
+      const checkNo = Number(item.own?.prodNo || item.result?.prodNo || item.existing[0]?.prodNo || 0);
+      if(checkNo && !item.holiday && item.state !== 'sending' && !item.result?.skipped){
+        result += '<div class="ip-result"><button type="button" onclick="event.stopPropagation();inspectImwebOptions(' + index + ',' + checkNo + ')">옵션 가격 확인</button></div>' + imwebOptionLine(item);
+      }
       if(item.note) result += '<div class="ip-result is-done">' + escapeHtml(item.note) + '</div>';
       if(item.error) result += '<div class="ip-result is-error">⚠️ ' + escapeHtml(item.error) + '</div>';
       const cls = 'ip-row' + (index === imwebPreviewIndex ? ' on' : '') + (!editable && !item.result && !item.own ? ' off' : '');
