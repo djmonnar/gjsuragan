@@ -219,6 +219,7 @@ body{font-family:'Pretendard',system-ui,sans-serif;background:#F3F4F6;display:fl
 .ip-result{font-size:12px;font-weight:700;line-height:1.5;}
 .ip-result.is-error{color:#DC2626;}
 .ip-result.is-done{color:#047857;}
+.ip-result.is-log{color:#6B7280;font-weight:600;font-size:11px;word-break:break-all;}
 .ip-result.is-hint{color:#3730A3;background:#EEF2FF;border-radius:8px;padding:5px 8px;margin-top:4px;}
 .ip-result button{margin-left:6px;border:1px solid #D1D5DB;background:#fff;border-radius:8px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;}
 .ip-hidden-opt{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#374151;margin-right:auto;}
@@ -3839,12 +3840,46 @@ async function inspectImwebOptions(index, prodNo){
   item.optionView = null;
   renderImwebProductList();
   try{
-    item.optionView = await imwebPost('/products/options', {prodNo});
+    item.optionView = await imwebPost('/products/options', {prodNo, date:item.date});
     item.optionNote = '';
+    // 세 세트가 모두 맞으면 서버가 [판매 시작]을 열어 준다(아임웹에서 손으로 고친 뒤)
+    if(item.optionView.pricesOk === true && item.own && item.own.prodNo === prodNo) item.own.pricesOk = true;
   }catch(err){
     item.optionNote = '옵션 가격을 읽지 못했어요: ' + (err.message || String(err));
   }
   renderImwebProductList();
+}
+function imwebOptionBad(item){
+  return !!(item.optionView && (item.optionView.options || []).some(o=>o.target !== null && o.final !== o.target));
+}
+// [옵션 가격 다시 넣기]: 서버가 다시 넣고 다시 읽는다. 맞으면 [판매 시작]이 열린다. 아임웹 답을 작은 글씨로 남긴다.
+async function repriceImwebProduct(index){
+  const item = imwebItems[index];
+  if(!item?.own?.prodNo || imwebBusy) return;
+  imwebBusy = true;
+  item.optionNote = '옵션 가격을 다시 넣는 중…(10초쯤)';
+  item.optionView = null;
+  item.repriceLog = null;
+  renderImwebProductList();
+  try{
+    const r = await imwebPost('/products/reprice', {date:item.date, prodNo:item.own.prodNo});
+    item.own.pricesOk = r.ok === true;
+    item.optionView = {mode:r.mode, price:r.price, options:(r.rows || []).map(row=>({name:row.name, final:row.final, target:row.target}))};
+    item.repriceLog = r.log || [];
+    item.optionNote = '';
+  }catch(err){
+    item.optionNote = '다시 넣지 못했어요: ' + (err.message || String(err));
+  }finally{
+    imwebBusy = false;
+    renderImwebProductList();
+  }
+}
+function imwebRepriceLog(item){
+  const rows = item.repriceLog;
+  if(!rows || !rows.length) return '';
+  const won = n=>Number.isFinite(Number(n)) ? Number(n).toLocaleString('ko-KR') : '?';
+  return '<div class="ip-result is-log">넣은 값과 아임웹 답(안 되면 이 화면을 찍어 보내 주세요): ' +
+    rows.map(r=>escapeHtml(String(r.name || '').split('-')[0] + ' ' + won(r.before) + '→' + won(r.wrote) + ' 답 ' + (r.answer || ''))).join(' / ') + '</div>';
 }
 function imwebOptionLine(item){
   const v = item.optionView;
@@ -3926,7 +3961,11 @@ function renderImwebProductList(){
       // 아임웹에 실제로 들어간 옵션 가격을 다시 읽어 본다(휴무 안내는 옵션이 없다)
       const checkNo = Number(item.own?.prodNo || item.result?.prodNo || item.existing[0]?.prodNo || 0);
       if(checkNo && !item.holiday && item.state !== 'sending' && !item.result?.skipped){
-        result += '<div class="ip-result"><button type="button" onclick="event.stopPropagation();inspectImwebOptions(' + index + ',' + checkNo + ')">옵션 가격 확인</button></div>' + imwebOptionLine(item);
+        // 이 화면에서 만든 상품인데 가격이 안 맞으면 [옵션 가격 다시 넣기]
+        const reprice = item.own && !item.own.holiday && (!item.own.pricesOk || imwebOptionBad(item))
+          ? '<button type="button" onclick="event.stopPropagation();repriceImwebProduct(' + index + ')">옵션 가격 다시 넣기</button>' : '';
+        result += '<div class="ip-result"><button type="button" onclick="event.stopPropagation();inspectImwebOptions(' + index + ',' + checkNo + ')">옵션 가격 확인</button>' + reprice + '</div>' +
+          imwebOptionLine(item) + imwebRepriceLog(item);
       }
       if(item.note) result += '<div class="ip-result is-done">' + escapeHtml(item.note) + '</div>';
       if(item.error) result += '<div class="ip-result is-error">⚠️ ' + escapeHtml(item.error) + '</div>';
