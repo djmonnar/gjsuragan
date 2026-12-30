@@ -87,7 +87,7 @@ function fakeShop({ products = [], mode = 'final', unit, template = {}, createEr
       throw Object.assign(new Error(`not found ${method} ${pathname}`), { status: 404 });
     },
   };
-  return { app, calls, made };
+  return { app, calls, made, ignore: n => { ignored = n; } };
 }
 function service(shop, db = fakeDb(), now = NOW) {
   return { db, svc: P.createProductService({ app: shop.app, db, now: () => now, timestamp: () => 'ts', pause: async () => {} }) };
@@ -488,6 +488,7 @@ test('index.js: imwebAppSweep 은 매일 낮 12시 10분(한국 시간), 같은 
     assert.ok(P.HIDE_AFTER_DAYS === 7 && doc.includes('1주일'), `${file}: 판매가 끝나고 1주일 뒤 숨긴다`);
     assert.ok(doc.includes(P.holidayName('2026-12-25', '성탄절')) && doc.includes('품절') && doc.includes('옵션'), `${file}: 휴무 안내 이름·품절·옵션 없음`);
     assert.ok(doc.includes('옵션 가격 확인'), `${file}: [옵션 가격 확인]`);
+    assert.ok(doc.includes('옵션 가격 확인 N개 · 다시 넣음 N개 · 못 고쳐 숨김 N개'), `${file}: 매일 옵션 가격 다시 보기`);
     assert.ok(doc.includes('다음 달 상품까지만') && P.AHEAD_MONTHS_MAX === 1, `${file}: 다음 달까지만`);
     assert.ok(doc.includes('이미지 다시 올리기'), `${file}: 이미지 다시 올리기`);
   }
@@ -598,6 +599,46 @@ test('식단을 고친 날: 이미지만 새로 올려 상품 이미지를 그 �
   const s2 = service(stubborn);
   await s2.db.collection(P.RECORDS).doc('2026-12-11').set({ state: 'created', prodNo: 300 });
   assert.match((await s2.svc.replaceImage({ date: '2026-12-11', prodNo: 300, image: PNG })).warnings.join(' '), /확인하지 못했습니다/);
+});
+
+test('매일 정리 때 옵션 가격도 본다: 틀리면 다시 넣고, 그래도 틀리면 숨긴다(이 화면에서 만든, 판매 중인 상품만)', async () => {
+  const products = [];
+  const shop = fakeShop({ unit: 'N', products });
+  const { db, svc } = service(shop);
+  const listed = (made, date) => ({ prodNo: made.prodNo, name: made.name, usePreSale: 'Y', preSaleEndDate: P.saleEnd(date), prodStatus: 'sale' });
+  const good = await svc.create(body('2026-12-11'));
+  const reset = await svc.create(body('2026-12-14'));
+  const stuck = await svc.create(body('2026-12-15'));
+  products.push(listed(good, '2026-12-11'), listed(reset, '2026-12-14'), listed(stuck, '2026-12-15'),
+    // 손으로 만든 상품(기록 없음)은 건드리지 않는다
+    { prodNo: 226, name: '12월16일 수요일 (17일 목요일 배송완료)', usePreSale: 'Y', preSaleEndDate: P.saleEnd('2026-12-16'), prodStatus: 'sale' });
+  // 아임웹이 나중에 판매가로 덮어썼다
+  for (const made of [reset, stuck]) shop.made.get(made.prodNo).forEach(v => { v.diff = P.PRICE; });
+  const before = shop.calls.length;
+  // stuck 만 넣기가 안 남게: reset 은 첫 넣기 3번이 남고, stuck 의 6번(넣기 + 다시 넣기)은 무시
+  let writes = 0;
+  const realCall = shop.app.call;
+  shop.app.call = async (url, options = {}) => {
+    if (options.method === 'PATCH' && url.includes(`/products/${stuck.prodNo}/option-details/`)) { writes++; return { ignored: true }; }
+    return realCall(url, options);
+  };
+  const result = await svc.sweep('schedule');
+  assert.equal(writes, 6);
+  assert.deepEqual([result.prices.checked, result.prices.fixed.map(p => p.prodNo), result.prices.failed.map(p => p.prodNo)], [3, [reset.prodNo], [stuck.prodNo]]);
+  assert.match(result.prices.failed[0].error, /숨겼습니다/);
+  assert.equal(result.ok, false, '숨긴 상품이 있으면 노란/빨간 글씨');
+  const patches = shop.calls.slice(before).filter(c => c.method === 'PATCH');
+  assert.deepEqual(patches.filter(c => c.path.endsWith('/status')).map(c => [c.path, c.json.status]), [[`/products/${stuck.prodNo}/status`, 'nosale']]);
+  assert.ok(!shop.calls.slice(before).some(c => c.path.includes('/products/226/')), '손으로 만든 상품은 읽지도 않는다');
+  assert.deepEqual([db.store.get('imwebAppProducts/2026-12-14').pricesOk, db.store.get('imwebAppProducts/2026-12-15').pricesOk, db.store.get('imwebAppProducts/2026-12-15').status],
+    [true, false, 'nosale']);
+  const saved = (await svc.lastSweep()).prices;
+  assert.deepEqual([saved.checked, saved.fixed.length, saved.failed.length], [3, 1, 1]);
+  assert.equal(P.PRICE_FIX_MAX, 5);
+  const doc = fs.readFileSync(path.join(__dirname, '../../../docs/imweb-app.md'), 'utf8');
+  assert.ok(doc.includes(`${P.PRICE_CHECK_MAX}개까지`) && doc.includes(`하루 ${P.PRICE_FIX_MAX}개까지`), '문서의 개수는 코드와 같다');
+  const editor = fs.readFileSync(path.join(__dirname, '../../../editor.html'), 'utf8');
+  assert.ok(editor.includes("' · 옵션 가격 확인 ' + p.checked + '개'"), '편집기 정리 줄');
 });
 
 test('매일 정리 결과를 남긴다: 끈 상품·실패, 아예 못 돌면 그 이유', async () => {

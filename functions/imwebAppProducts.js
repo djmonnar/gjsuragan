@@ -44,6 +44,9 @@ const SAME_WINDOW_DAYS = 60;
 // 한 번에 다루는 날짜 수, 한 번에 끄는 지난 상품 수
 const LIST_MAX = 31;
 const SWEEP_MAX = 20;
+// 매일 정리 때 옵션 가격을 다시 볼 상품 수, 그중 다시 넣을 수(넘으면 숨긴다. 정리 함수는 120초 안에 끝나야 한다)
+const PRICE_CHECK_MAX = 31;
+const PRICE_FIX_MAX = 5;
 // 매일 판매기간 끄기(Cloud Scheduler)
 const SWEEP_SCHEDULE = '10 12 * * *';
 const RECORDS = 'imwebAppProducts';
@@ -345,8 +348,11 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     const snapshot = await db.collection(CONFIG).doc(SWEEP_DOC).get();
     if (!snapshot.exists) return null;
     const data = snapshot.data();
+    const prices = data.prices && typeof data.prices === 'object' ? data.prices : null;
     return { at: new Date(Number(data.at) || 0).toISOString(), by: String(data.by || ''), ok: data.ok === true, error: String(data.error || ''),
-      done: (data.done || []).map(product => ({ prodNo: product.prodNo, name: product.name })), failed: (data.failed || []).map(product => ({ prodNo: product.prodNo, name: product.name, error: product.error })) };
+      done: (data.done || []).map(product => ({ prodNo: product.prodNo, name: product.name })), failed: (data.failed || []).map(product => ({ prodNo: product.prodNo, name: product.name, error: product.error })),
+      prices: prices ? { checked: Number(prices.checked) || 0, fixed: (prices.fixed || []).map(product => ({ prodNo: product.prodNo, name: product.name })),
+        failed: (prices.failed || []).map(product => ({ prodNo: product.prodNo, name: product.name, error: product.error })) } : null };
   }
 
   // 편집기가 고른 날짜들: 이름 제안(이름순 맞춤 포함), 판매 끝, 이미 있는 상품(이 화면에서 만든 것인지), 지금 끌 지난 상품, 마지막 정리.
@@ -462,11 +468,15 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     }
     return { readAs: 'final', finals: rows.map(row => row.price) };
   }
+  // 옵션 상세 → 세트별 목표 가격과 지금 값
+  async function readPlan(ctx, prodNo) {
+    return optionPlan(await app.call(`/products/${prodNo}/option-details?${new URLSearchParams({ page: '1', limit: '50', unitCode: ctx.unitCode })}`, { token: ctx.token }));
+  }
   // log: 넣은 값과 아임웹의 답(편집기에 보여 무엇이 안 되는지 본다)
   async function setOptionPrices(ctx, prodNo) {
     const path = `/products/${prodNo}/option-details`;
     const log = [];
-    const read = async () => optionPlan(await app.call(`${path}?${new URLSearchParams({ page: '1', limit: '50', unitCode: ctx.unitCode })}`, { token: ctx.token }));
+    const read = () => readPlan(ctx, prodNo);
     const write = async (rows, price) => {
       for (const row of rows) {
         await pause(PAUSE_MS);
@@ -613,13 +623,65 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
       await record({ ok: false, error: String(err?.message || err).slice(0, 300), done: [], failed: [] });
       throw err;
     }
-    await record({ ok: result.ok, error: '', done: result.done.map(({ prodNo, name }) => ({ prodNo, name })),
-      failed: result.failed.map(({ prodNo, name, error }) => ({ prodNo, name, error })) });
+    const short = list => list.map(({ prodNo, name, error }) => ({ prodNo, name, ...(error === undefined ? {} : { error }) }));
+    await record({ ok: result.ok, error: '', done: short(result.done), failed: short(result.failed),
+      prices: { checked: result.prices.checked, fixed: short(result.prices.fixed), failed: short(result.prices.failed) } });
+    return result;
+  }
+  // 매일 정리 때 옵션 가격도 다시 본다(2026-12-30: 아임웹이 상품을 만든 뒤 얼마 동안 옵션 가격을 판매가로 덮어썼다. 만든 직후 확인은 맞았는데
+  // 나중에 쇼핑몰은 A·B·C 가 같은 가격이었다). 이 화면에서 만든, 아직 판매가 안 끝난 상품만 본다. 틀리면 다시 넣고,
+  // 그래도 틀리면 숨긴다(A·C 세트가 27,900원에 팔리지 않게).
+  async function checkPrices(ctx, products) {
+    const at = now();
+    const result = { checked: 0, fixed: [], failed: [] };
+    const targets = (products || []).filter(product => productDate(product) && Date.parse(product.preSaleEndDate) > at).slice(0, PRICE_CHECK_MAX);
+    let mode = null;
+    let fixes = 0;
+    const hide = async (product, key, error) => {
+      if (product.prodStatus !== 'nosale') {
+        await pause(PAUSE_MS);
+        await app.call(`/products/${Number(product.prodNo)}/status`, { method: 'PATCH', token: ctx.token, json: { status: 'nosale' } });
+        await records_().doc(key).set({ status: 'nosale', updatedAt: timestamp() }, { merge: true });
+      }
+      result.failed.push({ ...productView(product), error });
+    };
+    for (const product of targets) {
+      const prodNo = Number(product.prodNo);
+      const key = productDate(product);
+      try {
+        const record = await records_().doc(key).get();
+        if (!record.exists || Number(record.get('prodNo')) !== prodNo || record.get('holiday')) continue;
+        if (mode === null) mode = await optionMode(ctx);
+        result.checked++;
+        await pause(PAUSE_MS);
+        const rows = await readPlan(ctx, prodNo);
+        const { finals } = finalPrices(rows, mode);
+        if (rows.every((row, i) => finals[i] === row.target)) {
+          if (record.get('pricesOk') !== true) await records_().doc(key).set({ pricesOk: true, checkedAt: at, updatedAt: timestamp() }, { merge: true });
+          continue;
+        }
+        if (fixes >= PRICE_FIX_MAX) {
+          await records_().doc(key).set({ pricesOk: false, checkedAt: at, updatedAt: timestamp() }, { merge: true });
+          await hide(product, key, '옵션 가격이 틀린 상품이 많아 숨겼습니다. 편집기 [옵션 가격 다시 넣기]로 고쳐 주세요.');
+          continue;
+        }
+        fixes++;
+        const fixed = await setOptionPrices(ctx, prodNo);
+        await records_().doc(key).set({ prices: fixed.rows, pricesOk: fixed.ok, optionMode: fixed.mode || '', optionReadAs: fixed.readAs || '', checkedAt: at,
+          updatedAt: timestamp() }, { merge: true });
+        if (fixed.ok) result.fixed.push(productView(product));
+        else await hide(product, key, '옵션 가격을 다시 넣어도 맞지 않아 숨겼습니다. 아임웹에서 옵션 가격을 고쳐 주세요.');
+      } catch (err) {
+        result.failed.push({ ...productView(product), error: String(err?.message || '').slice(0, 200) });
+        logError('Imweb price check failed', { prodNo, message: String(err?.message || '').slice(0, 200) });
+      }
+    }
     return result;
   }
   async function sweepOnce() {
     const ctx = await context();
-    const targets = endedProducts(await recent(ctx, { usePreSale: 'Y' }), now()).slice(0, SWEEP_MAX);
+    const products = await recent(ctx, { usePreSale: 'Y' });
+    const targets = endedProducts(products, now()).slice(0, SWEEP_MAX);
     const done = [], failed = [];
     for (const product of targets) {
       const prodNo = Number(product.prodNo);
@@ -639,13 +701,14 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
         logError('Imweb sweep failed', { prodNo, message: String(err?.message || '').slice(0, 200) });
       }
     }
-    return { ok: failed.length === 0, done, failed };
+    const prices = await checkPrices(ctx, products);
+    return { ok: failed.length === 0 && prices.failed.length === 0, done, failed, prices };
   }
 
   return { preview, create, setStatus, replaceImage, sweep, lastSweep, inspectOptions, reprice };
 }
 
 module.exports = { CATEGORY_NAME, CATEGORY_CODE, PRICE, OPTION_NAME, OPTION_VALUES, CLOSE_DAYS_BEFORE, CLOSE_HOUR_KST, HIDE_AFTER_DAYS, NAME_MAX, HOLIDAY_LABEL_MAX, IMAGE_MAX_BYTES,
-  RETRY_PAUSE_MS, SAME_WINDOW_DAYS, LIST_MAX, SWEEP_MAX, SWEEP_SCHEDULE, RECORDS, ORDER_PREFIX, ORDER_PREFIX_MAX, AHEAD_MONTHS_MAX, MENU_TEXT_MAX, SWEEP_DOC,
+  RETRY_PAUSE_MS, SAME_WINDOW_DAYS, LIST_MAX, SWEEP_MAX, PRICE_CHECK_MAX, PRICE_FIX_MAX, SWEEP_SCHEDULE, RECORDS, ORDER_PREFIX, ORDER_PREFIX_MAX, AHEAD_MONTHS_MAX, MENU_TEXT_MAX, SWEEP_DOC,
   ymd, productName, holidayName, holidayInput, saleEnd, nameDate, sameDay, endedProducts, productDate, activeProducts, orderedName, orderFlips, monthsAhead, createInput, imageInput,
   flatten, discountFrom, noticeFrom, createFields, optionPlan, createProductService };
