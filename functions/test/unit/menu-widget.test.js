@@ -191,3 +191,28 @@ test('편집기는 홈페이지 식단표가 없을 때만 첫 식단표를 넣�
   assert.match(seed, /payloadJson: JSON\.stringify\(seed\)/);
   assert.match(seed, /if\(!entryCount\) return;/);
 });
+
+// 12/31(목) 식단의 도착일 「1/1」을 식단 해(2026)로 읽어 「1/1 (목)」으로 적은 일(2026-12-30). 2027-01-01 은 금요일이다.
+// 편집기의 날짜 함수를 그대로 꺼내 돌린다.
+test('편집기: 해를 넘는 도착일(12/31 → 1/1)은 다음 해 요일로 적는다', () => {
+  const pick = name => {
+    const start = editor.indexOf(`\nfunction ${name}(`);
+    assert.ok(start > 0, name);
+    let depth = 0, i = editor.indexOf('{', start);
+    for (; i < editor.length; i++) {
+      if (editor[i] === '{') depth++;
+      else if (editor[i] === '}' && --depth === 0) break;
+    }
+    return editor.slice(start, i + 1);
+  };
+  const dow = /const DOW_KO = \[[^\]]+\];/.exec(editor)[0];
+  const source = [dow, ...['normalizeSpaces', 'parseDateParts', 'formatDateObj', 'nextDay', 'parseArrivalParts', 'normalizeEntry'].map(pick)].join('\n');
+  const run = new Function(`${source}; return { normalizeEntry, parseArrivalParts, parseDateParts };`)();
+  const entry = run.normalizeEntry({ date: '12/31 (목)', arrival: '1/1 (목)', main: '된장불고기' }, 2026, 12);
+  assert.deepEqual([entry.date, entry.arrival], ['12/31 (목)', '1/1 (금)']);
+  assert.equal(run.normalizeEntry({ date: '12/31', arrival: '' }, 2026, 12).arrival, '1/1 (금)', '비어 있으면 다음 날');
+  assert.equal(run.normalizeEntry({ date: '12/30 (수)', arrival: '12/31' }, 2026, 12).arrival, '12/31 (목)', '같은 해는 그대로');
+  assert.equal(run.normalizeEntry({ date: '1/4 (월)', arrival: '1/5' }, 2027, 1).arrival, '1/5 (화)', '1월 식단은 1월 해로');
+  const parsed = run.parseDateParts('12/31', 2026, 12);
+  assert.equal(run.parseArrivalParts('1/1', parsed, 2026, 12).date.getFullYear(), 2027);
+});

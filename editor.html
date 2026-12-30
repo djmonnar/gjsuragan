@@ -2075,6 +2075,13 @@ function nextDay(dateStr, fallbackYear, fallbackMonth){
   d.setDate(d.getDate()+1);
   return formatDateObj(d);
 }
+// 도착일 읽기. 「1/1」처럼 연도가 없으면 식단 날짜의 해로 읽고, 그러면 식단 날짜보다 앞서는 경우(12/31 → 1/1)는 다음 해로 읽는다.
+// 식단 해로만 읽어 2027-01-01(금)을 2026-01-01(목)로 적은 일이 있었다(2026-12-30).
+function parseArrivalParts(arrival, dateParsed, fallbackYear, fallbackMonth){
+  let p = parseDateParts(arrival, dateParsed ? dateParsed.year : fallbackYear, dateParsed ? dateParsed.month : fallbackMonth);
+  if(p && dateParsed && p.date < dateParsed.date) p = parseDateParts(arrival, dateParsed.year + 1, dateParsed.month);
+  return p;
+}
 function isPast(entry, monthObj){
   const p = parseDateParts(entry.date, monthObj.year, monthObj.month);
   if(!p) return false;
@@ -2092,17 +2099,18 @@ function normalizeEntry(item, fallbackYear, fallbackMonth){
     sides: Array.isArray(item.sides) ? item.sides.map(v=>normalizeSpaces(v)).filter(Boolean).slice(0,4) : [],
     salad: normalizeSpaces(item.salad)
   };
+  let parsedDate = null;
   if(entry.date){
-    const parsed = parseDateParts(entry.date, fallbackYear, fallbackMonth);
-    if(parsed){
-      entry.date = formatDateObj(parsed.date);
+    parsedDate = parseDateParts(entry.date, fallbackYear, fallbackMonth);
+    if(parsedDate){
+      entry.date = formatDateObj(parsedDate.date);
       if(!entry.arrival){
-        entry.arrival = nextDay(entry.date, parsed.year, parsed.month);
+        entry.arrival = nextDay(entry.date, parsedDate.year, parsedDate.month);
       }
     }
   }
   if(entry.arrival){
-    const parsedArr = parseDateParts(entry.arrival, fallbackYear, fallbackMonth);
+    const parsedArr = parseArrivalParts(entry.arrival, parsedDate, fallbackYear, fallbackMonth);
     if(parsedArr) entry.arrival = formatDateObj(parsedArr.date);
   }
   return entry;
@@ -3715,8 +3723,8 @@ function imwebEntries(){
       if(!parsed || parsed.date < today) continue;
       const key = getDateKey(parsed.date);
       if(seen.has(key)) continue;
-      let arrival = entry.arrival ? parseDateParts(entry.arrival, parsed.year, parsed.month) : null;
-      if(arrival && arrival.date <= parsed.date) arrival = parseDateParts(entry.arrival, parsed.year + 1, parsed.month);
+      let arrival = entry.arrival ? parseArrivalParts(entry.arrival, parsed, month.year, month.month) : null;
+      if(arrival && arrival.date <= parsed.date) arrival = null;
       if(!arrival){ const next = new Date(parsed.date.getTime()); next.setDate(next.getDate() + 1); arrival = {date:next}; }
       seen.add(key);
       out.push({entry, menu:GjsMenuImage.fromEntry(entry), date:key, arrival:getDateKey(arrival.date), holiday:'', name:'', prefix:0, conflict:false,
