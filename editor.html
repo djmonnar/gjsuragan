@@ -3808,7 +3808,12 @@ function imwebSweepLine(){
   if(s.error) return '<br><span style="color:#DC2626;font-weight:800;">자동 정리 실패 ' + escapeHtml(when) + ': ' + escapeHtml(s.error) + '</span>';
   const failed = (s.failed || []).length;
   const stale = Date.now() - at > 30 * 3600 * 1000;
-  const text = '자동 정리 ' + when + ' · ' + (s.done || []).length + '개 숨김' + (failed ? ' · ' + failed + '개 실패' : '');
+  // 옵션 가격 다시 보기(판매 중인 상품): 고친 것, 못 고쳐 숨긴 것
+  const p = s.prices;
+  const priceText = p ? ' · 옵션 가격 확인 ' + p.checked + '개' + (p.fixed.length ? ' · 다시 넣음 ' + p.fixed.length + '개' : '') +
+    (p.failed.length ? ' · 못 고쳐 숨김 ' + p.failed.length + '개(' + p.failed.slice(0, 3).map(x=>String(x.name || '').replace(new RegExp('^' + IMWEB_ORDER_PREFIX + '+'), '').split(' (')[0]).join(', ') + ')' : '') : '';
+  const text = '자동 정리 ' + when + ' · ' + (s.done || []).length + '개 숨김' + (failed ? ' · ' + failed + '개 실패' : '') + priceText;
+  if(p && p.failed.length) return '<br><span style="color:#DC2626;font-weight:800;">' + escapeHtml(text) + '. 그 상품은 아임웹에서 옵션 가격을 고친 뒤 [옵션 가격 확인] → [판매 시작]</span>';
   if(failed || stale) return '<br><span style="color:#B45309;font-weight:800;">' + escapeHtml(text) + (stale ? ' · 하루 넘게 안 돌았습니다. 아임웹 연결을 확인해 주세요' : '') + '</span>';
   return '<br>' + escapeHtml(text);
 }
@@ -4121,10 +4126,11 @@ async function sweepImwebProducts(){
   if(button) button.disabled = true;
   try{
     const r = await imwebPost('/products/sweep', {});
-    toast((r.done || []).length + '개 숨겼습니다' + ((r.failed || []).length ? ' · ' + r.failed.length + '개 실패' : ''));
+    toast((r.done || []).length + '개 숨겼습니다' + ((r.failed || []).length ? ' · ' + r.failed.length + '개 실패' : '') +
+      (r.prices ? ' · 옵션 가격 확인 ' + r.prices.checked + '개' + (r.prices.fixed.length ? ', 다시 넣음 ' + r.prices.fixed.length : '') + (r.prices.failed.length ? ', 못 고쳐 숨김 ' + r.prices.failed.length : '') : ''));
     const failedNos = new Set((r.failed || []).map(p=>p.prodNo));
     imwebEnded = imwebEnded.filter(p=>failedNos.has(p.prodNo));
-    imwebLastSweep = {at:new Date().toISOString(), by:'manual', ok:!failedNos.size, error:'', done:r.done || [], failed:r.failed || []};
+    imwebLastSweep = {at:new Date().toISOString(), by:'manual', ok:r.ok === true, error:'', done:r.done || [], failed:r.failed || [], prices:r.prices || null};
   }catch(err){
     toast('숨기지 못했습니다: ' + (err.message || err));
     imwebLastSweep = {at:new Date().toISOString(), by:'manual', ok:false, error:err.message || String(err), done:[], failed:[]};
