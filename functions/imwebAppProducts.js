@@ -51,6 +51,8 @@ const WEEKDAYS = ['일요일', '월요일', '화요일', '수요일', '목요일
 const DAY_MS = 24 * 3600 * 1000;
 // 아임웹 요청 수 제한(버킷 25, 초당 2 회복) 때문에 연달아 부를 때 조금씩 쉰다.
 const PAUSE_MS = 400;
+// 옵션 가격이 다시 읽어 안 맞으면 이만큼 기다렸다가 한 번 더 넣는다(2026-12-30 넣은 값이 안 남은 일)
+const RETRY_PAUSE_MS = 3000;
 // 이름순 맞추기용 빈 글자(손으로 하던 것과 같은 HANGUL FILLER). 9월 → 10월마다 하나씩 늘 수 있어 5개까지 둔다.
 // 팔고 있는 상품이 하나도 없는 틈이 생기면 다시 0개부터 시작한다.
 const ORDER_PREFIX = '\u3164';
@@ -460,22 +462,38 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     }
     return { readAs: 'final', finals: rows.map(row => row.price) };
   }
+  // log: 넣은 값과 아임웹의 답(편집기에 보여 무엇이 안 되는지 본다)
   async function setOptionPrices(ctx, prodNo) {
     const path = `/products/${prodNo}/option-details`;
+    const log = [];
     const read = async () => optionPlan(await app.call(`${path}?${new URLSearchParams({ page: '1', limit: '50', unitCode: ctx.unitCode })}`, { token: ctx.token }));
     const write = async (rows, price) => {
       for (const row of rows) {
         await pause(PAUSE_MS);
-        await app.call(`${path}/${encodeURIComponent(row.code)}`, { method: 'PATCH', token: ctx.token, json: { unitCode: ctx.unitCode, price: price(row) } });
+        const answer = await app.call(`${path}/${encodeURIComponent(row.code)}`, { method: 'PATCH', token: ctx.token, json: { unitCode: ctx.unitCode, price: price(row) } });
+        let text = '';
+        try { text = JSON.stringify(answer ?? null); } catch (_) { text = String(answer); }
+        log.push({ name: row.name, before: row.price, wrote: price(row), answer: String(text).slice(0, 160) });
       }
     };
     const mode = await optionMode(ctx);
+    const wanted = row => (mode === 'relative' ? row.target - PRICE : row.target);
+    const matches = rows => { const { finals } = finalPrices(rows, mode); return rows.every((row, i) => finals[i] === row.target); };
     await pause(PAUSE_MS);
     let rows = await read();
     if (mode) {
       // 차액 방식이면 판매가에서 뺀 값(A 7,000 · B 0 · C 13,100), 아니면 손님이 내는 금액 그대로
-      await write(rows, row => (mode === 'relative' ? row.target - PRICE : row.target));
+      await write(rows, wanted);
       rows = await read();
+      if (!matches(rows)) {
+        // 안 남았으면 잠깐 기다렸다가 다시 읽고, 그래도 아니면 한 번 더 넣는다
+        await pause(RETRY_PAUSE_MS);
+        rows = await read();
+        if (!matches(rows)) {
+          await write(rows, wanted);
+          rows = await read();
+        }
+      }
     } else {
       // 설정을 못 읽으면 예전처럼: 최종 금액으로 넣고, 다시 읽은 값이 판매가만큼 크면 차액 방식으로 보고 고쳐 넣는다
       await write(rows, row => row.target);
@@ -487,7 +505,22 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     }
     const { readAs, finals } = finalPrices(rows, mode);
     const view = rows.map((row, i) => ({ name: row.name, price: row.price, final: finals[i], target: row.target }));
-    return { ok: rows.every((row, i) => finals[i] === row.target), rows: view, mode, readAs };
+    return { ok: rows.every((row, i) => finals[i] === row.target), rows: view, mode, readAs, log };
+  }
+
+  // [옵션 가격 다시 넣기]: 이 화면에서 만든 상품의 옵션 가격을 다시 넣고 다시 읽는다. 맞으면 [판매 시작]이 열린다.
+  async function reprice(body) {
+    const date = ymd(body?.date);
+    const prodNo = Number(body?.prodNo);
+    if (!date || !Number.isInteger(prodNo) || prodNo <= 0) throw fail(400, '상품 번호가 올바르지 않습니다.');
+    const record = await records_().doc(date.key).get();
+    if (!record.exists || Number(record.get('prodNo')) !== prodNo) throw fail(403, '이 화면에서 만든 상품만 다시 넣을 수 있습니다. 다른 상품은 아임웹에서 고쳐 주세요.');
+    if (record.get('holiday')) throw fail(400, '휴무 안내 상품은 옵션이 없습니다.');
+    const ctx = await context();
+    const result = await setOptionPrices(ctx, prodNo);
+    await records_().doc(date.key).set({ prices: result.rows, pricesOk: result.ok, optionMode: result.mode || '', optionReadAs: result.readAs || '',
+      repricedAt: now(), updatedAt: timestamp() }, { merge: true });
+    return { prodNo, price: PRICE, ...result };
   }
 
   // 아임웹에서 상품의 옵션 가격을 다시 읽는다(편집기 [옵션 가격 확인]). 1회주문 상품만.
@@ -507,8 +540,19 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     const known = options.filter(option => target.has(option.name));
     let readAs = 'final';
     if (mode === 'relative' && known.length && known.every(option => option.price === target.get(option.name) - PRICE)) readAs = 'diff';
+    const view = options.map(option => ({ ...option, final: readAs === 'diff' ? option.price + PRICE : option.price, target: target.has(option.name) ? target.get(option.name) : null }));
+    // 이 화면에서 만든 상품이 세 세트 모두 맞으면(아임웹에서 손으로 고친 뒤 등) [판매 시작]을 연다
+    let pricesOk = null;
+    const date = ymd(body?.date);
+    if (date) {
+      const record = await records_().doc(date.key).get();
+      if (record.exists && Number(record.get('prodNo')) === prodNo && !record.get('holiday')) {
+        pricesOk = OPTION_VALUES.every(option => view.some(row => row.name === option.name && row.final === option.price));
+        if (pricesOk) await records_().doc(date.key).set({ pricesOk: true, checkedAt: now(), updatedAt: timestamp() }, { merge: true });
+      }
+    }
     return { prodNo, name: String(product.name || ''), price: Number(product.price), status: String(product.prodStatus || ''), mode, readAs, unitCode: ctx.unitCode,
-      options: options.map(option => ({ ...option, final: readAs === 'diff' ? option.price + PRICE : option.price, target: target.has(option.name) ? target.get(option.name) : null })) };
+      options: view, pricesOk };
   }
 
   // 이 기능으로 만든 상품만 판매중·숨김을 바꾼다.
@@ -598,10 +642,10 @@ function createProductService({ app, db, now = () => Date.now(), timestamp, paus
     return { ok: failed.length === 0, done, failed };
   }
 
-  return { preview, create, setStatus, replaceImage, sweep, lastSweep, inspectOptions };
+  return { preview, create, setStatus, replaceImage, sweep, lastSweep, inspectOptions, reprice };
 }
 
 module.exports = { CATEGORY_NAME, CATEGORY_CODE, PRICE, OPTION_NAME, OPTION_VALUES, CLOSE_DAYS_BEFORE, CLOSE_HOUR_KST, HIDE_AFTER_DAYS, NAME_MAX, HOLIDAY_LABEL_MAX, IMAGE_MAX_BYTES,
-  SAME_WINDOW_DAYS, LIST_MAX, SWEEP_MAX, SWEEP_SCHEDULE, RECORDS, ORDER_PREFIX, ORDER_PREFIX_MAX, AHEAD_MONTHS_MAX, MENU_TEXT_MAX, SWEEP_DOC,
+  RETRY_PAUSE_MS, SAME_WINDOW_DAYS, LIST_MAX, SWEEP_MAX, SWEEP_SCHEDULE, RECORDS, ORDER_PREFIX, ORDER_PREFIX_MAX, AHEAD_MONTHS_MAX, MENU_TEXT_MAX, SWEEP_DOC,
   ymd, productName, holidayName, holidayInput, saleEnd, nameDate, sameDay, endedProducts, productDate, activeProducts, orderedName, orderFlips, monthsAhead, createInput, imageInput,
   flatten, discountFrom, noticeFrom, createFields, optionPlan, createProductService };

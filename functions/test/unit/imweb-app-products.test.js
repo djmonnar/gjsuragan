@@ -32,8 +32,10 @@ function fakeDb() {
 // 아임웹 흉내: 상품 목록, 카테고리, 상품 상세, 만들기, 옵션 상세(가격 방식 고를 수 있음), 상태·판매기간 바꾸기.
 // unit: 유닛 설정 useRelativeOptionPrice('Y'·'N'). 안 주면 유닛 정보가 404(예전 짐작으로 넣는다).
 // mode: final = 넣은 값 그대로 돌려줌, relative-final = 판매가 + 넣은 값을 돌려줌, broken = 엉뚱한 값
-function fakeShop({ products = [], mode = 'final', unit, template = {}, createError = null, imageError = null, ignoreImages = false, listError = null } = {}) {
+// ignoreWrites: 처음 이만큼의 옵션 가격 넣기는 「됐다」고 답하고 값은 안 바꾼다(2026-12-30 실제로 그랬다)
+function fakeShop({ products = [], mode = 'final', unit, template = {}, createError = null, imageError = null, ignoreImages = false, listError = null, ignoreWrites = 0 } = {}) {
   const calls = [];
+  let ignored = ignoreWrites;
   const made = new Map();
   const images = new Map();
   let nextNo = 300;
@@ -66,7 +68,10 @@ function fakeShop({ products = [], mode = 'final', unit, template = {}, createEr
           optionDetailInfoList: [{ name: P.OPTION_NAME, optionValue: { optionValueName: v.name } }] })) };
       }
       m = /^\/products\/(\d+)\/option-details\/(.+)$/.exec(pathname);
-      if (m && method === 'PATCH') { made.get(Number(m[1])).find(v => v.code === m[2]).diff = options.json.price; return true; }
+      if (m && method === 'PATCH') {
+        if (ignored > 0) { ignored--; return { optionDetailCode: m[2] }; }
+        made.get(Number(m[1])).find(v => v.code === m[2]).diff = options.json.price; return true;
+      }
       if (method === 'POST' && pathname === '/products/images') {
         if (imageError) throw imageError;
         return { images: [{ code: 'img9', path: '/upload/img9.png', url: 'https://cdn.imweb.me/upload/img9.png' }] };
@@ -273,9 +278,59 @@ test('옵션 가격은 사이트 설정(useRelativeOptionPrice)을 읽고 그 �
   assert.deepEqual([db.store.get('imwebAppProducts/2026-12-11').optionMode, db.store.get('imwebAppProducts/2026-12-11').optionReadAs], ['relative', 'diff']);
 });
 
+test('옵션 가격이 안 남으면 기다렸다가 한 번 더 넣고, 넣은 값·아임웹 답을 남긴다', async () => {
+  const shop = fakeShop({ unit: 'N', ignoreWrites: 3 });
+  const made = await service(shop).svc.create(body('2026-12-11'));
+  assert.deepEqual(made.warnings, [], '두 번째에 남았다');
+  assert.equal(P.RETRY_PAUSE_MS, 3000);
+  const writes = shop.calls.filter(c => c.method === 'PATCH' && c.path.includes('/option-details/')).map(c => c.json.price);
+  assert.deepEqual(writes, [...P.OPTION_VALUES.map(o => o.price), ...P.OPTION_VALUES.map(o => o.price)]);
+  // 두 번 넣어도 안 남으면 숨겨 두고 알린다
+  const stubborn = fakeShop({ unit: 'N', ignoreWrites: 99 });
+  const { db, svc } = service(stubborn);
+  const failed = await svc.create(body('2026-12-11'));
+  assert.equal(failed.status, 'nosale');
+  assert.match(failed.warnings.join(' '), /옵션 가격이 맞지 않아/);
+  assert.equal(db.store.get('imwebAppProducts/2026-12-11').pricesOk, false);
+});
+
+test('옵션 가격 다시 넣기: 이 화면에서 만든 상품만, 맞으면 [판매 시작]이 열린다. 아임웹 답을 보인다', async () => {
+  const shop = fakeShop({ unit: 'N', ignoreWrites: 6 });
+  const { db, svc } = service(shop);
+  const made = await svc.create(body('2026-12-11'));
+  assert.equal(db.store.get('imwebAppProducts/2026-12-11').pricesOk, false);
+  const again = await svc.reprice({ date: '2026-12-11', prodNo: made.prodNo });
+  assert.equal(again.ok, true);
+  assert.deepEqual(again.rows.map(r => r.final), P.OPTION_VALUES.map(o => o.price));
+  assert.deepEqual(again.log.map(l => [l.wrote, l.answer]), P.OPTION_VALUES.map(o => [o.price, 'true']));
+  assert.equal(db.store.get('imwebAppProducts/2026-12-11').pricesOk, true);
+  assert.deepEqual(await svc.setStatus({ date: '2026-12-11', prodNo: made.prodNo, status: 'sale' }), { ok: true, prodNo: made.prodNo, status: 'sale' });
+  await assert.rejects(svc.reprice({ date: '2026-12-11', prodNo: 226 }), /이 화면에서 만든 상품만/);
+  await assert.rejects(svc.reprice({ date: 'x', prodNo: 1 }), /상품 번호/);
+});
+
+test('옵션 가격 확인: 이 화면에서 만든 상품이 세 세트 모두 맞으면 [판매 시작]을 연다(아임웹에서 손으로 고친 뒤)', async () => {
+  const products = [];
+  const shop = fakeShop({ unit: 'N', ignoreWrites: 99, products });
+  const { db, svc } = service(shop);
+  const made = await svc.create(body('2026-12-11'));
+  products.push({ prodNo: made.prodNo, name: made.name, price: P.PRICE, prodStatus: 'nosale' });
+  const wrong = await svc.inspectOptions({ prodNo: made.prodNo, date: '2026-12-11' });
+  assert.equal(wrong.pricesOk, false);
+  // 아임웹에서 손으로 고쳤다
+  shop.made.get(made.prodNo).forEach((v, i) => { v.diff = P.OPTION_VALUES[i].price; });
+  const fixed = await svc.inspectOptions({ prodNo: made.prodNo, date: '2026-12-11' });
+  assert.equal(fixed.pricesOk, true);
+  assert.equal(db.store.get('imwebAppProducts/2026-12-11').pricesOk, true);
+  assert.equal((await svc.inspectOptions({ prodNo: made.prodNo })).pricesOk, null, '날짜 없이 읽기만 하면 기록은 그대로');
+});
+
 test('옵션 가격 확인: 아임웹에서 다시 읽어 손님이 내는 금액으로 보인다(1회주문 상품만)', async () => {
   const editor = fs.readFileSync(path.join(__dirname, '../../../editor.html'), 'utf8');
-  assert.match(editor, /imwebPost\('\/products\/options', \{prodNo\}\)/);
+  assert.match(editor, /imwebPost\('\/products\/options', \{prodNo, date:item\.date\}\)/);
+  assert.match(editor, /imwebPost\('\/products\/reprice', \{date:item\.date, prodNo:item\.own\.prodNo\}\)/);
+  const manual = fs.readFileSync(path.join(__dirname, '../../../imwebmanual.html'), 'utf8');
+  assert.ok(manual.includes('<b>[옵션 가격 다시 넣기]</b>'), '매뉴얼: 다시 넣기');
   const doc = fs.readFileSync(path.join(__dirname, '../../../docs/imweb-app.md'), 'utf8');
   assert.ok(doc.includes('useRelativeOptionPrice') && doc.includes(`A ${(P.OPTION_VALUES[0].price - P.PRICE).toLocaleString('en-US')}`), '문서: 설정과 차액');
   const products = [];
@@ -386,7 +441,7 @@ test('핸들러: 상품 주소는 모두 관리자만. 로그인 없으면 아�
     return { status, body: JSON.parse(out) };
   };
   const noToken = async () => { throw Object.assign(new Error('Missing'), { status: 401 }); };
-  for (const route of ['/products/preview', '/products/create', '/products/status', '/products/image', '/products/sweep', '/products/options']) {
+  for (const route of ['/products/preview', '/products/create', '/products/status', '/products/image', '/products/sweep', '/products/options', '/products/reprice']) {
     assert.ok(A.ADMIN_ROUTES.includes(route));
     assert.equal((await run(route, noToken)).status, 401);
   }
